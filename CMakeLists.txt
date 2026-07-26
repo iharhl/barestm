@@ -1,0 +1,95 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(stm32-baremetal C ASM)
+
+# Always export compile_commands.json for clangd and static analysis tools
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# ------------------------------------------------------------------------------
+# Static Analysis: GCC Static Analyzer
+# ------------------------------------------------------------------------------
+option(ENABLE_GCC_ANALYZER "Enable GCC built-in static analyzer (-fanalyzer)" ON)
+
+if(ENABLE_GCC_ANALYZER)
+    include(CheckCCompilerFlag)
+    check_c_compiler_flag("-fanalyzer" HAVE_FANALYZER)
+    if(HAVE_FANALYZER)
+        message(STATUS "GCC Static Analyzer (-fanalyzer) enabled")
+        add_compile_options($<$<COMPILE_LANGUAGE:C>:-fanalyzer>)
+    else()
+        message(WARNING "-fanalyzer requested but not supported by current C compiler")
+    endif()
+endif()
+
+# ------------------------------------------------------------------------------
+# Static Analysis: Cppcheck
+# ------------------------------------------------------------------------------
+find_program(CPPCHECK_BIN cppcheck)
+option(ENABLE_CPPCHECK "Enable Cppcheck static analysis during compilation" ON)
+
+if(ENABLE_CPPCHECK AND CPPCHECK_BIN)
+    message(STATUS "Deep Cppcheck enabled: ${CPPCHECK_BIN}")
+    set(CMAKE_C_CPPCHECK
+        ${CPPCHECK_BIN}
+        --enable=all
+        --inconclusive
+        --std=c99
+        --check-level=exhaustive
+        --inline-suppr
+        --suppress=missingIncludeSystem
+        --suppress=unusedFunction
+        --suppress=staticFunction
+        --suppress=unmatchedSuppression
+        --suppress=checkersReport
+        --quiet
+    )
+endif()
+
+if(CPPCHECK_BIN)
+    add_custom_target(cppcheck
+        COMMAND ${CPPCHECK_BIN}
+            --project=${CMAKE_BINARY_DIR}/compile_commands.json
+            --enable=all
+            --inconclusive
+            --std=c99
+            --check-level=exhaustive
+            --inline-suppr
+            --suppress=missingIncludeSystem
+            --suppress=unusedFunction
+            --suppress=staticFunction
+            --suppress=unmatchedSuppression
+            --suppress=checkersReport
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        COMMENT "Running standalone deep Cppcheck analysis..."
+    )
+endif()
+
+# ------------------------------------------------------------------------------
+# Subdirectories
+# ------------------------------------------------------------------------------
+add_subdirectory(drivers)
+add_subdirectory(bootloader)
+add_subdirectory(tests/stub_fw)
+
+# ------------------------------------------------------------------------------
+# Integration tests (CTest): verify the built binary artifacts.
+# The test suite lives in tests/integration and runs with pytest under the
+# uv-managed environment (see pyproject.toml at the repository root).
+# ------------------------------------------------------------------------------
+find_program(UV uv)
+if(NOT UV)
+    message(FATAL_ERROR
+        "uv is required to run the integration tests. Install it via "
+        "`brew install uv` or https://docs.astral.sh/uv/getting-started/installation/")
+endif()
+
+enable_testing()
+add_test(NAME integration_artifacts
+    COMMAND ${UV} run --frozen --quiet --project ${CMAKE_SOURCE_DIR} pytest tests/integration
+            --bootloader-bin $<TARGET_FILE_DIR:bootloader>/bootloader.bin
+            --bootloader-hex $<TARGET_FILE_DIR:bootloader>/bootloader.hex
+            --bootloader-packaged $<TARGET_FILE_DIR:bootloader>/bootloader_packaged.bin
+            --fw-bin $<TARGET_FILE_DIR:stub_fw>/stub_fw_packaged.bin
+            --fw-hex $<TARGET_FILE_DIR:stub_fw>/stub_fw.hex
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+)

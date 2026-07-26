@@ -1,0 +1,35 @@
+{
+    "version": 4,
+    "configurePresets": [
+        {
+            "name": "host-tests",
+            "displayName": "Host Unit Tests",
+            "description": "Host-compiled Unity unit tests (no ARM toolchain). Configure with: cmake --preset host-tests -S tests",
+            "generator": "Ninja",
+            "binaryDir": "${fileDir}/../build-tests",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${sourceDirName}",
+                "rhs": "tests"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "host-tests",
+            "configurePreset": "host-tests"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "host-tests",
+            "configurePreset": "host-tests",
+            "output": {
+                "verbosity": "verbose"
+            }
+        }
+    ]
+}

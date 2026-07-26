@@ -1,0 +1,17 @@
+.cache*
+.DS_Store*
+.idea*
+__pycache__/
+
+build/
+build-release/
+build-tests/
+
+.venv/
+.pytest_cache/
+*.egg-info/
+
+*.md
+!tools/README.md
+
+docs/*.pdf

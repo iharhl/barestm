@@ -1,0 +1,108 @@
+"""
+Integration tests for the build artifacts.
+"""
+
+import struct
+from intelhex import IntelHex
+from tools import crc, footer
+from tools.layout import *
+
+
+FW_END = FW_BASE + FW_SIZE
+RAM_END = RAM_BASE + RAM_SIZE
+
+
+def _read_u32(hexmap: IntelHex, addr: int) -> int:
+    return struct.unpack("<I", hexmap.tobinarray(addr, addr + 3))[0]
+
+def _mismatches(hexmap: IntelHex, bin_data: bytes, base: int) -> list[tuple]:
+    return [
+        (addr, hexmap[addr], bin_data[addr - base])
+        for addr in hexmap.addresses()
+        if hexmap[addr] != bin_data[addr - base]
+    ]
+
+def _footer_u32(bin_data: bytes, offset: int) -> int:
+    return struct.unpack_from("<I", bin_data, FOOTER_OFFSET + offset)[0]
+
+
+# ------------------------------------------------------------------------------
+# Bootloader artifacts
+# ------------------------------------------------------------------------------
+
+def test_bootloader_fits_partition(bootloader_bin: bytes) -> None:
+    assert len(bootloader_bin) <= BL_SIZE
+
+def test_bootloader_padded_to_partition(
+    bootloader_bin: bytes,
+    bootloader_packaged: bytes | None
+) -> None:
+    if bootloader_packaged is None:
+        return
+    assert len(bootloader_packaged) == BL_SIZE
+    assert bootloader_packaged[:len(bootloader_bin)] == bootloader_bin
+    assert bootloader_packaged[len(bootloader_bin):] == b"\xFF" * (
+        BL_SIZE - len(bootloader_bin))
+
+def test_bootloader_hex_in_partition(bl_hex: IntelHex) -> None:
+    assert bl_hex.addresses(), "bootloader.hex is empty"
+    out_of_range = [a for a in bl_hex.addresses()
+                    if not (BL_BASE <= a < BL_BASE + BL_SIZE)]
+    assert not out_of_range, f"addresses outside partition: {out_of_range[:5]}"
+
+
+# ------------------------------------------------------------------------------
+# Firmware artifacts
+# ------------------------------------------------------------------------------
+
+def test_fw_total_size(fw_bin: bytes) -> None:
+    assert len(fw_bin) == FW_SIZE
+
+def test_footer_magic(fw_bin: bytes) -> None:
+    assert _footer_u32(fw_bin, 0) == footer.MAGIC
+
+def test_footer_image_size_bounds(fw_bin: bytes) -> None:
+    assert 0 < _footer_u32(fw_bin, 4) <= FOOTER_OFFSET
+
+def test_footer_padding(fw_bin: bytes) -> None:
+    image_size = _footer_u32(fw_bin, 4)
+    padding = fw_bin[image_size:FOOTER_OFFSET]
+    assert padding == b"\xFF" * len(padding)
+
+def test_footer_crc(fw_bin: bytes) -> None:
+    image_size = _footer_u32(fw_bin, 4)
+    image_crc = _footer_u32(fw_bin, 8)
+    assert crc.crc32_stm32(fw_bin[:image_size]) == image_crc
+
+def test_fw_hex_in_region(fw_hex: IntelHex) -> None:
+    assert fw_hex.addresses(), "stub_fw.hex is empty"
+    out_of_range = [a for a in fw_hex.addresses()
+                    if not (FW_BASE <= a < FW_END)]
+    assert not out_of_range, f"addresses outside firmware region: {out_of_range[:5]}"
+
+
+# ------------------------------------------------------------------------------
+# Consistency between hex & bin artifacts
+# ------------------------------------------------------------------------------
+
+def test_bootloader_hex_matches_bin(bl_hex: IntelHex, bootloader_bin: bytes) -> None:
+    mismatches = _mismatches(bl_hex, bootloader_bin, BL_BASE)
+    assert not mismatches, f"hex/bin differ at: {mismatches[:5]}"
+
+def test_fw_hex_matches_bin(fw_hex: IntelHex, fw_bin: bytes) -> None:
+    mismatches = _mismatches(fw_hex, fw_bin, FW_BASE)
+    assert not mismatches, f"hex/bin differ at: {mismatches[:5]}"
+
+
+# ------------------------------------------------------------------------------
+# Vector table
+# ------------------------------------------------------------------------------
+
+def test_vector_table_msp(fw_hex: IntelHex) -> None:
+    msp = _read_u32(fw_hex, FW_BASE)
+    assert RAM_BASE <= msp <= RAM_END
+
+def test_vector_table_reset_handler(fw_hex: IntelHex) -> None:
+    reset = _read_u32(fw_hex, FW_BASE + 4)
+    assert FW_BASE <= reset < FW_END
+    assert reset & 0x01 == 1, "reset handler must have the Thumb bit set"

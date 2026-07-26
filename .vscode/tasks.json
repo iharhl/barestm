@@ -1,0 +1,74 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "ARM: Build (bootloader + stub_fw)",
+            "type": "shell",
+            "command": "cmake --preset arm-gcc-debug && cmake --build --preset arm-gcc-debug",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            }
+        },
+        {
+            "label": "ARM: Test (integration)",
+            "type": "shell",
+            "command": "ctest --preset arm-gcc-debug --output-on-failure",
+            "dependsOn": [
+                "ARM: Build (bootloader + stub_fw)"
+            ],
+            "group": "test",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "Host: Build (unit tests)",
+            "type": "shell",
+            "command": "cmake -S tests -B build-tests && cmake --build build-tests",
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            }
+        },
+        {
+            "label": "Host: Test (unit)",
+            "type": "shell",
+            "command": "ctest --test-dir build-tests --output-on-failure",
+            "dependsOn": [
+                "Host: Build (unit tests)"
+            ],
+            "group": "test",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "Test All (ARM + Host)",
+            "dependsOn": [
+                "ARM: Test (integration)",
+                "Host: Test (unit)"
+            ],
+            "dependsOrder": "parallel",
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+        }
+    ]
+}

@@ -1,0 +1,48 @@
+#include "stm32c011xx.h"
+#include "system.h"
+#include "rcc.h"
+#include "crc.h"
+#include "fw_verify.h"
+#include "fw_jump.h"
+
+/*
+ * Bootloader main - firmware verification + jump.
+ *
+ * BOOT SEQUENCE (called from Reset_Handler after .data/.bss init):
+ * 1. Enable CRC peripheral clock via RCC.
+ * 2. Initialise CRC unit.
+ * 3. Validate firmware image.
+ * 4. Jump to firmware main or enter the idle loop.
+ *
+ * CLOCK CONFIGURATION:
+ *   After reset, STM32C011 runs at HSI16 = 16 MHz (48 MHz oscillator
+ *   divided by 3). Flash latency is 0 (correct for ≤24 MHz).
+ *   If the firmware requires a higher clock, it configures the PLL
+ *   and flash latency itself after taking over.
+ *
+ * RECOVERY MODE:
+ *   When the firmware image is absent, corrupted, or has a CRC
+ *   mismatch, the bootloader enters a low-power WFI (Wait For
+ *   Interrupt) loop. A new firmware image can be flashed
+ *   and the MCU reset to attempt boot again. This prevents
+ *   bricking - the device never jumps to invalid code.
+ */
+int main(void)
+{
+    /* Enable the CRC peripheral clock gate. */
+    rcc_enable_crc_clock();
+
+    /* Initialise the CRC unit. */
+    crc_init();
+
+    /* Validate the firmware image.
+       If the image passes all checks, transfer control to the
+       firmware and never return. */
+    if (fw_verify()) {
+        fw_jump();
+    }
+
+    /* Recovery mode - stay here until a watchdog reset or a
+       debugger re-flashes the firmware and resets the device. */
+    system_halt();
+}

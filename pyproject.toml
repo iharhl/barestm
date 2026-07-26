@@ -1,0 +1,29 @@
+[project]
+name = "stm32-baremetal-tools"
+version = "0.1.0"
+description = "Host tooling for the STM32 bare-metal bootloader: firmware footer packaging and artifact integration tests"
+requires-python = ">=3.10"
+dependencies = [
+    "click",
+    "intelhex",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["tools"]
+
+[project.scripts]
+append-footer = "tools.append_footer:main"
+pad-bin = "tools.pad_bin:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests/integration"]

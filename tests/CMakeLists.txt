@@ -1,0 +1,59 @@
+cmake_minimum_required(VERSION 3.20)
+
+# ------------------------------------------------------------------------------
+# Host-side unit tests for the bootloader.
+#
+# This is a separate CMake project from the root one on purpose: the root
+# project is cross-compiled with cmake/toolchain.cmake (arm-none-eabi-gcc),
+# while the test runners are built by the host compiler.
+#
+# Configure + run from the repository root:
+#     cmake --preset host-tests -S tests
+#     cmake --build --preset host-tests
+#     ctest --preset host-tests
+# ------------------------------------------------------------------------------
+project(stm32-baremetal-host-tests C)
+
+# Default to a Debug build
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Debug)
+endif()
+
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+# ------------------------------------------------------------------------------
+# Unity test framework.
+# Fetched automatically at configure time.
+# ------------------------------------------------------------------------------
+include(FetchContent)
+FetchContent_Declare(
+    unity
+    GIT_REPOSITORY https://github.com/ThrowTheSwitch/Unity.git
+    GIT_TAG        v2.6.0
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(unity)
+
+set(PROJECT_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
+
+enable_testing()
+
+# ------------------------------------------------------------------------------
+# Compile test (and stubbed production) sources for the host.
+# ------------------------------------------------------------------------------
+add_executable(fw_verify_test
+    unit/fw_verify_test.c
+    unit/helpers/crc_reference.c
+)
+target_include_directories(fw_verify_test PRIVATE
+    ${PROJECT_ROOT}/bootloader
+    ${PROJECT_ROOT}/drivers
+    ${PROJECT_ROOT}/common
+    unit/helpers
+)
+target_compile_options(fw_verify_test PRIVATE ${TEST_WARNINGS})
+target_link_libraries(fw_verify_test PRIVATE unity)
+
+add_test(NAME fw_verify COMMAND fw_verify_test)

@@ -1,0 +1,59 @@
+"""
+Firmware metadata footer - mirrors bootloader/fw_footer.h.
+"""
+
+import struct
+from tools.layout import FOOTER_SIZE
+
+
+MAGIC = 0x31313043  # "C011" in LE order
+
+VERSION = "1.0.0"
+_VERSION_LEN = 8
+
+# magic (4) + image_size (4) + image_crc (4) + version[8] (8) +
+# reserved[11] (44) = 64 bytes total
+_FOOTER_FMT = '<III8s11I'
+_FOOTER_RESERVED = 11
+
+
+def _encode_version(version: str) -> bytes:
+    """
+    Encode a SemVer string into the footer's 8-byte field.
+    """
+    return version.encode("ascii")[:8].ljust(_VERSION_LEN, b'\x00')
+
+def _decode_version(data: bytes) -> str:
+    """
+    Decode the footer's 8-byte version field back into a SemVer string.
+    """
+    return data.split(b'\x00', 1)[0].decode("ascii")
+
+
+def pack_footer(image_size: int, image_crc: int, version: str = VERSION) -> bytes:
+    """
+    Pack a 64-byte fw_footer_t (magic, size, crc, version, reserved).
+    """
+    footer = struct.pack(
+        _FOOTER_FMT,
+        MAGIC,
+        image_size,
+        image_crc,
+        _encode_version(version),
+        *([0] * _FOOTER_RESERVED),
+    )
+    assert len(footer) == FOOTER_SIZE, "Footer must be exactly 64 bytes"
+    return footer
+
+
+def unpack_footer(data: bytes) -> dict[str, object]:
+    """
+    Unpack a 64-byte fw_footer_t into a dict of its fields.
+    """
+    fields = struct.unpack(_FOOTER_FMT, data)
+    return {
+        "magic": fields[0],
+        "image_size": fields[1],
+        "image_crc": fields[2],
+        "version": _decode_version(fields[3]),
+    }

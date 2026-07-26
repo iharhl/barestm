@@ -1,0 +1,49 @@
+{
+    "version": 4,
+    "include": [
+        "tests/CMakePresets.json"
+    ],
+    "configurePresets": [
+        {
+            "name": "arm-gcc-debug",
+            "displayName": "ARM GCC Debug",
+            "description": "STM32C011F6 bare-metal - debug build with arm-none-eabi-gcc",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchain.cmake",
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "arm-gcc-release",
+            "displayName": "ARM GCC Release",
+            "description": "STM32C011F6 bare-metal - release build (size-optimised)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build-release",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchain.cmake",
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "arm-gcc-debug",
+            "configurePreset": "arm-gcc-debug"
+        },
+        {
+            "name": "arm-gcc-release",
+            "configurePreset": "arm-gcc-release"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "arm-gcc-debug",
+            "configurePreset": "arm-gcc-debug",
+            "output": {
+                "verbosity": "verbose"
+            }
+        }
+    ]
+}
