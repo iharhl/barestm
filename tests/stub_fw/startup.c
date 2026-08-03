@@ -10,15 +10,13 @@
  * where the bootloader remaps SCB_VTOR before jumping.
  */
 
-/* Linker symbols for .data and .bss boundaries. */
-extern unsigned long _sdata, _edata, _sidata;
-extern unsigned long _sbss, _ebss;
 extern int main(void);
-extern void _estack(void);
 
+#include "startup.h"
 #include "system.h"
 
 void Reset_Handler(void);
+extern uint32_t _estack;
 
 /*
  * Default handler - weak infinite loop.
@@ -36,27 +34,69 @@ void __attribute__((weak, alias("Default_Handler"))) PendSV_Handler(void);
 void __attribute__((weak, alias("Default_Handler"))) SysTick_Handler(void);
 
 /*
- * Vector table, placed at the start of the stub_fw's flash region
- * (0x08001000 = FW_BASE).
+ * Vector table, placed at the start of the stub_fw flash region
+ * (0x08001000 = FW_BASE). It contains all 32 device IRQ slots even though
+ * the test firmware does not install device-specific handlers.
  *
  * The bootloader's fw_jump() reads:
  *   - Entry 0 -> initial MSP
  *   - Entry 1 -> reset vector (Reset_Handler)
- * All system exceptions map to Default_Handler. No device-specific
- * IRQ handlers are defined (they are not needed for the WFI test).
+ * Unhandled system exceptions and valid device IRQs map to Default_Handler.
+ * NMI and HardFault are overridden by common/crash_dump.c.
  */
-__attribute__((section(".vectors")))
-void (* const __isr_vector[])(void) = {
-    &_estack,
-    Reset_Handler,
-    NMI_Handler,
-    HardFault_Handler,
-    0, 0, 0, 0, 0, 0, 0,
-    SVCall_Handler,
-    0, 0,
-    PendSV_Handler,
-    SysTick_Handler,
+__attribute__((used, section(".vectors")))
+const startup_vector_entry_t __isr_vector[] = {
+    { .stack_pointer = (uint32_t)(uintptr_t)&_estack },
+    { .handler = Reset_Handler },
+    { .handler = NMI_Handler },
+    { .handler = HardFault_Handler },
+    { .stack_pointer = 0U }, { .stack_pointer = 0U },
+    { .stack_pointer = 0U }, { .stack_pointer = 0U },
+    { .stack_pointer = 0U }, { .stack_pointer = 0U },
+    { .stack_pointer = 0U }, /* Reserved */
+    { .handler = SVCall_Handler },
+    { .stack_pointer = 0U }, { .stack_pointer = 0U }, /* Reserved */
+    { .handler = PendSV_Handler },
+    { .handler = SysTick_Handler },
+
+    /* IRQ0-IRQ31: valid slots default to the test firmware halt path. */
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, /* IRQ1: PVM - NA for STM32C011xx */
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, /* IRQ4: RCC/CRS - NA for STM32C011xx */
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, /* IRQ8: USB - NA for STM32C011xx */
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, /* IRQ15: TIM2 - NA for STM32C011xx */
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, { .stack_pointer = 0U }, /* Reserved */
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, /* IRQ20: TIM15 - NA for STM32C011xx */
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, /* IRQ24: I2C2 - NA for STM32C011xx */
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, /* IRQ26: SPI2 - NA for STM32C011xx */
+    { .handler = Default_Handler },
+    { .handler = Default_Handler },
+    { .stack_pointer = 0U }, /* IRQ29: USART3/4 - NA for STM32C011xx */
+    { .stack_pointer = 0U }, /* IRQ30: FDCAN_IT0 - NA for STM32C011xx */
+    { .stack_pointer = 0U }, /* IRQ31: FDCAN_IT1 - NA for STM32C011xx */
 };
+
+_Static_assert(
+    sizeof(__isr_vector) / sizeof(__isr_vector[0]) ==
+        STM32C011_VECTOR_COUNT,
+    "stub firmware vector table must contain exactly 48 entries");
 
 /*
  * Reset_Handler - initialise C environment, then call main().
@@ -64,21 +104,7 @@ void (* const __isr_vector[])(void) = {
  */
 void Reset_Handler(void)
 {
-    const unsigned long *src;
-    unsigned long *dst;
-
-    /* Copy .data from flash (LMA) to RAM (VMA). */
-    src = &_sidata;
-    dst = &_sdata;
-    while (dst != &_edata) {
-        *dst++ = *src++;
-    }
-
-    /* Zero-fill .bss in RAM. */
-    dst = &_sbss;
-    while (dst != &_ebss) {
-        *dst++ = 0;
-    }
+    runtime_init();
 
     /* Enter the test firmware's main(). */
     main();

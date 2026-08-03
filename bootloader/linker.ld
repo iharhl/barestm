@@ -33,13 +33,20 @@ FW_SIZE = 32K - 4K;                   /* remaining flash for FW     */
 
 SECTIONS
 {
-    /* Vector table: must appear at flash base (0x08000000). */
+    /* Vector table: must appear at the bootloader flash base. */
     .vectors :
     {
         . = ALIGN(4);
         KEEP(*(.vectors))
         . = ALIGN(4);
     } > FLASH
+
+    ASSERT(ADDR(.vectors) == ORIGIN(FLASH),
+           "bootloader vector table must start at FLASH origin")
+    ASSERT((ADDR(.vectors) % 128) == 0,
+           "bootloader vector table must be 128-byte aligned")
+    ASSERT(SIZEOF(.vectors) == 192,
+           "bootloader vector table must contain 48 words")
 
     /* Code and read-only data. LMA == VMA: execute in place from flash. */
     .text :
@@ -51,7 +58,7 @@ SECTIONS
     } > FLASH
 
     /* Initialised data. VMA in RAM, LMA in flash.
-       Reset_Handler copies it at boot. */
+       runtime_init() copies it at boot. */
     .data :
     {
         . = ALIGN(4);
@@ -64,7 +71,7 @@ SECTIONS
     /* Flash address where the initialized-data image is stored. */
     _sidata = LOADADDR(.data);
 
-    /* Zero-initialized data. Reset_Handler clears this region at boot. */
+    /* Zero-initialized data. runtime_init() clears this region. */
     .bss :
     {
         . = ALIGN(4);

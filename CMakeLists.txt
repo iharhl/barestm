@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.20)
 
 project(stm32-baremetal C ASM)
 
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
 # Always export compile_commands.json for clangd and static analysis tools
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -33,7 +37,7 @@ if(ENABLE_CPPCHECK AND CPPCHECK_BIN)
         ${CPPCHECK_BIN}
         --enable=all
         --inconclusive
-        --std=c99
+        --std=c11
         --check-level=exhaustive
         --inline-suppr
         --suppress=missingIncludeSystem
@@ -51,7 +55,7 @@ if(CPPCHECK_BIN)
             --project=${CMAKE_BINARY_DIR}/compile_commands.json
             --enable=all
             --inconclusive
-            --std=c99
+            --std=c11
             --check-level=exhaustive
             --inline-suppr
             --suppress=missingIncludeSystem

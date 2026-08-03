@@ -16,7 +16,6 @@ target_compile_options(ll_drivers PRIVATE
     -Wall
     -Wextra
     -Wpedantic
-    -std=c99
     $<$<CONFIG:Debug>:-g>
     $<$<CONFIG:Debug>:-O0>
     $<$<CONFIG:Release>:-Os -DRELEASE>

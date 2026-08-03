@@ -1,6 +1,7 @@
 add_executable(stub_fw
     startup.c
     main.c
+    ${CMAKE_SOURCE_DIR}/common/startup_runtime.c
     ${CMAKE_SOURCE_DIR}/common/crash_dump.c
 )
 
@@ -17,7 +18,6 @@ target_compile_options(stub_fw PRIVATE
     -Wall
     -Wextra
     -Wpedantic
-    -std=c99
     $<$<CONFIG:Debug>:-g -O0 -DDEBUG>
     $<$<CONFIG:Release>:-Os -DRELEASE>
 )

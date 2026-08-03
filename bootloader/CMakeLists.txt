@@ -3,6 +3,7 @@ add_executable(bootloader
     main.c
     fw_verify.c
     fw_jump.c
+    ${CMAKE_SOURCE_DIR}/common/startup_runtime.c
     ${CMAKE_SOURCE_DIR}/common/crash_dump.c
 )
 
@@ -24,7 +25,6 @@ target_compile_options(bootloader PRIVATE
     -Wall
     -Wextra
     -Wpedantic
-    -std=c99
     $<$<CONFIG:Debug>:-g -O0 -DDEBUG>
     $<$<CONFIG:Release>:-Os -DRELEASE>
 )

@@ -15,12 +15,20 @@ _estack = ORIGIN(RAM) + LENGTH(RAM);
 
 SECTIONS
 {
+    /* Vector table: must appear at the firmware flash base (0x08001000). */
     .vectors :
     {
         . = ALIGN(4);
         KEEP(*(.vectors))
         . = ALIGN(4);
     } > FLASH
+
+    ASSERT(ADDR(.vectors) == ORIGIN(FLASH),
+           "firmware vector table must start at FLASH origin")
+    ASSERT((ADDR(.vectors) % 128) == 0,
+           "firmware vector table must be 128-byte aligned")
+    ASSERT(SIZEOF(.vectors) == 192,
+           "firmware vector table must contain 48 words")
 
     .text :
     {
@@ -30,6 +38,7 @@ SECTIONS
         . = ALIGN(4);
     } > FLASH
 
+    /* Initialised data. runtime_init() copies it at boot. */
     .data :
     {
         . = ALIGN(4);
@@ -41,6 +50,7 @@ SECTIONS
 
     _sidata = LOADADDR(.data);
 
+    /* Zero-initialized data. runtime_init() clears this region. */
     .bss :
     {
         . = ALIGN(4);

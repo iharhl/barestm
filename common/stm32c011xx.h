@@ -34,50 +34,55 @@
 /* ------------------------------------------------------------------ */
 /*  RCC - Reset & Clock Control                                       */
 /* ------------------------------------------------------------------ */
-/* After reset the HSI oscillator provides HSI16 = 16 MHz (the 48 MHz
-   oscillator is divided by 3). The bootloader can switch to the full
-   48 MHz (HSISYS) by programming CR and CFGR. */
-
-#define RCC_CR                  (*(volatile uint32_t *)(RCC_BASE + 0x00))
-#define RCC_ICSCR               (*(volatile uint32_t *)(RCC_BASE + 0x04))
-#define RCC_CFGR                (*(volatile uint32_t *)(RCC_BASE + 0x08))
-
-/* RCC_CR bit definitions */
-#define RCC_CR_HSI16ON          (1U << 0)   /* Enable HSI16 oscillator */
-#define RCC_CR_HSI16RDY         (1U << 1)   /* HSI16 ready flag        */
-#define RCC_CR_HSIDIVEN         (1U << 2)   /* HSI16 divider enable    */
-#define RCC_CR_HSIDIV_MASK      (3U << 3) /* HSI16 divider (1/2/4)   */
-#define RCC_CR_HSIDIV_1         (0U << 3)
-#define RCC_CR_HSIDIV_2         (1U << 3)
-#define RCC_CR_HSIDIV_4         (2U << 3)
-#define RCC_CR_MSION            (1U << 8)   /* MSI oscillator enable   */
-#define RCC_CR_MSIRDY           (1U << 9)
-#define RCC_CR_MSIRANGE_MASK    (7U << 11)
-#define RCC_CR_HSISYSEN         (1U << 16)  /* Enable HSI48 -> system  */
-#define RCC_CR_HSISYSRDY        (1U << 17)  /* HSI48 ready flag        */
-
-/* RCC_AHBENR - AHB peripheral clock enable */
 /*
- * Each bit gates the clock for an AHB peripheral.  The CRC unit sits on
- * AHB, so its clock must be enabled before touching any CRC register.
- * Bit 6 = CRCEN (CRC clock gate, RM0500 §6.4.10).
+ * After reset the HSI48 oscillator is selected as HSISYS. The reset value
+ * of HSIDIV is /4, so the core starts at 12 MHz. This project does not
+ * change the clock source during bootloader startup.
  */
-#define RCC_AHBENR              (*(volatile uint32_t *)(RCC_BASE + 0x28))
-#define RCC_AHBENR_CRCEN        (1U << 6)
 
-/* RCC_CFGR bit definitions */
-#define RCC_CFGR_SW_MASK        (3U << 0) /* System clock source     */
-#define RCC_CFGR_SW_HSI16       (0U << 0)
+#define RCC_CR_OFFSET           0x00U
+#define RCC_ICSCR_OFFSET        0x04U
+#define RCC_CFGR_OFFSET         0x08U
+#define RCC_AHBENR_OFFSET       0x38U
+#define RCC_APBENR1_OFFSET      0x3CU
+
+#define RCC_CR                  (*(volatile uint32_t *)(RCC_BASE + RCC_CR_OFFSET))
+#define RCC_ICSCR               (*(volatile uint32_t *)(RCC_BASE + RCC_ICSCR_OFFSET))
+#define RCC_CFGR                (*(volatile uint32_t *)(RCC_BASE + RCC_CFGR_OFFSET))
+#define RCC_AHBENR              (*(volatile uint32_t *)(RCC_BASE + RCC_AHBENR_OFFSET))
+#define RCC_APBENR1             (*(volatile uint32_t *)(RCC_BASE + RCC_APBENR1_OFFSET))
+
+/* RCC_CR bit definitions. */
+#define RCC_CR_HSION            (1U << 8)    /* Enable HSI48 oscillator */
+#define RCC_CR_HSIRDY           (1U << 10)   /* HSI48 ready flag        */
+#define RCC_CR_HSIDIV_MASK      (7U << 11)   /* HSI48 divider           */
+#define RCC_CR_HSIDIV_1         (0U << 11)
+#define RCC_CR_HSIDIV_2         (1U << 11)
+#define RCC_CR_HSIDIV_4         (2U << 11)
+#define RCC_CR_HSIDIV_8         (3U << 11)
+#define RCC_CR_HSIDIV_16        (4U << 11)
+#define RCC_CR_HSIDIV_32        (5U << 11)
+#define RCC_CR_HSIDIV_64        (6U << 11)
+#define RCC_CR_HSIDIV_128       (7U << 11)
+#define RCC_CR_HSEON            (1U << 16)   /* Enable external HSE     */
+#define RCC_CR_HSERDY           (1U << 17)   /* HSE ready flag          */
+
+/* RCC_AHBENR - AHB peripheral clock enable. */
+/* The CRC peripheral is on AHB; CRCEN is bit 12. */
+#define RCC_AHBENR_CRCEN        (1U << 12)
+
+/* RCC_CFGR system clock selection and status fields. */
+#define RCC_CFGR_SW_MASK        (7U << 0)
+#define RCC_CFGR_SW_HSISYS      (0U << 0)    /* HSI48 divided by HSIDIV */
 #define RCC_CFGR_SW_HSE         (1U << 0)
-#define RCC_CFGR_SW_PLL         (2U << 0)
-#define RCC_CFGR_SW_HSISYS      (3U << 0) /* 48 MHz from HSI48       */
+#define RCC_CFGR_SW_LSI         (3U << 0)
+#define RCC_CFGR_SW_LSE         (4U << 0)
 
-/* Status bits - reflect which source is actually active. */
-#define RCC_CFGR_SWS_MASK       (3U << 2)
-#define RCC_CFGR_SWS_HSI16      (0U << 2)
-#define RCC_CFGR_SWS_HSE        (1U << 2)
-#define RCC_CFGR_SWS_PLL        (2U << 2)
-#define RCC_CFGR_SWS_HSISYS     (3U << 2)
+#define RCC_CFGR_SWS_MASK       (7U << 3)
+#define RCC_CFGR_SWS_HSISYS     (0U << 3)
+#define RCC_CFGR_SWS_HSE        (1U << 3)
+#define RCC_CFGR_SWS_LSI        (3U << 3)
+#define RCC_CFGR_SWS_LSE        (4U << 3)
 
 /* ------------------------------------------------------------------ */
 /*  FLASH controller                                                  */
@@ -85,8 +90,9 @@
 /* Wait states must match the core clock speed:
      0 WS  ->  0 - 24 MHz
      1 WS  -> 24 - 48 MHz
-   After reset the core runs at 16 MHz, so 0 WS is correct. If the
-   bootloader switches to 48 MHz it must set LATENCY_1. */
+   After reset the core runs at 12 MHz, so 0 WS is correct. Any future
+   clock configuration that raises the core above 24 MHz must set
+   LATENCY_1 before switching sources. */
 
 #define FLASH_ACR               (*(volatile uint32_t *)(FLASH_REG_BASE + 0x00))
 
@@ -121,7 +127,7 @@
 #define CRC_INIT                (*(volatile uint32_t *)(CRC_BASE + 0x10))
 #define CRC_POL                 (*(volatile uint32_t *)(CRC_BASE + 0x14))
 
-/* CRC_CR bit definitions (RM0500 §24.4.3) */
+/* CRC_CR bit definitions. */
 #define CRC_CR_RESET            (1U << 0)   /* write 1 to reload CRC_INIT  */
 #define CRC_CR_POLYSIZE         (3U << 3)   /* polynomial size field       */
 #define CRC_CR_POLYSIZE_32      (0U << 3)   /* 32-bit polynomial           */

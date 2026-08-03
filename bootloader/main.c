@@ -16,10 +16,10 @@
  * 4. Jump to firmware main or enter the idle loop.
  *
  * CLOCK CONFIGURATION:
- *   After reset, STM32C011 runs at HSI16 = 16 MHz (48 MHz oscillator
- *   divided by 3). Flash latency is 0 (correct for ≤24 MHz).
- *   If the firmware requires a higher clock, it configures the PLL
- *   and flash latency itself after taking over.
+ *   After reset, STM32C011 runs from HSI48 through HSISYS with HSIDIV=/4,
+ *   giving a 12 MHz core clock. Flash latency is 0 (correct for ≤24 MHz).
+ *   The bootloader does not change this clock configuration. Firmware that
+ *   needs a different clock must configure it after taking over.
  *
  * RECOVERY MODE:
  *   When the firmware image is absent, corrupted, or has a CRC

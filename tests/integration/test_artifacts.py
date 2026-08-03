@@ -10,6 +10,9 @@ from tools.layout import *
 
 FW_END = FW_BASE + FW_SIZE
 RAM_END = RAM_BASE + RAM_SIZE
+VECTOR_COUNT = 16 + 32
+VECTOR_TABLE_SIZE = VECTOR_COUNT * 4
+C011_ZERO_IRQS = (1, 4, 8, 15, 17, 18, 20, 24, 26, 29, 30, 31)
 
 
 # ------------------------------------------------------------------------------
@@ -105,6 +108,30 @@ def test_vector_table_reset_handler(fw_hex: IntelHex) -> None:
     reset = _read_u32(fw_hex, FW_BASE + 4)
     assert FW_BASE <= reset < FW_END
     assert reset & 0x01 == 1, "reset handler must have the Thumb bit set"
+
+def _assert_complete_vector_table(
+    hexmap: IntelHex,
+    base: int,
+    end: int,
+    name: str,
+) -> None:
+    words = [_read_u32(hexmap, base + offset)
+             for offset in range(0, VECTOR_TABLE_SIZE, 4)]
+    assert len(words) == VECTOR_COUNT
+    assert RAM_BASE <= words[0] <= RAM_END, f"{name} MSP is outside SRAM"
+    assert base <= (words[1] & ~1) < end, (
+        f"{name} reset handler is outside its image")
+    assert words[1] & 0x01 == 1, f"{name} reset handler lacks Thumb bit"
+    for irq in C011_ZERO_IRQS:
+        assert words[16 + irq] == 0, (
+            f"{name} IRQ{irq} slot must be zero on STM32C011F6")
+
+def test_bootloader_vector_table_complete(bl_hex: IntelHex) -> None:
+    _assert_complete_vector_table(
+        bl_hex, BL_BASE, BL_BASE + BL_SIZE, "bootloader")
+
+def test_fw_vector_table_complete(fw_hex: IntelHex) -> None:
+    _assert_complete_vector_table(fw_hex, FW_BASE, FW_END, "firmware")
 
 
 # ------------------------------------------------------------------------------
