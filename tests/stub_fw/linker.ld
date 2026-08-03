@@ -4,7 +4,11 @@ MEMORY
        (0x08007FC0 - 0x08007FFF) are reserved for the metadata footer,
        so the code is limited to 28 KB - 64 bytes. */
     FLASH (rx) : ORIGIN = 0x08001000, LENGTH = 28K - 64
-    RAM   (rwx): ORIGIN = 0x20000000, LENGTH = 6K
+
+    /* 6 KB SRAM. The first 64 bytes (0x20000000 - 0x2000003F) are the
+       crash-dump region and are never touched by startup: .data/.bss/stack
+       start after it. */
+    RAM   (rwx): ORIGIN = 0x20000040, LENGTH = 6K - 64
 }
 
 _estack = ORIGIN(RAM) + LENGTH(RAM);

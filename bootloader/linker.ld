@@ -3,8 +3,10 @@ MEMORY
     /* Bootloader occupies the first 4 KB of flash. */
     FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 4K
 
-    /* 6 KB SRAM. Stack grows downward from the end. */
-    RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 6K
+    /* 6 KB SRAM. Stack grows downward from the end.
+       The first 64 bytes (0x20000000 - 0x2000003F) are the
+       crash-dump region - .data/.bss/stack start after it. */
+    RAM   (rwx) : ORIGIN = 0x20000040, LENGTH = 6K - 64
 }
 
 /* The Cortex-M0+ loads the stack pointer from vector-table entry 0.
@@ -12,7 +14,7 @@ MEMORY
 _estack = ORIGIN(RAM) + LENGTH(RAM);
 
 /*
- * Firmware region layout (bootloader-visible symbols).
+ * Firmware region layout.
  *
  * The bootloader occupies the first 4 KB of flash (0x08000000 -
  * 0x08000FFF). The firmware image starts at the next page boundary,

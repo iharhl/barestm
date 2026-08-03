@@ -1,5 +1,6 @@
 #include "stm32c011xx.h"
 #include "system.h"
+#include "crash_dump.h"
 #include "rcc.h"
 #include "crc.h"
 #include "fw_verify.h"
@@ -29,6 +30,15 @@
  */
 int main(void)
 {
+    /* A crash dump left over from a previous run (bootloader or firmware
+       fault) survives reset in the reserved SRAM region. Stop here so an
+       attached debugger can inspect it at 0x20000000. The magic is cleared
+       first so this halts only once per dump. */
+    if (crash_dump_present()) {
+        crash_dump_clear();
+        system_halt();
+    }
+
     /* Enable the CRC peripheral clock gate. */
     rcc_enable_crc_clock();
 

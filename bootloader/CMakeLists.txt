@@ -3,6 +3,7 @@ add_executable(bootloader
     main.c
     fw_verify.c
     fw_jump.c
+    ${CMAKE_SOURCE_DIR}/common/crash_dump.c
 )
 
 # Link with LL drivers

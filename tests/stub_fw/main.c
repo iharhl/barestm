@@ -40,6 +40,10 @@ static uint32_t data_vars[8] = {
 __attribute__((section(".noinit"))) uint32_t selftest_signature;
 __attribute__((section(".noinit"))) uint32_t selftest_status;
 
+/* .noinit: set to 1 in the debugger watch window before run to force an
+   undefined-instruction fault, exercising the crash dump at 0x20000000. */
+__attribute__((section(".noinit"))) uint32_t selftest_crash;
+
 int main(void)
 {
     uint32_t status = 0;
@@ -56,6 +60,12 @@ int main(void)
 
     selftest_signature = SELFTEST_MAGIC;
     selftest_status = status;
+
+    /* Manual crash-dump trigger: raises HardFault via an undefined
+       instruction, letting the crash-dump capture run and halt. */
+    if (selftest_crash == 1) {
+        __asm__ __volatile__("udf #0");
+    }
 
     system_halt();
 }

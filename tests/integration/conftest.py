@@ -43,6 +43,16 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         required=True,
         help="Path to the firmware Intel HEX (stub_fw.hex)",
     )
+    parser.addoption(
+        "--bootloader-map",
+        required=True,
+        help="Path to the bootloader link map (bootloader.map)",
+    )
+    parser.addoption(
+        "--fw-map",
+        required=True,
+        help="Path to the firmware link map (stub_fw.map)",
+    )
 
 
 def _option_path(request: pytest.FixtureRequest, name: str) -> Path:
@@ -82,3 +92,13 @@ def bl_hex(request: pytest.FixtureRequest) -> IntelHex:
 @pytest.fixture(scope="session")
 def fw_hex(request: pytest.FixtureRequest) -> IntelHex:
     return _load_hex(request, "--fw-hex")
+
+
+@pytest.fixture(scope="session")
+def bootloader_map(request: pytest.FixtureRequest) -> str:
+    return _option_path(request, "--bootloader-map").read_text()
+
+
+@pytest.fixture(scope="session")
+def fw_map(request: pytest.FixtureRequest) -> str:
+    return _option_path(request, "--fw-map").read_text()

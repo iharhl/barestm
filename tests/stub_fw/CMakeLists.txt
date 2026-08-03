@@ -1,6 +1,7 @@
 add_executable(stub_fw
     startup.c
     main.c
+    ${CMAKE_SOURCE_DIR}/common/crash_dump.c
 )
 
 target_include_directories(stub_fw PRIVATE
@@ -24,6 +25,7 @@ target_compile_options(stub_fw PRIVATE
 target_link_options(stub_fw PRIVATE
     -T ${CMAKE_CURRENT_SOURCE_DIR}/linker.ld
     -Wl,--gc-sections
+    -Wl,-Map=stub_fw.map
     -nostdlib
 )
 

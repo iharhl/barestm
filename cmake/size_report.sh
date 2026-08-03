@@ -16,8 +16,13 @@ set -eu
 
 ELF="${1}"
 BOOT_FLASH_MAX="${2:-4096}"
+# Physical 6 KB SRAM. The crash-dump (DUMP_RESERVE below) is counted as
+# reserved usage, so the reported total matches RAM_SIZE.
 RAM_MAX="${3:-6144}"
 MCU_FLASH_MAX="${4:-32768}"
+
+# Crash-dump region reserved at the bottom of SRAM.
+DUMP_RESERVE=64
 
 test -f "${ELF}" || { echo "Error: ${ELF}: not found" >&2; exit 1; }
 
@@ -35,7 +40,7 @@ BSS=$(_sec ".bss");         BSS=${BSS:-0}
 VECTORS=$(_sec ".vectors"); VECTORS=${VECTORS:-0}
 
 FLASH=$((TEXT + DATA + VECTORS))
-RAM=$((DATA + BSS))
+RAM=$((DATA + BSS + DUMP_RESERVE))
 
 # Floating-point percentage via awk (avoids integer truncation).
 _pct() {

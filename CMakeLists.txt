@@ -91,5 +91,7 @@ add_test(NAME integration_artifacts
             --bootloader-packaged $<TARGET_FILE_DIR:bootloader>/bootloader_packaged.bin
             --fw-bin $<TARGET_FILE_DIR:stub_fw>/stub_fw_packaged.bin
             --fw-hex $<TARGET_FILE_DIR:stub_fw>/stub_fw.hex
+            --bootloader-map ${CMAKE_BINARY_DIR}/bootloader.map
+            --fw-map ${CMAKE_BINARY_DIR}/stub_fw.map
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )

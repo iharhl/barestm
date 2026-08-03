@@ -57,3 +57,17 @@ target_compile_options(fw_verify_test PRIVATE ${TEST_WARNINGS})
 target_link_libraries(fw_verify_test PRIVATE unity)
 
 add_test(NAME fw_verify COMMAND fw_verify_test)
+
+# ------------------------------------------------------------------------------
+# Crash-dump record format tests.
+# ------------------------------------------------------------------------------
+add_executable(crash_dump_test
+    unit/crash_dump_test.c
+)
+target_include_directories(crash_dump_test PRIVATE
+    ${PROJECT_ROOT}/common
+)
+target_compile_options(crash_dump_test PRIVATE ${TEST_WARNINGS})
+target_link_libraries(crash_dump_test PRIVATE unity)
+
+add_test(NAME crash_dump COMMAND crash_dump_test)

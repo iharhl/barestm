@@ -12,20 +12,6 @@ FW_END = FW_BASE + FW_SIZE
 RAM_END = RAM_BASE + RAM_SIZE
 
 
-def _read_u32(hexmap: IntelHex, addr: int) -> int:
-    return struct.unpack("<I", hexmap.tobinarray(addr, addr + 3))[0]
-
-def _mismatches(hexmap: IntelHex, bin_data: bytes, base: int) -> list[tuple]:
-    return [
-        (addr, hexmap[addr], bin_data[addr - base])
-        for addr in hexmap.addresses()
-        if hexmap[addr] != bin_data[addr - base]
-    ]
-
-def _footer_u32(bin_data: bytes, offset: int) -> int:
-    return struct.unpack_from("<I", bin_data, FOOTER_OFFSET + offset)[0]
-
-
 # ------------------------------------------------------------------------------
 # Bootloader artifacts
 # ------------------------------------------------------------------------------
@@ -54,6 +40,9 @@ def test_bootloader_hex_in_partition(bl_hex: IntelHex) -> None:
 # ------------------------------------------------------------------------------
 # Firmware artifacts
 # ------------------------------------------------------------------------------
+
+def _footer_u32(bin_data: bytes, offset: int) -> int:
+    return struct.unpack_from("<I", bin_data, FOOTER_OFFSET + offset)[0]
 
 def test_fw_total_size(fw_bin: bytes) -> None:
     assert len(fw_bin) == FW_SIZE
@@ -85,6 +74,13 @@ def test_fw_hex_in_region(fw_hex: IntelHex) -> None:
 # Consistency between hex & bin artifacts
 # ------------------------------------------------------------------------------
 
+def _mismatches(hexmap: IntelHex, bin_data: bytes, base: int) -> list[tuple]:
+    return [
+        (addr, hexmap[addr], bin_data[addr - base])
+        for addr in hexmap.addresses()
+        if hexmap[addr] != bin_data[addr - base]
+    ]
+
 def test_bootloader_hex_matches_bin(bl_hex: IntelHex, bootloader_bin: bytes) -> None:
     mismatches = _mismatches(bl_hex, bootloader_bin, BL_BASE)
     assert not mismatches, f"hex/bin differ at: {mismatches[:5]}"
@@ -98,6 +94,9 @@ def test_fw_hex_matches_bin(fw_hex: IntelHex, fw_bin: bytes) -> None:
 # Vector table
 # ------------------------------------------------------------------------------
 
+def _read_u32(hexmap: IntelHex, addr: int) -> int:
+    return struct.unpack("<I", hexmap.tobinarray(addr, addr + 3))[0]
+
 def test_vector_table_msp(fw_hex: IntelHex) -> None:
     msp = _read_u32(fw_hex, FW_BASE)
     assert RAM_BASE <= msp <= RAM_END
@@ -106,3 +105,28 @@ def test_vector_table_reset_handler(fw_hex: IntelHex) -> None:
     reset = _read_u32(fw_hex, FW_BASE + 4)
     assert FW_BASE <= reset < FW_END
     assert reset & 0x01 == 1, "reset handler must have the Thumb bit set"
+
+
+# ------------------------------------------------------------------------------
+# SRAM crash-dump
+# ------------------------------------------------------------------------------
+
+def _mem_region(map_text: str, name: str) -> tuple[int, int]:
+    for line in map_text.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[0] == name and parts[1].startswith("0x"):
+            return int(parts[1], 16), int(parts[2], 16)
+    raise AssertionError(f"memory region {name!r} not found in link map")
+
+def _assert_dump_reserved(map_text: str) -> None:
+    origin, length = _mem_region(map_text, "RAM")
+    assert origin == RAM_BASE + DUMP_SIZE, (
+        f"RAM origin 0x{origin:08X}, expected 0x{RAM_BASE + DUMP_SIZE:08X}")
+    assert length == RAM_SIZE - DUMP_SIZE, (
+        f"RAM length 0x{length:04X}, expected 0x{RAM_SIZE - DUMP_SIZE:04X}")
+
+def test_bootloader_ram_reserves_dump_region(bootloader_map: str) -> None:
+    _assert_dump_reserved(bootloader_map)
+
+def test_fw_ram_reserves_dump_region(fw_map: str) -> None:
+    _assert_dump_reserved(fw_map)
