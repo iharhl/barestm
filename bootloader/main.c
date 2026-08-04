@@ -30,6 +30,8 @@
  */
 int main(void)
 {
+    fw_handoff_t handoff = { 0U, 0U };
+
     /* A crash dump left over from a previous run (bootloader or firmware
        fault) survives reset in the reserved SRAM region. Stop here so an
        attached debugger can inspect it at 0x20000000. The magic is cleared
@@ -48,8 +50,8 @@ int main(void)
     /* Validate the firmware image.
        If the image passes all checks, transfer control to the
        firmware and never return. */
-    if (fw_verify()) {
-        fw_jump();
+    if (fw_verify(&handoff)) {
+        fw_jump(&handoff);
     }
 
     /* Recovery mode - stay here until a watchdog reset or a

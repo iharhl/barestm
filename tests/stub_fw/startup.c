@@ -105,6 +105,7 @@ _Static_assert(
 void Reset_Handler(void)
 {
     runtime_init();
+    startup_enable_interrupts();
 
     /* Enter the test firmware's main(). */
     main();

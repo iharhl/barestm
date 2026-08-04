@@ -54,7 +54,7 @@ def test_footer_magic(fw_bin: bytes) -> None:
     assert _footer_u32(fw_bin, 0) == footer.MAGIC
 
 def test_footer_image_size_bounds(fw_bin: bytes) -> None:
-    assert 0 < _footer_u32(fw_bin, 4) <= FOOTER_OFFSET
+    assert VECTOR_TABLE_SIZE + 2 <= _footer_u32(fw_bin, 4) <= FOOTER_OFFSET
 
 def test_footer_padding(fw_bin: bytes) -> None:
     image_size = _footer_u32(fw_bin, 4)
@@ -102,11 +102,15 @@ def _read_u32(hexmap: IntelHex, addr: int) -> int:
 
 def test_vector_table_msp(fw_hex: IntelHex) -> None:
     msp = _read_u32(fw_hex, FW_BASE)
-    assert RAM_BASE <= msp <= RAM_END
+    assert DUMP_BASE + DUMP_SIZE <= msp <= RAM_END
+    assert msp & 0x07 == 0, "firmware MSP must be 8-byte aligned"
 
-def test_vector_table_reset_handler(fw_hex: IntelHex) -> None:
+def test_vector_table_reset_handler(fw_hex: IntelHex, fw_bin: bytes) -> None:
     reset = _read_u32(fw_hex, FW_BASE + 4)
-    assert FW_BASE <= reset < FW_END
+    reset_target = reset & ~1
+    image_end = FW_BASE + _footer_u32(fw_bin, 4)
+    assert FW_BASE + VECTOR_TABLE_SIZE <= reset_target
+    assert reset_target + 2 <= image_end
     assert reset & 0x01 == 1, "reset handler must have the Thumb bit set"
 
 def _assert_complete_vector_table(
@@ -118,10 +122,27 @@ def _assert_complete_vector_table(
     words = [_read_u32(hexmap, base + offset)
              for offset in range(0, VECTOR_TABLE_SIZE, 4)]
     assert len(words) == VECTOR_COUNT
-    assert RAM_BASE <= words[0] <= RAM_END, f"{name} MSP is outside SRAM"
-    assert base <= (words[1] & ~1) < end, (
-        f"{name} reset handler is outside its image")
+    assert DUMP_BASE + DUMP_SIZE <= words[0] <= RAM_END, (
+        f"{name} MSP overlaps the crash-dump region or is outside SRAM")
+    assert words[0] & 0x07 == 0, f"{name} MSP is not 8-byte aligned"
+    reset_target = words[1] & ~1
+    assert base + VECTOR_TABLE_SIZE <= reset_target, (
+        f"{name} reset handler starts inside its vector table")
+    assert reset_target + 2 <= end, (
+        f"{name} reset handler lacks a complete Thumb instruction")
     assert words[1] & 0x01 == 1, f"{name} reset handler lacks Thumb bit"
+
+    for index, handler in enumerate(words[2:], start=2):
+        if handler == 0:
+            continue
+        target = handler & ~1
+        assert handler & 0x01 == 1, (
+            f"{name} vector {index} lacks the Thumb bit")
+        assert base + VECTOR_TABLE_SIZE <= target, (
+            f"{name} vector {index} starts inside its vector table")
+        assert target + 2 <= end, (
+            f"{name} vector {index} lacks a complete Thumb instruction")
+
     for irq in C011_ZERO_IRQS:
         assert words[16 + irq] == 0, (
             f"{name} IRQ{irq} slot must be zero on STM32C011F6")
@@ -130,8 +151,9 @@ def test_bootloader_vector_table_complete(bl_hex: IntelHex) -> None:
     _assert_complete_vector_table(
         bl_hex, BL_BASE, BL_BASE + BL_SIZE, "bootloader")
 
-def test_fw_vector_table_complete(fw_hex: IntelHex) -> None:
-    _assert_complete_vector_table(fw_hex, FW_BASE, FW_END, "firmware")
+def test_fw_vector_table_complete(fw_hex: IntelHex, fw_bin: bytes) -> None:
+    image_end = FW_BASE + _footer_u32(fw_bin, 4)
+    _assert_complete_vector_table(fw_hex, FW_BASE, image_end, "firmware")
 
 
 # ------------------------------------------------------------------------------

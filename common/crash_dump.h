@@ -23,6 +23,7 @@
 
 #define CRASH_DUMP_BASE    0x20000000U
 #define CRASH_DUMP_SIZE    64U
+#define CRASH_DUMP_END     (CRASH_DUMP_BASE + CRASH_DUMP_SIZE)
 
 /* 0x31504D44 = ASCII "DMP1" as a little-endian 32-bit value. */
 #define CRASH_DUMP_MAGIC   0x31504D44U

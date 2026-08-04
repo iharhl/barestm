@@ -1,42 +1,83 @@
 #include "stm32c011xx.h"
-#include "fw_footer.h"
+#include "crash_dump.h"
 #include "crc.h"
+#include "fw_verify.h"
 
-/*
- * Maximum allowed firmware image size.
- *
- * The firmware image starts at FW_BASE and extends to the end of the
- * firmware region, leaving room for the footer.
- *
- * This prevents reading past the end of the flash array during CRC.
- */
-#define FW_IMAGE_MAX  (FW_SIZE - FW_FOOTER_SIZE)
-
-
-int fw_verify(void)
+static int fw_handler_address_valid(uint32_t handler,
+                                    uint32_t code_base,
+                                    uint32_t image_end)
 {
-    const volatile fw_footer_t *footer;
-    const volatile uint8_t *payload;
-    uint32_t msp;
-    uint32_t reset;
-    uint32_t computed;
+    /* The handler must be Thumb code (bit 0 set). */
+    if ((handler & 0x01U) == 0U) {
+        return 0;
+    }
 
-    /* Read the firmware footer from flash.
-       The pointer is volatile because flash is a non-volatile medium
-       and the compiler must not cache the read across retries. */
-    footer = (const volatile fw_footer_t *)FW_FOOTER;
+    /* The handler's target must lie inside the firmware image. */
+    const uint32_t target = handler & ~0x01U;
+    if (target < code_base || target >= image_end) {
+        return 0;
+    }
+
+    /* A Thumb handler must have a complete 16-bit instruction in the image. */
+    return image_end - target >= 2U;
+}
+
+int fw_validate_vector_table(const uint32_t *vectors,
+                             uint32_t image_base,
+                             uint32_t image_size)
+{
+    if (vectors == 0) {
+        return 0;
+    }
+
+    /* Reject if size is out of bounds. */
+    if (image_size < FW_MIN_IMAGE_SIZE || image_size > FW_IMAGE_MAX) {
+        return 0;
+    }
+
+    const uint32_t msp = vectors[0];
+    const uint32_t reset = vectors[1];
+
+    /* The application stack starts after the reserved crash-dump region. */
+    if (msp < CRASH_DUMP_END ||
+        msp > SRAM_BASE + SRAM_SIZE ||
+        (msp & 0x07U) != 0U) {
+        return 0;
+    }
+
+    const uint32_t image_end = image_base + image_size;
+    const uint32_t code_base = image_base + FW_VECTOR_TABLE_SIZE;
+
+    /* The reset vector must enter Thumb code after the complete vector table. */
+    if (!fw_handler_address_valid(reset, code_base, image_end)) {
+        return 0;
+    }
+
+    /* Every populated exception/IRQ vector must point into this image. */
+    for (uint32_t i = 2U; i < STM32C011_VECTOR_COUNT; i++) {
+        if (vectors[i] != 0U &&
+            !fw_handler_address_valid(vectors[i], code_base, image_end)) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+int fw_verify(fw_handoff_t *handoff)
+{
+    if (handoff == 0) {
+        return 0;
+    }
+    handoff->initial_msp = 0U;
+    handoff->reset_handler = 0U;
+
+    /* Read the firmware footer from flash. */
+    const fw_footer_t *footer = (const fw_footer_t *)FW_FOOTER;
 
     /* Reject if magic number is missing (no image present or
        flash is erased). */
     if (footer->magic != FW_MAGIC) {
-        return 0;
-    }
-
-    /* Reject if size is out of bounds.
-       The vector table needs at least the initial MSP and the reset
-       handler entries (8 bytes). Smaller image has no valid vector
-       table to jump to. */
-    if (footer->image_size < 8 || footer->image_size > FW_IMAGE_MAX) {
         return 0;
     }
 
@@ -46,32 +87,30 @@ int fw_verify(void)
         return 0;
     }
 
-    /* Read the firmware's vector table entry 0 (initial MSP) and
-       entry 1 (reset handler) from the start of the image. */
-    msp = (uint32_t)*(const volatile uint32_t *)FW_BASE;
-    reset = (uint32_t)*(const volatile uint32_t *)(FW_BASE + 4);
+    const uint32_t *vectors = (const uint32_t *)FW_BASE;
 
-    /* The initial stack pointer must point into SRAM. */
-    if (msp < SRAM_BASE || msp > SRAM_BASE + SRAM_SIZE) {
+    if (!fw_validate_vector_table(vectors,
+                                  (uint32_t)(uintptr_t)FW_BASE,
+                                  footer->image_size)) {
         return 0;
     }
 
-    /* The reset handler must be Thumb code (bit 0 set). */
-    if ((reset & 0x01U) == 0) {
-        return 0;
-    }
-
-    /* The reset handler's target must lie inside the firmware image. */
-    if ((reset & ~0x01U) < (uint32_t)FW_BASE ||
-        (reset & ~0x01U) >= (uint32_t)FW_BASE + footer->image_size) {
-        return 0;
-    }
+    const uint32_t initial_msp = vectors[0];
+    const uint32_t reset_handler = vectors[1];
 
     /* Compute CRC-32 over the firmware image payload (vector table + code). */
-    payload = (const volatile uint8_t *)FW_BASE;
-    computed = crc_calculate((const uint8_t *)payload, footer->image_size);
+    const uint8_t *payload = (const uint8_t *)FW_BASE;
+    const uint32_t computed =
+        crc_calculate(payload, footer->image_size);
 
     /* Validate CRC. A mismatch means the image has been corrupted
        or was not linked correctly. */
-    return computed == footer->image_crc;
+    if (computed != footer->image_crc) {
+        return 0;
+    }
+
+    /* Publish the handoff only after every validation step succeeds. */
+    handoff->initial_msp = initial_msp;
+    handoff->reset_handler = reset_handler;
+    return 1;
 }

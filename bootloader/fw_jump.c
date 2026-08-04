@@ -1,12 +1,21 @@
 #include "stm32c011xx.h"
 #include "system.h"
-#include "fw_footer.h"
+#include "fw_jump.h"
+#include "interrupts.h"
 
 
-void fw_jump(void)
+void fw_jump(const fw_handoff_t *handoff)
 {
-    uint32_t msp;
-    uint32_t addr;
+    if (handoff == 0) {
+        system_halt();
+    }
+
+    /* Prevent an interrupt from running while the bootloader state is
+       dismantled and the firmware vector table is installed. */
+    interrupts_disable();
+
+    const uint32_t msp = handoff->initial_msp;
+    const uint32_t addr = handoff->reset_handler;
 
     /* Disable SysTick timer and interrupt, clear the register and COUNTFLAG. */
     SYST_CSR = 0;
@@ -23,38 +32,21 @@ void fw_jump(void)
     /* Remap vector table to the firmware image. */
     SCB_VTOR = FW_BASE;
 
-    /* Read the firmware's initial MSP from its vector table
-       entry 0. The pointer is volatile because this address lives
-       in flash and must not be loaded earlier. */
-    msp  = *(volatile uint32_t *)FW_BASE;
+    /* Complete the handoff without allowing an interrupt between the state
+       changes. CONTROL=0 selects privileged Thread mode using MSP. The
+       firmware startup code is responsible for re-enabling interrupts after
+       runtime initialisation. */
+    const uint32_t control = 0U;
 
-    /* Read the firmware's reset vector from entry 1.
-       This is the entry point of the firmware. */
-    addr = *(volatile uint32_t *)(FW_BASE + 4);
-
-    /* Execute Data and Instruction Synchronization Barriers. 
-       This ensures the VTOR write is fully committed to memory and the CPU 
-       pipeline is flushed before branching. */
     __asm__ volatile(
-        "dsb\n\t"           // Data Synchronization Barrier: tells CPU to wait until
-                            // all pending memory writes are physically completed
-
-        "isb\n\t"           // Instruction Synchronization Barrier: forces CPU to fetch
-                            // fresh instructions from memory
-
-        ::: "memory"        // Force C compiler to write any cached variables out of its
-                            // registers and back into RAM, ensuring memory is consistent
-                            // before the barrier executes.
-    );
-
-    /* Set MSP and branch to the reset handler.
-       Using inline assembly to prevent C compiler from adding extra instructions
-       (like pushing a return address onto the firmware's stack). */
-    __asm__ volatile(
-        "msr msp, %0\n\t"           // Move to Special Register: set MSP to 'msp'
-        "bx  %1\n\t"                // Branch and Exchange: jump to memory in 'addr'
-        :                           // Output operands - empty as no return expected
-        : "r" (msp), "r" (addr)     // Input operands - store 'msp' in '%0' and 'addr' in '%1'
+        "dsb\n\t"                  /* Commit VTOR and peripheral writes. */
+        "isb\n\t"                  /* Flush the prefetch pipeline. */
+        "msr msp, %0\n\t"          /* Install the validated stack. */
+        "msr control, %2\n\t"      /* Privileged Thread mode, use MSP. */
+        "isb\n\t"                  /* Apply the CONTROL stack-mode change. */
+        "bx  %1\n\t"               /* Enter the firmware reset handler. */
+        :                          /* Output operands - empty as no return expected. */
+        : "r" (msp), "r" (addr), "r" (control) /* Input operands - ('msp' in '%0', etc.). */
         : "memory"
     );
 
