@@ -51,6 +51,7 @@ void __attribute__((weak, alias("Default_Handler"))) SysTick_Handler(void);
 void __attribute__((weak, alias("Default_Handler"))) WWDG_IRQHandler(void);
 void __attribute__((weak, alias("Default_Handler"))) RTC_IRQHandler(void);
 void __attribute__((weak, alias("Default_Handler"))) FLASH_IRQHandler(void);
+void __attribute__((weak, alias("Default_Handler"))) RCC_IRQHandler(void);
 void __attribute__((weak, alias("Default_Handler"))) EXTI0_1_IRQHandler(void);
 void __attribute__((weak, alias("Default_Handler"))) EXTI2_3_IRQHandler(void);
 void __attribute__((weak, alias("Default_Handler"))) EXTI4_15_IRQHandler(void);
@@ -104,7 +105,7 @@ const startup_vector_entry_t __isr_vector[] = {
     { .stack_pointer = 0U }, /* IRQ1: PVM - NA for STM32C011xx */
     { .handler = RTC_IRQHandler },
     { .handler = FLASH_IRQHandler },
-    { .stack_pointer = 0U }, /* IRQ4: RCC/CRS - NA for STM32C011xx */
+    { .handler = RCC_IRQHandler },
     { .handler = EXTI0_1_IRQHandler },
     { .handler = EXTI2_3_IRQHandler },
     { .handler = EXTI4_15_IRQHandler },

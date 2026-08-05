@@ -1,20 +1,24 @@
 #ifndef SYSTEM_H
 #define SYSTEM_H
 
+#include "interrupts.h"
+#include "stm32c011xx.h"
+
 /*
  * Halts system execution permanently.
  *
- * In Debug builds it triggers a breakpoint to immediately pause execution
- * for an attached debugger.
- *
- * In Release builds (or if the debugger resumes), it enters a low-power
- * Wait For Interrupt loop, allowing a hardware watchdog to safely reset.
+ * Masks configurable interrupts, then:
+ *   - If a debugger has enabled halting debug, it hits breakpoint
+ *     so an attached probe can inspect state.
+ *   - Otherwise (or after the debugger resumes) stays in `wfi`.
  */
 static inline __attribute__((noreturn)) void system_halt(void)
 {
-#ifdef DEBUG
-    __asm__ volatile("bkpt #0");
-#endif
+    interrupts_disable();
+
+    if (DHCSR & DHCSR_C_DEBUGEN) {
+        __asm__ volatile("bkpt #0");
+    }
 
     for (;;) {
         __asm__ volatile("wfi");

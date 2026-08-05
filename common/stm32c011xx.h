@@ -141,7 +141,7 @@
 #define CRC_CR_REV_OUT          (1U << 7)   /* reverse all 32 output bits  */
 
 /* ------------------------------------------------------------------ */
-/*  NVIC - Nested Vectored Interrupt Controller (Cortex-M0+)          */
+/*  NVIC - Nested Vectored Interrupt Controller                       */
 /* ------------------------------------------------------------------ */
 /* The M0+ has 1 word per function (ISER/ICER/ISPR/ICPR, covering all
    32 IRQ lines 0-31 in a single 32-bit register) and 8 IPR registers.*/
@@ -160,6 +160,13 @@
 
 #define SCB_ICSR_PENDSTCLR      (1U << 25)   /* Clear SysTick pending */
 #define SCB_ICSR_PENDSVCLR      (1U << 27)   /* Clear PendSV pending  */
+
+/* ------------------------------------------------------------------ */
+/*  Core Debug                                                        */
+/* ------------------------------------------------------------------ */
+/* Present on Cortex-M0+; used to detect an attached debugger. */
+#define DHCSR                   (*(volatile uint32_t *)(SCB_BASE + 0xDF0))
+#define DHCSR_C_DEBUGEN         (1U << 0)    /* Halting debug enabled  */
 
 /* ------------------------------------------------------------------ */
 /*  SysTick - 24-bit system tick timer                                */

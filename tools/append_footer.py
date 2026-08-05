@@ -5,13 +5,11 @@ Usage:
     append-footer <input.bin> <output.bin> [--version MAJOR.MINOR.PATCH]
 
 Reads the binary, computes CRC-32, pads the image with 0xFF up to the
-footer address, and appends a 64-byte fw_footer_t.
+footer offset, and appends a fw_footer_t.
 
-The output is exactly FW_SIZE (28 KB) bytes and is flashed starting at
-FW_BASE = 0x08001000:
-
-    Offset 0x0000-0x6FBF:  firmware image (input.bin + 0xFF padding)
-    Offset 0x6FC0-0x6FFF:  fw_footer_t (64 bytes, at FW_FOOTER)
+Layout sizes and addresses come from tools.layout (must match
+bootloader/fw_footer.h - see tools/README.md). The output is exactly
+FW_SIZE bytes and is flashed starting at FW_BASE.
 """
 
 import pathlib

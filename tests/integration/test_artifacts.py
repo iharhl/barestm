@@ -12,7 +12,7 @@ FW_END = FW_BASE + FW_SIZE
 RAM_END = RAM_BASE + RAM_SIZE
 VECTOR_COUNT = 16 + 32
 VECTOR_TABLE_SIZE = VECTOR_COUNT * 4
-C011_ZERO_IRQS = (1, 4, 8, 15, 17, 18, 20, 24, 26, 29, 30, 31)
+C011_ZERO_IRQS = (1, 8, 15, 17, 18, 20, 24, 26, 29, 30, 31)
 
 
 # ------------------------------------------------------------------------------

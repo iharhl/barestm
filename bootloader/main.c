@@ -54,7 +54,7 @@ int main(void)
         fw_jump(&handoff);
     }
 
-    /* Recovery mode - stay here until a watchdog reset or a
-       debugger re-flashes the firmware and resets the device. */
+    /* Recovery mode - stay here until a debugger re-flashes the
+       firmware and resets the device. */
     system_halt();
 }
