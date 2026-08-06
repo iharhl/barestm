@@ -2,7 +2,7 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "ARM: Build (bootloader + stub_fw)",
+            "label": "ARM: Build (debug)",
             "type": "shell",
             "command": "cmake --preset arm-gcc-debug && cmake --build --preset arm-gcc-debug",
             "group": {
@@ -19,11 +19,25 @@
             }
         },
         {
+            "label": "ARM: Build (release)",
+            "type": "shell",
+            "command": "cmake --preset arm-gcc-release && cmake --build --preset arm-gcc-release",
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            }
+        },
+        {
             "label": "ARM: Test (integration)",
             "type": "shell",
             "command": "ctest --preset arm-gcc-debug --output-on-failure",
             "dependsOn": [
-                "ARM: Build (bootloader + stub_fw)"
+                "ARM: Build (debug)"
             ],
             "group": "test",
             "presentation": {
@@ -34,7 +48,7 @@
         {
             "label": "Host: Build (unit tests)",
             "type": "shell",
-            "command": "cmake -S tests -B build-tests && cmake --build build-tests",
+            "command": "cmake --preset host-tests -S tests && cmake --build --preset host-tests",
             "group": "build",
             "problemMatcher": [
                 "$gcc"
@@ -48,7 +62,7 @@
         {
             "label": "Host: Test (unit)",
             "type": "shell",
-            "command": "ctest --test-dir build-tests --output-on-failure",
+            "command": "ctest --preset host-tests --output-on-failure",
             "dependsOn": [
                 "Host: Build (unit tests)"
             ],
@@ -68,7 +82,7 @@
             "group": {
                 "kind": "test",
                 "isDefault": true
-            },
+            }
         }
     ]
 }

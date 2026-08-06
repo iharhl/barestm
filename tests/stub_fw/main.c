@@ -5,10 +5,10 @@
 /*
  * Test firmware - C runtime self-test target for bootloader validation.
  *
- * The bootloader jumps here after verifying the CRC footer. The firmware's
- * own startup code (startup.c) then copies .data from flash to RAM and
- * zeroes .bss. main() verifies the result and records the outcome in
- * .noinit variables that startup deliberately leaves untouched.
+ * The bootloader jumps here after verifying the CRC footer. Shared package
+ * startup (common/startup.c via stm32c011::firmware) then copies .data from
+ * flash to RAM and zeroes .bss. main() verifies the result and records the
+ * outcome in .noinit variables that startup deliberately leaves untouched.
  *
  * Debugger verification procedure:
  *   1. Flash bootloader.bin @ 0x08000000 and stub_fw_packaged.bin @ 0x08001000.
@@ -27,7 +27,7 @@
 #define SELFTEST_BSS_FAIL (1U << 0)
 #define SELFTEST_DATA_FAIL (1U << 1)
 
-/* .bss: must be zeroed by startup (startup.c). */
+/* .bss: must be zeroed by package startup. */
 static uint32_t bss_vars[8];
 
 /* .data: must be copied from flash to RAM by startup. */

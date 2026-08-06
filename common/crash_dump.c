@@ -41,8 +41,8 @@ void crash_dump_save(const uint32_t *frame __attribute__((unused)),
 
 /*
  * NMI_Handler and HardFault_Handler are defined here as strong symbols so
- * they override the weak NMI/HardFault aliases in startup.c for both the
- * bootloader and the firmware image.
+ * they override the weak NMI/HardFault aliases in common/startup.c for both
+ * the bootloader and firmware images.
  */
 
 __attribute__((naked)) void HardFault_Handler(void)

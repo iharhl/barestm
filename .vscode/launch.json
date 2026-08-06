@@ -3,9 +3,17 @@
     "configurations": [
         {
             "name": "Debug fw_verify_test",
-            "type": "lldb",                     // use CodeLLDB extention for VSCode on apple silicon
+            "type": "lldb",
             "request": "launch",
             "program": "${workspaceFolder}/build-tests/fw_verify_test",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Host: Build (unit tests)"
+        },
+        {
+            "name": "Debug crash_dump_test",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build-tests/crash_dump_test",
             "cwd": "${workspaceFolder}",
             "preLaunchTask": "Host: Build (unit tests)"
         }

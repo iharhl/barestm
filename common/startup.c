@@ -1,40 +1,38 @@
 /*
- * Minimal startup for STM32C011F6 (Cortex-M0+).
+ * Shared STM32C011 startup.
  *
- * The hardware loads the initial SP from address 0x08000000 and the
- * reset vector (PC) from 0x08000004. Both live in the .vectors section
- * placed by the linker script at flash origin.
+ * Provides the vector table, weak interrupt aliases, C runtime init, and
+ * Reset_Handler. Images link this object via stm32c011::startup (or the
+ * firmware layout targets) and only need to define main() plus any IRQ
+ * handlers they want to override.
  *
- * TIMELINE (power-on / reset):
- *   1. CPU reads _estack from 0x08000000 -> initial MSP
- *   2. CPU reads Reset_Handler addr from 0x08000004 -> initial PC
- *   3. Reset_Handler does C runtime init:
- *      a. Copy .data from flash (LMA, _sidata) -> RAM (VMA, _sdata.._edata)
- *      b. Zero-fill .bss  (RAM, _sbss.._ebss)
- *      c. Call main()
- *   4. main() runs the bootloader logic (CRC verify + jump).
- *   5. If main() returns, loop forever.
+ * Reset_Handler sequence:
+ *   1. Mask configurable interrupts (safe after bootloader handoff).
+ *   2. Copy .data and clear .bss.
+ *   3. Unmask configurable interrupts.
+ *   4. Call main(); halt if it returns.
  *
- * INTERRUPT MODEL:
- *   All interrupt handlers are declared as weak aliases to the
- *   Default_Handler (an infinite loop). The firmware can override
- *   any handler by defining it with the same symbol name.
+ * VTOR is owned by the entry path: hardware reset defaults to 0 (bootloader
+ * or direct-reset image at 0x08000000); fw_jump() remaps it before handoff.
  */
 
 #include "startup.h"
 #include "system.h"
 
 extern int main(void);
+extern uint32_t _estack;
+extern uint32_t _sdata;
+extern uint32_t _edata;
+extern uint32_t _sidata;
+extern uint32_t _sbss;
+extern uint32_t _ebss;
 
 void Reset_Handler(void);
 
 /* ------------------------------------------------------------------ */
 /*  Interrupt handlers                                                */
 /* ------------------------------------------------------------------ */
-/*
- * Default_Handler is the catch-all: a weak infinite loop.
- * Every exception/interrupt below is a weak alias to it.
- */
+
 void __attribute__((weak)) Default_Handler(void)
 {
     system_halt();
@@ -70,23 +68,12 @@ void __attribute__((weak, alias("Default_Handler"))) USART2_IRQHandler(void);
 void __attribute__((weak, alias("Default_Handler"))) I2C1_IRQHandler(void);
 void __attribute__((weak, alias("Default_Handler"))) SPI1_IRQHandler(void);
 
-
 /* ------------------------------------------------------------------ */
 /*  Vector table                                                      */
 /* ------------------------------------------------------------------ */
-/*
- * The Cortex-M0+ expects the table at the start of the bootloader flash
- * region (0x08000000). The linker script places the .vectors section there.
- *
- * Entry 0: initial stack pointer (address of _estack)
- * Entry 1: reset vector (Reset_Handler)
- * Entries 2-15: system exceptions
- * Entries 16-47: device IRQs 0-31
- */
-extern uint32_t _estack;
 
 __attribute__((used, section(".vectors")))
-const startup_vector_entry_t __isr_vector[] = {
+const startup_vector_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
     { .stack_pointer = (uint32_t)(uintptr_t)&_estack },
     { .handler = Reset_Handler },
     { .handler = NMI_Handler },
@@ -100,7 +87,7 @@ const startup_vector_entry_t __isr_vector[] = {
     { .handler = PendSV_Handler },
     { .handler = SysTick_Handler },
 
-    /* IRQ0-IRQ31: the order is fixed by the STM32C011 vector table. */
+    /* IRQ0-IRQ31: order fixed by the STM32C011 vector table. */
     { .handler = WWDG_IRQHandler },
     { .stack_pointer = 0U }, /* IRQ1: PVM - NA for STM32C011xx */
     { .handler = RTC_IRQHandler },
@@ -137,23 +124,37 @@ const startup_vector_entry_t __isr_vector[] = {
 _Static_assert(
     sizeof(__isr_vector) / sizeof(__isr_vector[0]) ==
         STM32C011_VECTOR_COUNT,
-    "bootloader vector table must contain exactly 48 entries");
+    "vector table must contain exactly 48 entries");
+
+/* ------------------------------------------------------------------ */
+/*  C runtime                                                         */
+/* ------------------------------------------------------------------ */
+
+void runtime_init(void)
+{
+    const uint32_t *src = &_sidata;
+    uint32_t *dst = &_sdata;
+
+    while (dst != &_edata) {
+        *dst++ = *src++;
+    }
+
+    dst = &_sbss;
+    while (dst != &_ebss) {
+        *dst++ = 0U;
+    }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Reset handler                                                     */
 /* ------------------------------------------------------------------ */
-/*
- * Called by the hardware after the initial SP and PC are loaded from
- * the vector table. The stack pointer is already valid at this point,
- * so we can use local variables and call functions.
- */
+
 void Reset_Handler(void)
 {
+    interrupts_disable();
     runtime_init();
+    interrupts_enable();
 
-    /* Jump to the user's initialisation code. */
     main();
-
-    /* If main() returns, loop forever. */
     system_halt();
 }

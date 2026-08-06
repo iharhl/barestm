@@ -1,14 +1,15 @@
 """
 Shared fixtures for the build-artifact integration tests.
 
-Ran via CTest in the ARM: Test (integration), or manually
-from the repository root:
+Ran via CTest in the ARM build, or manually from the repository root:
 
     uv run pytest tests/integration \
         --bootloader-bin build/bootloader/bootloader.bin \
         --bootloader-hex build/bootloader/bootloader.hex \
         --fw-bin build/tests/stub_fw/stub_fw_packaged.bin \
-        --fw-hex build/tests/stub_fw/stub_fw.hex
+        --fw-hex build/tests/stub_fw/stub_fw.hex \
+        --bootloader-map build/bootloader.map \
+        --fw-map build/stub_fw.map
 """
 
 from pathlib import Path
@@ -59,6 +60,7 @@ def _option_path(request: pytest.FixtureRequest, name: str) -> Path:
     val = request.config.getoption(name)
     assert isinstance(val, str)
     return Path(val)
+
 
 def _load_hex(request: pytest.FixtureRequest, name: str) -> IntelHex:
     val = request.config.getoption(name)

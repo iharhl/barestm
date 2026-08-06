@@ -1,10 +1,15 @@
+# ------------------------------------------------------------------------------
+# Low-level peripheral drivers (ll_drivers)
+# ------------------------------------------------------------------------------
+
 add_library(ll_drivers STATIC
     crc.c
     rcc.c
 )
 
+# Public so linkers of ll_drivers see driver headers and the MCU register map.
 target_include_directories(ll_drivers PUBLIC
-    ${CMAKE_SOURCE_DIR}/common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../common
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 

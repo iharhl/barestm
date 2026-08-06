@@ -3,8 +3,6 @@
 
 #include <stdint.h>
 
-#include "interrupts.h"
-
 /*
  * A Cortex-M vector entry is one 32-bit word. The first entry contains an
  * address-sized stack pointer; the remaining entries contain handler
@@ -23,14 +21,13 @@ typedef union {
 #define STM32C011_VECTOR_TABLE_SIZE  \
     (STM32C011_VECTOR_COUNT * sizeof(uint32_t))
 
+/*
+ * Image vector table placed in .vectors. Firmware and the bootloader both
+ * link the shared startup object that defines this symbol.
+ */
+extern const startup_vector_entry_t __isr_vector[STM32C011_VECTOR_COUNT];
+
 /* Initialise the C data and zero-initialised data regions after reset. */
 void runtime_init(void);
-
-/* Re-enable maskable interrupts after firmware runtime initialization. */
-static inline __attribute__((always_inline))
-void startup_enable_interrupts(void)
-{
-    interrupts_enable();
-}
 
 #endif /* STARTUP_H */

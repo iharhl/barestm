@@ -1,14 +1,19 @@
+# ------------------------------------------------------------------------------
+# Stub firmware (bootloader handoff @ 0x08001000)
+#
+# Test image for CRT self-check and crash-dump exercises. Only main.c lives
+# here; stm32c011::firmware supplies vectors, Reset_Handler, CRT, crash dump,
+# and the handoff linker script (footer reserved at the end of the region).
+# ------------------------------------------------------------------------------
+
 add_executable(stub_fw
-    startup.c
     main.c
-    ${CMAKE_SOURCE_DIR}/common/startup_runtime.c
-    ${CMAKE_SOURCE_DIR}/common/crash_dump.c
 )
 
-target_include_directories(stub_fw PRIVATE
-    ${CMAKE_SOURCE_DIR}/common
-)
+target_link_libraries(stub_fw PRIVATE stm32c011::firmware)
 
+# Freestanding Cortex-M0+ flags for this target's .c files. Matching options
+# also arrive via stm32c011::firmware -> stm32c011::startup.
 target_compile_options(stub_fw PRIVATE
     -mcpu=cortex-m0plus
     -mthumb
@@ -22,11 +27,9 @@ target_compile_options(stub_fw PRIVATE
     $<$<CONFIG:Release>:-Os -DRELEASE>
 )
 
+# Map path only; linker script and -nostdlib come from stm32c011::firmware.
 target_link_options(stub_fw PRIVATE
-    -T ${CMAKE_CURRENT_SOURCE_DIR}/linker.ld
-    -Wl,--gc-sections
     -Wl,-Map=stub_fw.map
-    -nostdlib
 )
 
 set_target_properties(stub_fw PROPERTIES
@@ -34,6 +37,9 @@ set_target_properties(stub_fw PROPERTIES
     POSITION_INDEPENDENT_CODE OFF
 )
 
+# ------------------------------------------------------------------------------
+# Post-build: hex/bin + CRC footer packaging
+# ------------------------------------------------------------------------------
 find_program(ARM_OBJCOPY arm-none-eabi-objcopy REQUIRED)
 find_program(UV uv REQUIRED)
 

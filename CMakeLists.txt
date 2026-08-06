@@ -9,6 +9,24 @@ set(CMAKE_C_EXTENSIONS OFF)
 # Always export compile_commands.json for clangd and static analysis tools
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# If this repo is pulled via FetchContent / add_subdirectory, consumers only gets
+# the reusable package targets without the analyzers, uv-dependent tests, etc.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(STM32_BAREMETAL_IS_TOP_LEVEL TRUE)
+else()
+    set(STM32_BAREMETAL_IS_TOP_LEVEL FALSE)
+endif()
+
+# ------------------------------------------------------------------------------
+# Reusable package targets (always available to consumers)
+# ------------------------------------------------------------------------------
+add_subdirectory(common)
+add_subdirectory(drivers)
+
+if(NOT STM32_BAREMETAL_IS_TOP_LEVEL)
+    return()
+endif()
+
 # ------------------------------------------------------------------------------
 # Static Analysis: GCC Static Analyzer
 # ------------------------------------------------------------------------------
@@ -69,11 +87,11 @@ if(CPPCHECK_BIN)
 endif()
 
 # ------------------------------------------------------------------------------
-# Subdirectories
+# In-tree applications
 # ------------------------------------------------------------------------------
-add_subdirectory(drivers)
 add_subdirectory(bootloader)
 add_subdirectory(tests/stub_fw)
+add_subdirectory(example/direct_fw)
 
 # ------------------------------------------------------------------------------
 # Integration tests (CTest): verify the built binary artifacts.

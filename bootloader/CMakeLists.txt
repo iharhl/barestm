@@ -1,21 +1,29 @@
+# ------------------------------------------------------------------------------
+# Bootloader image (4 KB @ 0x08000000)
+#
+# Application sources only. Vectors, Reset_Handler, CRT, and crash dump come
+# from stm32c011::startup. The bootloader keeps its own linker script because
+# the flash partition differs from the firmware layouts in common/linker/.
+# ------------------------------------------------------------------------------
+
 add_executable(bootloader
-    startup.c
     main.c
     fw_verify.c
     fw_jump.c
-    ${CMAKE_SOURCE_DIR}/common/startup_runtime.c
-    ${CMAKE_SOURCE_DIR}/common/crash_dump.c
 )
 
-# Link with LL drivers
-target_link_libraries(bootloader PRIVATE ll_drivers)
+# Startup + peripheral LL drivers.
+target_link_libraries(bootloader PRIVATE
+    stm32c011::startup
+    ll_drivers
+)
 
-# Include register definitions
+# Bootloader-local headers.
 target_include_directories(bootloader PRIVATE
-    ${CMAKE_SOURCE_DIR}/common
+    ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-# Provide compiler flags
+# Compiler flags for this target's .c files.
 target_compile_options(bootloader PRIVATE
     -mcpu=cortex-m0plus
     -mthumb
@@ -29,8 +37,7 @@ target_compile_options(bootloader PRIVATE
     $<$<CONFIG:Release>:-Os -DRELEASE>
 )
 
-# Provide linker flags
-# -nostdlib avoids pulling in any C runtime startup or syscall stubs.
+# Own 4 KB linker script; -nostdlib avoids pulling in a hosted C runtime.
 target_link_options(bootloader PRIVATE
     -T ${CMAKE_CURRENT_SOURCE_DIR}/linker.ld
     -Wl,--gc-sections
@@ -45,7 +52,7 @@ set_target_properties(bootloader PROPERTIES
 )
 
 # ------------------------------------------------------------------------------
-# Post Build: Size Report and File Generation
+# Post-build: size report and flashable artifacts
 # ------------------------------------------------------------------------------
 find_program(ARM_SIZE    arm-none-eabi-size    REQUIRED)
 find_program(ARM_OBJCOPY arm-none-eabi-objcopy REQUIRED)
@@ -60,9 +67,4 @@ add_custom_command(TARGET bootloader POST_BUILD
             pad-bin bootloader.bin bootloader_packaged.bin
     COMMAND ${ARM_OBJDUMP} -S -d $<TARGET_FILE:bootloader> > bootloader.dis
     COMMENT "Bootloader built — memory usage:"
-)
-
-# Make the post-build step available as a custom command
-add_custom_target(bootloader_post
-    DEPENDS bootloader
 )
