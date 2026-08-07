@@ -68,6 +68,9 @@ SECTIONS
         _edata = .;
     } > RAM AT > FLASH
 
+    ASSERT(LOADADDR(.data) + SIZEOF(.data) <= ORIGIN(FLASH) + LENGTH(FLASH),
+           "bootloader image exceeds its 4 KB flash partition")
+
     /* Flash address where the initialized-data image is stored. */
     _sidata = LOADADDR(.data);
 

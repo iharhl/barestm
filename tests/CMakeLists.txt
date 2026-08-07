@@ -72,3 +72,23 @@ target_compile_options(crash_dump_test PRIVATE ${TEST_WARNINGS})
 target_link_libraries(crash_dump_test PRIVATE unity)
 
 add_test(NAME crash_dump COMMAND crash_dump_test)
+
+# ------------------------------------------------------------------------------
+# Crash-dump UART wire-format tests.
+# ------------------------------------------------------------------------------
+add_executable(crash_dump_uart_test
+    unit/crash_dump_uart_test.c
+    ${PROJECT_ROOT}/common/crash_dump_uart.c
+)
+target_include_directories(crash_dump_uart_test PRIVATE
+    ${PROJECT_ROOT}/common
+    ${PROJECT_ROOT}/drivers
+)
+target_compile_definitions(crash_dump_uart_test PRIVATE
+    STM32C011_CRASH_DUMP_UART_ENABLE=1
+    STM32C011_USART_POLL_LIMIT=32U
+)
+target_compile_options(crash_dump_uart_test PRIVATE ${TEST_WARNINGS})
+target_link_libraries(crash_dump_uart_test PRIVATE unity)
+
+add_test(NAME crash_dump_uart COMMAND crash_dump_uart_test)

@@ -19,6 +19,11 @@
 #include "startup.h"
 #include "system.h"
 
+#if STM32C011_CRASH_DUMP_UART_ENABLE || \
+    (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
+#include "usart.h"
+#endif
+
 extern int main(void);
 extern uint32_t _estack;
 extern uint32_t _sdata;
@@ -152,6 +157,14 @@ void runtime_init(void)
 void Reset_Handler(void)
 {
     interrupts_disable();
+
+#if STM32C011_CRASH_DUMP_UART_ENABLE || \
+    (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
+    /* Initialise before C runtime work so crash UART / debug log can use USART1
+       as soon as the peripheral is ready (including faults during C runtime). */
+    (void)usart_init(STM32C011_USART_BRR);
+#endif
+
     runtime_init();
     interrupts_enable();
 

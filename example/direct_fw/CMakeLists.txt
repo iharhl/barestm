@@ -13,7 +13,7 @@ find_program(ARM_OBJCOPY arm-none-eabi-objcopy REQUIRED)
 
 add_executable(direct_fw main.c)
 
-# Vectors, Reset_Handler, CRT, crash dump, and the direct-reset linker script.
+# Vectors, Reset_Handler, C runtime, crash dump, and the direct-reset linker script.
 target_link_libraries(direct_fw PRIVATE stm32c011::firmware_direct)
 
 # Freestanding Cortex-M0+ flags for this target's .c files. Matching options

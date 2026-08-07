@@ -1,8 +1,8 @@
 # ------------------------------------------------------------------------------
 # Stub firmware (bootloader handoff @ 0x08001000)
 #
-# Test image for CRT self-check and crash-dump exercises. Only main.c lives
-# here; stm32c011::firmware supplies vectors, Reset_Handler, CRT, crash dump,
+# Test image for C runtime self-check and crash-dump exercises. Only main.c lives
+# here; stm32c011::firmware supplies vectors, Reset_Handler, C runtime, crash dump,
 # and the handoff linker script (footer reserved at the end of the region).
 # ------------------------------------------------------------------------------
 

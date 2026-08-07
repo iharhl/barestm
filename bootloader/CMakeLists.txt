@@ -1,10 +1,13 @@
 # ------------------------------------------------------------------------------
 # Bootloader image (4 KB @ 0x08000000)
 #
-# Application sources only. Vectors, Reset_Handler, CRT, and crash dump come
-# from stm32c011::startup. The bootloader keeps its own linker script because
-# the flash partition differs from the firmware layouts in common/linker/.
+# Application sources only. Vectors, Reset_Handler, C runtime init, and crash
+# dump come from stm32c011::startup. The bootloader keeps its own linker script
+# because the flash partition differs from the firmware layouts in common/linker/.
 # ------------------------------------------------------------------------------
+
+option(BOOTLOADER_DEBUG_LOG_ENABLE
+       "Enable bootloader debug logging over USART1" OFF)
 
 add_executable(bootloader
     main.c
@@ -21,6 +24,10 @@ target_link_libraries(bootloader PRIVATE
 # Bootloader-local headers.
 target_include_directories(bootloader PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_compile_definitions(bootloader PRIVATE
+    BOOTLOADER_DEBUG_LOG_ENABLE=$<BOOL:${BOOTLOADER_DEBUG_LOG_ENABLE}>
 )
 
 # Compiler flags for this target's .c files.

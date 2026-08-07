@@ -11,8 +11,10 @@
  * at CRASH_DUMP_BASE + CRASH_DUMP_SIZE), so neither the bootloader's nor
  * the firmware's .data/.bss initialisation ever touches it. SRAM survives
  * reset, so a dump written by a fault handler is still intact when the
- * bootloader runs on the next reset. There is no backtrace: the region
- * holds one hardware exception frame with metadata.
+ * bootloader runs on the next reset. When UART reporting is enabled, the
+ * labeled hex dump is sent and magic is cleared only after a complete
+ * transmission; the payload remains available for debugger inspection. There
+ * is no backtrace: the region holds one hardware exception frame with metadata.
  *
  *   SRAM layout (STM32C011, 6 KB):
  *   0x20000000 +-----------------------+
@@ -92,6 +94,11 @@ int crash_dump_present(void);
  * The captured fields remain readable; only the magic is cleared.
  */
 void crash_dump_clear(void);
+
+#if STM32C011_CRASH_DUMP_UART_ENABLE
+/* Transmit one complete record; returns 1 only after the final byte flushes. */
+int crash_dump_uart_report(const volatile crash_dump_t *dump);
+#endif
 
 
 static inline void crash_dump_fill(crash_dump_t *d,

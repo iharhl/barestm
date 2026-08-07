@@ -20,8 +20,8 @@ endif()
 # ------------------------------------------------------------------------------
 # Reusable package targets (always available to consumers)
 # ------------------------------------------------------------------------------
-add_subdirectory(common)
 add_subdirectory(drivers)
+add_subdirectory(common)
 
 if(NOT STM32_BAREMETAL_IS_TOP_LEVEL)
     return()

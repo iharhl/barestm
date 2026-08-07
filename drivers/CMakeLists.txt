@@ -5,6 +5,7 @@
 add_library(ll_drivers STATIC
     crc.c
     rcc.c
+    usart.c
 )
 
 # Public so linkers of ll_drivers see driver headers and the MCU register map.
