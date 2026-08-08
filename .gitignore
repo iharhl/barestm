@@ -6,6 +6,9 @@ __pycache__/
 build/
 build-release/
 build-tests/
+build-diag/
+
+compile_commands.json
 
 .venv/
 .pytest_cache/

@@ -9,14 +9,14 @@
 
 static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
 {
-    while (poll_limit != 0U) {
+    for (;;) {
         if ((USART1_ISR & flag) != 0U) {
             return 1;
         }
-        poll_limit--;
+        if (poll_limit != 0U && --poll_limit == 0U) {
+            return 0;
+        }
     }
-
-    return 0;
 }
 
 int usart_init(uint32_t brr)
@@ -51,21 +51,27 @@ int usart_init(uint32_t brr)
     return 1;
 }
 
-void usart_write_byte(uint8_t byte)
+int usart_write_byte(uint8_t byte, uint32_t poll_limit)
 {
-    while ((USART1_ISR & USART_ISR_TXE) == 0U) {
+    if (!usart_wait_for(USART_ISR_TXE, poll_limit)) {
+        return 0;
     }
 
     USART1_TDR = byte;
+    return 1;
 }
 
-void usart_write(const uint8_t *data, size_t byte_count)
+int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit)
 {
     size_t i;
 
     for (i = 0; i < byte_count; i++) {
-        usart_write_byte(data[i]);
+        if (!usart_write_byte(data[i], poll_limit)) {
+            return 0;
+        }
     }
+
+    return 1;
 }
 
 usart_rx_status_t usart_read_byte(uint8_t *byte)
@@ -104,31 +110,6 @@ uint8_t usart_read_byte_blocking(void)
     }
 }
 
-int usart_write_byte_timeout(uint8_t byte, uint32_t poll_limit)
-{
-    if (!usart_wait_for(USART_ISR_TXE, poll_limit)) {
-        return 0;
-    }
-
-    USART1_TDR = byte;
-    return 1;
-}
-
-int usart_flush_timeout(uint32_t poll_limit)
-{
-    return usart_wait_for(USART_ISR_TC, poll_limit);
-}
-
-static int usart_put_byte(uint8_t byte, uint32_t poll_limit)
-{
-    if (poll_limit == 0U) {
-        usart_write_byte(byte);
-        return 1;
-    }
-
-    return usart_write_byte_timeout(byte, poll_limit);
-}
-
 int usart_write_str(const char *text, uint32_t poll_limit)
 {
     if (text == 0) {
@@ -136,7 +117,7 @@ int usart_write_str(const char *text, uint32_t poll_limit)
     }
 
     while (*text != '\0') {
-        if (!usart_put_byte((uint8_t)*text, poll_limit)) {
+        if (!usart_write_byte((uint8_t)*text, poll_limit)) {
             return 0;
         }
         text++;
@@ -155,8 +136,8 @@ int usart_write_hex32(uint32_t value, uint32_t poll_limit)
     }
 
     for (shift = 28U;; shift -= 4U) {
-        if (!usart_put_byte((uint8_t)hex[(value >> shift) & 0x0FU],
-                            poll_limit)) {
+        if (!usart_write_byte((uint8_t)hex[(value >> shift) & 0x0FU],
+                              poll_limit)) {
             return 0;
         }
         if (shift == 0U) {
@@ -167,8 +148,7 @@ int usart_write_hex32(uint32_t value, uint32_t poll_limit)
     return 1;
 }
 
-void usart_flush(void)
+int usart_flush(uint32_t poll_limit)
 {
-    while ((USART1_ISR & USART_ISR_TC) == 0U) {
-    }
+    return usart_wait_for(USART_ISR_TC, poll_limit);
 }

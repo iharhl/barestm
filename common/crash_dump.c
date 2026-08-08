@@ -4,28 +4,12 @@
 extern uint32_t _estack;
 
 
-/*
- * Build and publish one crash-dump record, then halt forever.
- *
- * This function runs only after crash_dump_save() has switched MSP to
- * _estack. It invalidates the old record, validates the fault-provided
- * stacked-frame pointer before reading it, copies a valid frame (or zeros
- * it when invalid), stores the fault metadata, publishes the magic last,
- * and never returns.
- */
+/* Build and publish one crash-dump record, then halt. */
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
                         uint32_t fault_type)
     __attribute__((noreturn, used));
 
-/*
- * Establish the safe handler stack before entering C capture code.
- *
- * The exception stubs provide r0 = stacked-frame base, r1 = EXC_RETURN, and
- * r2 = fault type. This naked bridge must not use the interrupted stack: it
- * loads _estack into MSP and tail-branches to crash_dump_capture(), preserving
- * those three arguments. Never returns.
- */
 __attribute__((naked, noinline, noreturn))
 void crash_dump_save(const uint32_t *frame __attribute__((unused)),
                      uint32_t exc_return __attribute__((unused)),
@@ -39,45 +23,26 @@ void crash_dump_save(const uint32_t *frame __attribute__((unused)),
     );
 }
 
-/*
- * NMI_Handler and HardFault_Handler are defined here as strong symbols so
- * they override the weak NMI/HardFault aliases in common/startup.c for both
- * the bootloader and firmware images.
- */
+#define CRASH_FAULT_HANDLER(name, fault_code) \
+    __attribute__((naked)) void name(void) \
+    { \
+        __asm__ __volatile__( \
+            "mov   r1, lr              \n" /* Copy EXC_RETURN before reusing lr. */      \
+            "movs  r3, #4              \n" /* Build the EXC_RETURN bit-2 mask. */        \
+            "tst   r3, r1              \n" /* Test whether PSP was active. */            \
+            "bne   1f                  \n" /* Skip MSP selection when PSP was active. */ \
+            "mrs   r0, msp             \n" /* Select the stacked frame on MSP. */        \
+            "b     2f                  \n" /* Skip the alternate PSP selection. */       \
+            "1:                        \n" /* PSP-active path. */                        \
+            "mrs   r0, psp             \n" /* Select the stacked frame on PSP. */        \
+            "2:                        \n" /* Common call path. */                       \
+            "movs  r2, #" #fault_code "\n" /* Pass CRASH_FAULT_HARDFAULT/NMI. */             \
+            "b     crash_dump_save     \n" /* Enter the safe-stack C bridge. */          \
+        ); \
+    }
 
-__attribute__((naked)) void HardFault_Handler(void)
-{
-    __asm__ __volatile__(
-        "mov   r1, lr          \n" /* Copy EXC_RETURN before reusing lr. */
-        "movs  r3, #4          \n" /* Build the EXC_RETURN bit-2 mask. */
-        "tst   r3, r1          \n" /* Test whether PSP was active. */
-        "bne   1f              \n" /* Skip MSP selection when PSP was active. */
-        "mrs   r0, msp         \n" /* Select the stacked frame on MSP. */
-        "b     2f              \n" /* Skip the alternate PSP selection. */
-        "1:                    \n" /* PSP-active path. */
-        "mrs   r0, psp         \n" /* Select the stacked frame on PSP. */
-        "2:                    \n" /* Common call path. */
-        "movs  r2, #1          \n" /* Pass CRASH_FAULT_HARDFAULT. */
-        "b     crash_dump_save \n" /* Enter the safe-stack C bridge. */
-    );
-}
-
-__attribute__((naked)) void NMI_Handler(void)
-{
-    __asm__ __volatile__(
-        "mov   r1, lr          \n" /* Copy EXC_RETURN before reusing lr. */
-        "movs  r3, #4          \n" /* Build the EXC_RETURN bit-2 mask. */
-        "tst   r3, r1          \n" /* Test whether PSP was active. */
-        "bne   1f              \n" /* Skip MSP selection when PSP was active. */
-        "mrs   r0, msp         \n" /* Select the stacked frame on MSP. */
-        "b     2f              \n" /* Skip the alternate PSP selection. */
-        "1:                    \n" /* PSP-active path. */
-        "mrs   r0, psp         \n" /* Select the stacked frame on PSP. */
-        "2:                    \n" /* Common call path. */
-        "movs  r2, #2          \n" /* Pass CRASH_FAULT_NMI. */
-        "b     crash_dump_save \n" /* Enter the safe-stack C bridge. */
-    );
-}
+CRASH_FAULT_HANDLER(HardFault_Handler, 1)
+CRASH_FAULT_HANDLER(NMI_Handler, 2)
 
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
@@ -104,7 +69,7 @@ void crash_dump_capture(const uint32_t *frame,
         }
     }
 
-    dump->timestamp = 0U; /* no time source is configured yet */
+    dump->timestamp = 0U; /* TODO: no time source is configured yet */
     dump->fault_type = fault_type;
     dump->exc_return = exc_return;
     dump->fault_sp = fault_sp;

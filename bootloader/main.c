@@ -15,13 +15,6 @@
  *   giving a 12 MHz core clock. Flash latency is 0 (correct for ≤24 MHz).
  *   The bootloader does not change this clock configuration. Firmware that
  *   needs a different clock must configure it after taking over.
- *
- * RECOVERY MODE:
- *   When the firmware image is absent, corrupted, or has a CRC
- *   mismatch, the bootloader enters a low-power WFI (Wait For
- *   Interrupt) loop. A new firmware image can be flashed
- *   and the MCU reset to attempt boot again. This prevents
- *   bricking - the device never jumps to invalid code.
  */
 int main(void)
 {

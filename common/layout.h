@@ -1,0 +1,35 @@
+#ifndef LAYOUT_H
+#define LAYOUT_H
+
+/*
+ * Flash/RAM partition layout for STM32C011F6 (32 KB flash, 6 KB SRAM).
+ * Must match tools/layout.py (enforced by tests/integration/test_layout_contract.py).
+ */
+
+#define FLASH_BASE      0x08000000U
+#define FLASH_SIZE      (32U * 1024U)
+
+#define SRAM_BASE       0x20000000U
+#define SRAM_SIZE       (6U * 1024U)
+
+/* Base address of the bootloader region in flash. */
+#define BL_BASE         FLASH_BASE
+/* Size of the bootloader region in flash. */
+#define BL_SIZE         (4U * 1024U)
+
+/* Base address of the firmware region in flash (after bootloader). */
+#define FW_BASE         (FLASH_BASE + BL_SIZE)
+/* Size of the firmware region in flash. */
+#define FW_SIZE         (FLASH_SIZE - BL_SIZE)
+
+/* Size of the firmware footer in bytes. */
+#define FW_FOOTER_SIZE  64U
+/* Address of the footer: last FW_FOOTER_SIZE bytes of the firmware region. */
+#define FW_FOOTER       (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
+
+#define CRASH_DUMP_BASE SRAM_BASE
+#define CRASH_DUMP_SIZE 64U
+#define CRASH_DUMP_END  (CRASH_DUMP_BASE + CRASH_DUMP_SIZE)
+#define CRASH_DUMP_RAM_END (SRAM_BASE + SRAM_SIZE)
+
+#endif /* LAYOUT_H */
