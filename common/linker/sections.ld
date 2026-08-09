@@ -5,18 +5,18 @@ _estack = ORIGIN(RAM) + LENGTH(RAM);
 SECTIONS
 {
     /* Interrupt vector table. */
-    .vectors :
+    .isr_vector :
     {
         . = ALIGN(4);
-        KEEP(*(.vectors))
+        KEEP(*(.isr_vector))
         . = ALIGN(4);
     } > FLASH
 
-    ASSERT(ADDR(.vectors) == ORIGIN(FLASH),
+    ASSERT(ADDR(.isr_vector) == ORIGIN(FLASH),
            "bootloader vector table must start at FLASH origin")
-    ASSERT((ADDR(.vectors) % 128) == 0,
+    ASSERT((ADDR(.isr_vector) % 128) == 0,
            "bootloader vector table must be 128-byte aligned")
-    ASSERT(SIZEOF(.vectors) == 192,
+    ASSERT(SIZEOF(.isr_vector) == 192,
            "bootloader vector table must contain 48 words")
 
     /* Code and read-only data. LMA == VMA: execute in place from flash. */

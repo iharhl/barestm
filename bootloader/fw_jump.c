@@ -44,7 +44,8 @@ void fw_jump(const fw_handoff_t *handoff)
         "msr msp, %0\n\t"          /* Install the validated stack. */
         "msr control, %2\n\t"      /* Privileged Thread mode, use MSP. */
         "isb\n\t"                  /* Apply the CONTROL stack-mode change. */
-        "bx  %1\n\t"               /* Enter the firmware reset handler. */
+        "bx  %1\n\t"               /* Enter the firmware reset handler. 
+                                      Can use "mov pc, %1" alternative here. */
         :                          /* Output operands - empty as no return expected. */
         : "r" (msp), "r" (addr), "r" (control) /* Input operands - ('msp' in '%0', etc.). */
         : "memory"

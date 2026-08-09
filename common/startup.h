@@ -12,7 +12,7 @@ typedef union {
     uint32_t stack_pointer;
     void (*handler)(void);
     uint32_t reserved;
-} startup_vector_entry_t;
+} ivt_entry_t;
 
 #define STM32C011_CORE_VECTOR_COUNT  16U
 #define STM32C011_IRQ_COUNT          32U
@@ -22,10 +22,10 @@ typedef union {
     (STM32C011_VECTOR_COUNT * sizeof(uint32_t))
 
 /*
- * Image vector table placed in .vectors. Firmware and the bootloader both
+ * Image vector table placed in .isr_vector. Firmware and the bootloader both
  * link the shared startup object that defines this symbol.
  */
-extern const startup_vector_entry_t __isr_vector[STM32C011_VECTOR_COUNT];
+extern const ivt_entry_t __isr_vector[STM32C011_VECTOR_COUNT];
 
 /* Initialise the C data and zero-initialized data regions after reset. */
 void runtime_init(void);

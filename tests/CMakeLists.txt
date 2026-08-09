@@ -95,7 +95,7 @@ add_test(NAME crash_dump_uart COMMAND crash_dump_uart_test)
 
 # ------------------------------------------------------------------------------
 # CRC known-answer contract: crc_reference.c must match helpers/crc_known_answers.h
-# (same vectors as helpers/crc_known_answers.py vs tools/crc.py in pytest).
+# (same isr_vector as helpers/crc_known_answers.py vs tools/crc.py in pytest).
 # ------------------------------------------------------------------------------
 add_executable(crc_contract_test
     unit/crc_contract_test.c

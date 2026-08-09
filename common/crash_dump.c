@@ -56,8 +56,8 @@ void crash_dump_save(const uint32_t *frame __attribute__((unused)),
         ); \
     }
 
-CRASH_FAULT_HANDLER(HardFault_Handler, 1)
-CRASH_FAULT_HANDLER(NMI_Handler, 2)
+CRASH_FAULT_HANDLER(isr_hardfault, 1)
+CRASH_FAULT_HANDLER(isr_nmi, 2)
 
 #endif /* !CRASH_DUMP_HOST_TEST */
 

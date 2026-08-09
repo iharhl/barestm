@@ -68,7 +68,7 @@ static void fill_payload(size_t size)
 
 /* Install a sane vector table: MSP after the crash-dump region, reset
    handler at the first Thumb instruction after the complete table. */
-static void install_vectors(void)
+static void install_isr_vector(void)
 {
     memset(test_flash, 0, FW_VECTOR_TABLE_SIZE);
     *(uint32_t *)(void *)(test_flash + 0) = SRAM_BASE + SRAM_SIZE;
@@ -79,7 +79,7 @@ static void install_vectors(void)
 static void install_valid_image(size_t size)
 {
     fill_payload(size);
-    install_vectors();
+    install_isr_vector();
     install_footer(FW_MAGIC, (uint32_t)size, crc_reference_stm32(test_flash, size));
 }
 
@@ -90,7 +90,7 @@ static int verify_image(void)
     return fw_verify(&handoff);
 }
 
-/* Overwrite one vector-table word and refresh the footer CRC so the
+/* Overwrite one vector table word and refresh the footer CRC so the
    vector check under test is the only thing that can fail. */
 static void set_vector_word(unsigned index, uint32_t value)
 {

@@ -2,11 +2,11 @@
  * Shared STM32C011 startup.
  *
  * Provides the vector table, weak interrupt aliases, C runtime init, and
- * Reset_Handler. Images link this object via stm32c011::startup (or the
+ * isr_reset. Images link this object via stm32c011::startup (or the
  * firmware layout targets) and only need to define main() plus any IRQ
  * handlers they want to override.
  *
- * Reset_Handler sequence:
+ * isr_reset sequence:
  *   1. Mask configurable interrupts (safe after bootloader handoff).
  *   2. Copy .data and clear .bss.
  *   3. Unmask configurable interrupts.
@@ -32,95 +32,95 @@ extern uint32_t _sidata;
 extern uint32_t _sbss;
 extern uint32_t _ebss;
 
-void Reset_Handler(void);
+void isr_reset(void);
 
 /* ------------------------------------------------------------------ */
 /*  Interrupt handlers                                                */
 /* ------------------------------------------------------------------ */
 
-void __attribute__((weak)) Default_Handler(void)
+void __attribute__((weak)) isr_default(void)
 {
     system_halt();
 }
 
 /* Core exceptions (Cortex-M0+). */
-void __attribute__((weak, alias("Default_Handler"))) NMI_Handler(void);
-void __attribute__((weak, alias("Default_Handler"))) HardFault_Handler(void);
-void __attribute__((weak, alias("Default_Handler"))) SVCall_Handler(void);
-void __attribute__((weak, alias("Default_Handler"))) PendSV_Handler(void);
-void __attribute__((weak, alias("Default_Handler"))) SysTick_Handler(void);
+void __attribute__((weak, alias("isr_default"))) isr_nmi(void);
+void __attribute__((weak, alias("isr_default"))) isr_hardfault(void);
+void __attribute__((weak, alias("isr_default"))) isr_svcall(void);
+void __attribute__((weak, alias("isr_default"))) isr_pendsv(void);
+void __attribute__((weak, alias("isr_default"))) isr_systick(void);
 
 /* Device-specific IRQs (STM32C011F6). */
-void __attribute__((weak, alias("Default_Handler"))) WWDG_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) RTC_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) FLASH_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) RCC_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) EXTI0_1_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) EXTI2_3_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) EXTI4_15_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) DMA1_Channel1_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) DMA1_Channel2_3_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) DMAMUX_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) ADC_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) TIM1_BRK_UP_TRG_COM_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) TIM1_CC_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) TIM3_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) TIM14_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) TIM16_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) TIM17_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) USART1_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) USART2_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) I2C1_IRQHandler(void);
-void __attribute__((weak, alias("Default_Handler"))) SPI1_IRQHandler(void);
+void __attribute__((weak, alias("isr_default"))) isr_wwdg(void);
+void __attribute__((weak, alias("isr_default"))) isr_rtc(void);
+void __attribute__((weak, alias("isr_default"))) isr_flash(void);
+void __attribute__((weak, alias("isr_default"))) isr_rcc(void);
+void __attribute__((weak, alias("isr_default"))) isr_exti0_1(void);
+void __attribute__((weak, alias("isr_default"))) isr_exti2_3(void);
+void __attribute__((weak, alias("isr_default"))) isr_exti4_15(void);
+void __attribute__((weak, alias("isr_default"))) isr_dma1_ch1(void);
+void __attribute__((weak, alias("isr_default"))) isr_dma1_ch2_3(void);
+void __attribute__((weak, alias("isr_default"))) isr_dmamux(void);
+void __attribute__((weak, alias("isr_default"))) isr_adc(void);
+void __attribute__((weak, alias("isr_default"))) isr_tim1_brk_up_trg_com(void);
+void __attribute__((weak, alias("isr_default"))) isr_tim1_cc(void);
+void __attribute__((weak, alias("isr_default"))) isr_tim3(void);
+void __attribute__((weak, alias("isr_default"))) isr_tim14(void);
+void __attribute__((weak, alias("isr_default"))) isr_tim16(void);
+void __attribute__((weak, alias("isr_default"))) isr_tim17(void);
+void __attribute__((weak, alias("isr_default"))) isr_usart1(void);
+void __attribute__((weak, alias("isr_default"))) isr_usart2(void);
+void __attribute__((weak, alias("isr_default"))) isr_i2c1(void);
+void __attribute__((weak, alias("isr_default"))) isr_spi1(void);
 
 /* ------------------------------------------------------------------ */
 /*  Vector table                                                      */
 /* ------------------------------------------------------------------ */
 
-__attribute__((used, section(".vectors")))
-const startup_vector_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
+__attribute__((used, section(".isr_vector")))
+const ivt_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
     { .stack_pointer = (uint32_t)(uintptr_t)&_estack },
-    { .handler = Reset_Handler },
-    { .handler = NMI_Handler },
-    { .handler = HardFault_Handler },
+    { .handler = isr_reset },
+    { .handler = isr_nmi },
+    { .handler = isr_hardfault },
     { .reserved = 0U }, { .reserved = 0U },
     { .reserved = 0U }, { .reserved = 0U },
     { .reserved = 0U }, { .reserved = 0U },
     { .reserved = 0U },
-    { .handler = SVCall_Handler },
+    { .handler = isr_svcall },
     { .reserved = 0U }, { .reserved = 0U },
-    { .handler = PendSV_Handler },
-    { .handler = SysTick_Handler },
+    { .handler = isr_pendsv },
+    { .handler = isr_systick },
 
     /* IRQ0-IRQ31: order fixed by the STM32C011 vector table. */
-    { .handler = WWDG_IRQHandler },
+    { .handler = isr_wwdg },
     { .reserved = 0U }, /* IRQ1: PVM - NA for STM32C011xx */
-    { .handler = RTC_IRQHandler },
-    { .handler = FLASH_IRQHandler },
-    { .handler = RCC_IRQHandler },
-    { .handler = EXTI0_1_IRQHandler },
-    { .handler = EXTI2_3_IRQHandler },
-    { .handler = EXTI4_15_IRQHandler },
+    { .handler = isr_rtc },
+    { .handler = isr_flash },
+    { .handler = isr_rcc },
+    { .handler = isr_exti0_1 },
+    { .handler = isr_exti2_3 },
+    { .handler = isr_exti4_15 },
     { .reserved = 0U }, /* IRQ8: USB - NA for STM32C011xx */
-    { .handler = DMA1_Channel1_IRQHandler },
-    { .handler = DMA1_Channel2_3_IRQHandler },
-    { .handler = DMAMUX_IRQHandler },
-    { .handler = ADC_IRQHandler },
-    { .handler = TIM1_BRK_UP_TRG_COM_IRQHandler },
-    { .handler = TIM1_CC_IRQHandler },
+    { .handler = isr_dma1_ch1 },
+    { .handler = isr_dma1_ch2_3 },
+    { .handler = isr_dmamux },
+    { .handler = isr_adc },
+    { .handler = isr_tim1_brk_up_trg_com },
+    { .handler = isr_tim1_cc },
     { .reserved = 0U }, /* IRQ15: TIM2 - NA for STM32C011xx */
-    { .handler = TIM3_IRQHandler },
+    { .handler = isr_tim3 },
     { .reserved = 0U }, { .reserved = 0U },
-    { .handler = TIM14_IRQHandler },
+    { .handler = isr_tim14 },
     { .reserved = 0U }, /* IRQ20: TIM15 - NA for STM32C011xx */
-    { .handler = TIM16_IRQHandler },
-    { .handler = TIM17_IRQHandler },
-    { .handler = I2C1_IRQHandler },
+    { .handler = isr_tim16 },
+    { .handler = isr_tim17 },
+    { .handler = isr_i2c1 },
     { .reserved = 0U }, /* IRQ24: I2C2 - NA for STM32C011xx */
-    { .handler = SPI1_IRQHandler },
+    { .handler = isr_spi1 },
     { .reserved = 0U }, /* IRQ26: SPI2 - NA for STM32C011xx */
-    { .handler = USART1_IRQHandler },
-    { .handler = USART2_IRQHandler },
+    { .handler = isr_usart1 },
+    { .handler = isr_usart2 },
     { .reserved = 0U }, /* IRQ29: USART3/4 - NA for STM32C011xx */
     { .reserved = 0U }, /* IRQ30: FDCAN_IT0 - NA for STM32C011xx */
     { .reserved = 0U }, /* IRQ31: FDCAN_IT1 - NA for STM32C011xx */
@@ -154,7 +154,7 @@ void runtime_init(void)
 /*  Reset handler                                                     */
 /* ------------------------------------------------------------------ */
 
-void Reset_Handler(void)
+void isr_reset(void)
 {
     irq_disable();
 

@@ -22,7 +22,7 @@ typedef struct {
  * Validate a vector table without touching hardware registers. The image
  * base is supplied explicitly so this function can be host-tested.
  */
-int fw_validate_vector_table(const uint32_t *vectors,
+int fw_validate_ivt(const uint32_t *isr_vector,
                              uint32_t image_base,
                              uint32_t image_size);
 

@@ -2,7 +2,7 @@
 
 # Memory usage report for STM32C011F6 bare-metal ELF binaries.
 #
-# Parses arm-none-eabi-size -A, sums flash (vectors + text + data) and RAM
+# Parses arm-none-eabi-size -A, sums flash (isr_vector + text + data) and RAM
 # (data + bss + crash-dump reserve), and prints against the caller's limits.
 #
 # .debug_* sections are host-only DWARF; they are not loadable and are not
@@ -31,9 +31,9 @@ _sec() { printf '%s\n' "${OUT}" | awk -v s="$1" '$1 == s {print $2}'; }
 TEXT=$(_sec ".text");       TEXT=${TEXT:-0}
 DATA=$(_sec ".data");       DATA=${DATA:-0}
 BSS=$(_sec ".bss");         BSS=${BSS:-0}
-VECTORS=$(_sec ".vectors"); VECTORS=${VECTORS:-0}
+VECTOR=$(_sec ".isr_vector"); VECTOR=${VECTOR:-0}
 
-FLASH=$((TEXT + DATA + VECTORS))
+FLASH=$((TEXT + DATA + VECTOR))
 RAM=$((DATA + BSS + DUMP_RESERVE))
 
 _pct() {

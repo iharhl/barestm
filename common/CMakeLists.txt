@@ -4,7 +4,7 @@
 # External firmware consumers FetchContent this repository and link one of:
 #   stm32c011::firmware        - bootloader handoff
 #   stm32c011::firmware_direct - direct-reset layout
-#   stm32c011::startup         - vectors/C runtime/Reset_Handler only (custom linker)
+#   stm32c011::startup         - vectors/C runtime/isr_reset only (custom linker)
 #
 # Optional USART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
@@ -16,7 +16,7 @@
 # Optional USART crash-dump diagnostics
 # ------------------------------------------------------------------------------
 # Cache variables so a FetchContent consumer can opt in without editing this
-# package. Crash-dump UART causes Reset_Handler to initialise USART1 before
+# package. Crash-dump UART causes isr_reset to initialise USART1 before
 # C runtime.
 option(CRASH_DUMP_UART_ENABLE
        "Transmit crash dumps immediately over USART1" OFF)
@@ -47,7 +47,7 @@ endif()
 set(_STM32_LINKER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/linker)
 
 # ------------------------------------------------------------------------------
-# stm32c011::startup - vectors, Reset_Handler, C runtime, crash dump
+# stm32c011::startup - vectors, isr_reset, C runtime, crash dump
 # ------------------------------------------------------------------------------
 add_library(stm32c011_startup INTERFACE)
 add_library(stm32c011::startup ALIAS stm32c011_startup)
