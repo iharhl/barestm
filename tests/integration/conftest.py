@@ -12,7 +12,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--arm-build-dir",
         required=True,
-        help="ARM CMake binary directory (e.g. build or build-diag)",
+        help="ARM CMake binary directory (e.g. build/debug or build/debug-diag)",
     )
 
 

@@ -12,7 +12,7 @@ void fw_jump(const fw_handoff_t *handoff)
 
     /* Prevent an interrupt from running while the bootloader state is
        dismantled and the firmware vector table is installed. */
-    interrupts_disable();
+    irq_disable();
 
     const uint32_t msp = handoff->initial_msp;
     const uint32_t addr = handoff->reset_handler;

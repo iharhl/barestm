@@ -92,6 +92,7 @@ endif()
 add_subdirectory(bootloader)
 add_subdirectory(tests/stub_fw)
 add_subdirectory(example/direct_fw)
+add_subdirectory(example/custom_fw)
 
 # ------------------------------------------------------------------------------
 # Integration tests (CTest): verify the built binary artifacts.

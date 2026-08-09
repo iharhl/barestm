@@ -156,17 +156,17 @@ void runtime_init(void)
 
 void Reset_Handler(void)
 {
-    interrupts_disable();
+    irq_disable();
 
 #if CRASH_DUMP_UART_ENABLE || \
     (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
     /* Initialise before C runtime work so crash UART / debug log can use USART1
        as soon as the peripheral is ready (including faults during C runtime). */
-    (void)usart_init(STM32C011_USART_BRR);
+    (void)usart_init(STATUP_USART_BRR);
 #endif
 
     runtime_init();
-    interrupts_enable();
+    irq_enable();
 
     main();
     system_halt();

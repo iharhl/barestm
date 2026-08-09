@@ -9,7 +9,7 @@
 # Optional USART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
 #   CRASH_DUMP_UART_ENABLE
-#   USART_BAUD_RATE / USART_CLOCK_HZ / USART_POLL_LIMIT
+#   STARTUP_USART_BAUD_RATE / STARTUP_USART_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
 # ------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------
@@ -21,27 +21,27 @@
 option(CRASH_DUMP_UART_ENABLE
        "Transmit crash dumps immediately over USART1" OFF)
 
-set(USART_BAUD_RATE 115200 CACHE STRING
+set(STARTUP_USART_BAUD_RATE 115200 CACHE STRING
     "USART1 baud rate for the default 12 MHz reset clock")
-set(USART_CLOCK_HZ 12000000 CACHE STRING
+set(STARTUP_USART_CLOCK_HZ 12000000 CACHE STRING
     "USART1 peripheral clock frequency")
-set(USART_POLL_LIMIT 100000 CACHE STRING
+set(STARTUP_USART_POLL_LIMIT 100000 CACHE STRING
     "Per-wait polling budget for bounded UART crash output")
 
-if(USART_BAUD_RATE LESS 1 OR USART_CLOCK_HZ LESS 1 OR
-   USART_POLL_LIMIT LESS 1)
+if(STARTUP_USART_BAUD_RATE LESS 1 OR STARTUP_USART_CLOCK_HZ LESS 1 OR
+   STARTUP_USART_POLL_LIMIT LESS 1)
     message(FATAL_ERROR
         "USART clock, baud rate, and poll limit must be positive")
 endif()
 
 # Precompute USARTDIV at configure time so the firmware never needs a
 # software divider (especially costly under -O0 debug builds).
-math(EXPR STM32C011_USART_BRR
-     "(${USART_CLOCK_HZ} + ${USART_BAUD_RATE} / 2) / ${USART_BAUD_RATE}")
-if(STM32C011_USART_BRR LESS 1 OR STM32C011_USART_BRR GREATER 65535)
+math(EXPR STATUP_USART_BRR
+     "(${STARTUP_USART_CLOCK_HZ} + ${STARTUP_USART_BAUD_RATE} / 2) / ${STARTUP_USART_BAUD_RATE}")
+if(STATUP_USART_BRR LESS 1 OR STATUP_USART_BRR GREATER 65535)
     message(FATAL_ERROR
-        "USART BRR ${STM32C011_USART_BRR} is out of range for "
-        "${USART_CLOCK_HZ} Hz / ${USART_BAUD_RATE} baud")
+        "USART BRR ${STATUP_USART_BRR} is out of range for "
+        "${STARTUP_USART_CLOCK_HZ} Hz / ${STARTUP_USART_BAUD_RATE} baud")
 endif()
 
 set(_STM32_LINKER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/linker)
@@ -69,8 +69,8 @@ target_link_libraries(stm32c011_startup INTERFACE stm32c011::compile_options)
 target_compile_features(stm32c011_startup INTERFACE c_std_11)
 target_compile_definitions(stm32c011_startup INTERFACE
     CRASH_DUMP_UART_ENABLE=$<BOOL:${CRASH_DUMP_UART_ENABLE}>
-    STM32C011_USART_BRR=${STM32C011_USART_BRR}U
-    USART_POLL_LIMIT=${USART_POLL_LIMIT}U
+    STATUP_USART_BRR=${STATUP_USART_BRR}U
+    STARTUP_USART_POLL_LIMIT=${STARTUP_USART_POLL_LIMIT}U
 )
 
 # Crash-dump UART pulls the USART driver into every startup consumer. Bootloader

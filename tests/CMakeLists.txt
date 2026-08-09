@@ -86,7 +86,7 @@ target_include_directories(crash_dump_uart_test PRIVATE
 )
 target_compile_definitions(crash_dump_uart_test PRIVATE
     CRASH_DUMP_UART_ENABLE=1
-    USART_POLL_LIMIT=32U
+    STARTUP_USART_POLL_LIMIT=32U
 )
 target_compile_options(crash_dump_uart_test PRIVATE ${TEST_WARNINGS})
 target_link_libraries(crash_dump_uart_test PRIVATE unity)

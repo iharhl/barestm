@@ -5,8 +5,6 @@
 # links.
 # ------------------------------------------------------------------------------
 
-find_program(ARM_OBJCOPY arm-none-eabi-objcopy REQUIRED)
-
 add_executable(direct_fw main.c)
 
 target_link_libraries(direct_fw PRIVATE stm32c011::firmware_direct)

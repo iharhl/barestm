@@ -7,13 +7,13 @@
  */
  
 static inline __attribute__((always_inline))
-void interrupts_disable(void)
+void irq_disable(void)
 {
     __asm__ volatile("cpsid i" ::: "memory");
 }
 
 static inline __attribute__((always_inline))
-void interrupts_enable(void)
+void irq_enable(void)
 {
     __asm__ volatile("cpsie i" ::: "memory");
 }

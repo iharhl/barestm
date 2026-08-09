@@ -6,7 +6,7 @@
             "displayName": "Host Unit Tests",
             "description": "Host-compiled Unity unit tests (no ARM toolchain). Configure with: cmake --preset host-tests -S tests",
             "generator": "Ninja",
-            "binaryDir": "${fileDir}/../build-tests",
+            "binaryDir": "${fileDir}/../build/host-tests",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug"
             },

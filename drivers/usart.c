@@ -61,7 +61,8 @@ int usart_write_byte(uint8_t byte, uint32_t poll_limit)
     return 1;
 }
 
-int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit)
+int __attribute__((unused))
+usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit)
 {
     size_t i;
 

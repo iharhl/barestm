@@ -2,7 +2,7 @@
 
 void system_halt(void)
 {
-    interrupts_disable();
+    irq_disable();
 
     if (DHCSR & DHCSR_C_DEBUGEN) {
         __asm__ volatile("bkpt #0");

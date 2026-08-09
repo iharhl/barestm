@@ -4,7 +4,6 @@
 __pycache__/
 
 build/
-build-*/
 
 compile_commands.json
 
@@ -14,5 +13,6 @@ compile_commands.json
 
 *.md
 !tools/README.md
+!example/README.md
 
 docs/*.pdf

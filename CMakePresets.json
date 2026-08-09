@@ -16,7 +16,7 @@
             "name": "arm-gcc-debug",
             "displayName": "ARM GCC Debug (-Og)",
             "inherits": "arm-gcc-base",
-            "binaryDir": "${sourceDir}/build",
+            "binaryDir": "${sourceDir}/build/debug",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
                 "DEBUG_OPTIMIZATION": "-Og"
@@ -26,7 +26,7 @@
             "name": "arm-gcc-debug-o0",
             "displayName": "ARM GCC Debug (-O0 step)",
             "inherits": "arm-gcc-base",
-            "binaryDir": "${sourceDir}/build-o0",
+            "binaryDir": "${sourceDir}/build/debug-o0",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
                 "DEBUG_OPTIMIZATION": "-O0"
@@ -36,7 +36,7 @@
             "name": "arm-gcc-debug-diag",
             "displayName": "ARM GCC Debug + diagnostics",
             "inherits": "arm-gcc-debug",
-            "binaryDir": "${sourceDir}/build-diag",
+            "binaryDir": "${sourceDir}/build/debug-diag",
             "cacheVariables": {
                 "CRASH_DUMP_UART_ENABLE": "ON",
                 "BOOTLOADER_DEBUG_LOG_ENABLE": "ON"
@@ -46,7 +46,7 @@
             "name": "arm-gcc-release",
             "displayName": "ARM GCC Release",
             "inherits": "arm-gcc-base",
-            "binaryDir": "${sourceDir}/build-release",
+            "binaryDir": "${sourceDir}/build/release",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
@@ -55,7 +55,7 @@
             "name": "arm-gcc-release-diag",
             "displayName": "ARM GCC Release + diagnostics",
             "inherits": "arm-gcc-release",
-            "binaryDir": "${sourceDir}/build-release-diag",
+            "binaryDir": "${sourceDir}/build/release-diag",
             "cacheVariables": {
                 "CRASH_DUMP_UART_ENABLE": "ON",
                 "BOOTLOADER_DEBUG_LOG_ENABLE": "ON"
