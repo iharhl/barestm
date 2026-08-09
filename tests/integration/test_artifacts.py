@@ -24,10 +24,8 @@ def test_bootloader_fits_partition(bootloader_bin: bytes) -> None:
 
 def test_bootloader_padded_to_partition(
     bootloader_bin: bytes,
-    bootloader_packaged: bytes | None
+    bootloader_packaged: bytes,
 ) -> None:
-    if bootloader_packaged is None:
-        return
     assert len(bootloader_packaged) == BL_SIZE
     assert bootloader_packaged[:len(bootloader_bin)] == bootloader_bin
     assert bootloader_packaged[len(bootloader_bin):] == b"\xFF" * (

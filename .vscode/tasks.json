@@ -5,84 +5,90 @@
             "label": "ARM: Build (debug)",
             "type": "shell",
             "command": "cmake --preset arm-gcc-debug && cmake --build --preset arm-gcc-debug",
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
-            "problemMatcher": [
-                "$gcc"
-            ],
-            "presentation": {
-                "reveal": "always",
-                "panel": "shared",
-                "clear": true
-            }
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": ["$gcc"],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+        },
+        {
+            "label": "ARM: Build (debug + diagnostics)",
+            "type": "shell",
+            "command": "cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag",
+            "group": "build",
+            "problemMatcher": ["$gcc"],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
         },
         {
             "label": "ARM: Build (release)",
             "type": "shell",
             "command": "cmake --preset arm-gcc-release && cmake --build --preset arm-gcc-release",
             "group": "build",
-            "problemMatcher": [
-                "$gcc"
-            ],
-            "presentation": {
-                "reveal": "always",
-                "panel": "shared",
-                "clear": true
-            }
+            "problemMatcher": ["$gcc"],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
         },
         {
             "label": "ARM: Test (integration)",
             "type": "shell",
             "command": "ctest --preset arm-gcc-debug --output-on-failure",
-            "dependsOn": [
-                "ARM: Build (debug)"
-            ],
+            "dependsOn": ["ARM: Build (debug)"],
             "group": "test",
-            "presentation": {
-                "reveal": "always",
-                "panel": "shared"
-            }
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
+            "label": "ARM: Test (release)",
+            "type": "shell",
+            "command": "ctest --preset arm-gcc-release --output-on-failure",
+            "dependsOn": ["ARM: Build (release)"],
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
+            "label": "ARM: Cppcheck",
+            "type": "shell",
+            "command": "cmake --build --preset arm-gcc-debug --target cppcheck",
+            "dependsOn": ["ARM: Build (debug)"],
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
+            "label": "ARM: Size report",
+            "type": "shell",
+            "command": "cmake --build --preset arm-gcc-debug --target size",
+            "dependsOn": ["ARM: Build (debug)"],
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
+            "label": "ARM: Flash all (J-Link)",
+            "type": "shell",
+            "command": "cmake --build --preset arm-gcc-debug --target flash_all",
+            "dependsOn": ["ARM: Build (debug)"],
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
+            "label": "ARM: Erase (J-Link)",
+            "type": "shell",
+            "command": "cmake --build --preset arm-gcc-debug --target erase",
+            "presentation": { "reveal": "always", "panel": "shared" }
         },
         {
             "label": "Host: Build (unit tests)",
             "type": "shell",
             "command": "cmake --preset host-tests -S tests && cmake --build --preset host-tests",
             "group": "build",
-            "problemMatcher": [
-                "$gcc"
-            ],
-            "presentation": {
-                "reveal": "always",
-                "panel": "shared",
-                "clear": true
-            }
+            "problemMatcher": ["$gcc"],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
         },
         {
             "label": "Host: Test (unit)",
             "type": "shell",
             "command": "ctest --preset host-tests --output-on-failure",
-            "dependsOn": [
-                "Host: Build (unit tests)"
-            ],
+            "dependsOn": ["Host: Build (unit tests)"],
             "group": "test",
-            "presentation": {
-                "reveal": "always",
-                "panel": "shared"
-            }
+            "presentation": { "reveal": "always", "panel": "shared" }
         },
         {
             "label": "Test All (ARM + Host)",
-            "dependsOn": [
-                "ARM: Test (integration)",
-                "Host: Test (unit)"
-            ],
+            "dependsOn": ["ARM: Test (integration)", "Host: Test (unit)"],
             "dependsOrder": "parallel",
-            "group": {
-                "kind": "test",
-                "isDefault": true
-            }
+            "group": { "kind": "test", "isDefault": true }
         }
     ]
 }

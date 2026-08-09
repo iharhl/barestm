@@ -1,9 +1,24 @@
 #include "crash_dump.h"
+
+
+#if defined(CRASH_DUMP_HOST_TEST)
+
+#define CRASH_DUMP_DMB()
+#define CRASH_DUMP_DSB()
+void system_halt(void);
+
+#else /* CRASH_DUMP_HOST_TEST */
+
 #include "system.h"
+
+#define CRASH_DUMP_DMB() __asm__ volatile("dmb" ::: "memory")
+#define CRASH_DUMP_DSB() __asm__ volatile("dsb" ::: "memory")
+
+#endif /* !CRASH_DUMP_HOST_TEST */
 
 extern uint32_t _estack;
 
-
+#if !defined(CRASH_DUMP_HOST_TEST)
 /* Build and publish one crash-dump record, then halt. */
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
@@ -36,7 +51,7 @@ void crash_dump_save(const uint32_t *frame __attribute__((unused)),
             "1:                        \n" /* PSP-active path. */                        \
             "mrs   r0, psp             \n" /* Select the stacked frame on PSP. */        \
             "2:                        \n" /* Common call path. */                       \
-            "movs  r2, #" #fault_code "\n" /* Pass CRASH_FAULT_HARDFAULT/NMI. */             \
+            "movs  r2, #" #fault_code "\n" /* Pass CRASH_FAULT_HARDFAULT/NMI. */         \
             "b     crash_dump_save     \n" /* Enter the safe-stack C bridge. */          \
         ); \
     }
@@ -44,12 +59,14 @@ void crash_dump_save(const uint32_t *frame __attribute__((unused)),
 CRASH_FAULT_HANDLER(HardFault_Handler, 1)
 CRASH_FAULT_HANDLER(NMI_Handler, 2)
 
+#endif /* !CRASH_DUMP_HOST_TEST */
+
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
                         uint32_t fault_type)
 {
     volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
-    const uint32_t fault_sp = (uint32_t)(uintptr_t)frame;
+    const uintptr_t fault_sp = (uintptr_t)frame;
     uint32_t frame_status = CRASH_DUMP_FRAME_INVALID;
 
     /* Invalidate first; the old payload is not trusted during a recapture. */
@@ -72,15 +89,15 @@ void crash_dump_capture(const uint32_t *frame,
     dump->timestamp = 0U; /* TODO: no time source is configured yet */
     dump->fault_type = fault_type;
     dump->exc_return = exc_return;
-    dump->fault_sp = fault_sp;
+    dump->fault_sp = (uint32_t)fault_sp;
     dump->frame_status = frame_status;
     dump->reserved[0] = 0U;
     dump->reserved[1] = 0U;
 
     /* Publish the complete payload before exposing the magic. */
-    __asm__ volatile("dmb" ::: "memory"); /* Order payload writes before magic. */
+    CRASH_DUMP_DMB(); // Order payload writes before magic.
     dump->magic = CRASH_DUMP_MAGIC;
-    __asm__ volatile("dsb" ::: "memory"); /* Ensure magic reaches SRAM before halt. */
+    CRASH_DUMP_DSB(); // Ensure magic reaches SRAM before halt.
 
 #if CRASH_DUMP_UART_ENABLE
     if (crash_dump_uart_report(dump)) {
@@ -105,5 +122,5 @@ void crash_dump_clear(void)
 
     /* Invalidate first; leave the captured payload available to a debugger. */
     v[0] = 0U;
-    __asm__ volatile("dsb" ::: "memory"); /* Ensure invalidation reaches SRAM. */
+    CRASH_DUMP_DSB(); // Ensure invalidation reaches SRAM.
 }

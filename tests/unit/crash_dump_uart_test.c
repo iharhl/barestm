@@ -1,11 +1,5 @@
 /*
  * Host test for crash_dump_uart_report().
- *
- * Links common/crash_dump_uart.c but does not link the USART driver. These
- * symbols replace the real implementations and record output in `output`:
- *   - usart_write_str()
- *   - usart_write_hex32()
- *   - usart_flush_timeout()
  */
 #include "unity.h"
 
@@ -58,7 +52,7 @@ int usart_write_hex32(uint32_t value, uint32_t poll_limit)
     return append_text(buf);
 }
 
-int usart_flush_timeout(uint32_t poll_limit)
+int usart_flush(uint32_t poll_limit)
 {
     (void)poll_limit;
     return flush_ok;
@@ -86,15 +80,16 @@ void tearDown(void)
 void test_complete_dump_is_labeled_hex(void)
 {
     crash_dump_t dump;
-    uint32_t frame[8];
     unsigned int i;
 
+    memset(&dump, 0, sizeof(dump));
+    dump.fault_type = CRASH_FAULT_HARDFAULT;
+    dump.frame_status = CRASH_DUMP_FRAME_VALID;
+    dump.exc_return = 0xFFFFFFF9U;
+    dump.fault_sp = 0x20000080U;
     for (i = 0U; i < 8U; i++) {
-        frame[i] = 0x1000U + i;
+        dump.frame[i] = 0x1000U + i;
     }
-    crash_dump_fill(&dump, frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT,
-                    0x20000080U);
-    dump.timestamp = 0x12345678U;
 
     TEST_ASSERT_TRUE(
         crash_dump_uart_report((const volatile crash_dump_t *)&dump));

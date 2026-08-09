@@ -51,7 +51,7 @@ void crash_dump_clear(void);
 int crash_dump_uart_report(const volatile crash_dump_t *dump);
 #endif
 
-static inline int crash_dump_frame_address_valid(uint32_t frame_address)
+static inline int crash_dump_frame_address_valid(uintptr_t frame_address)
 {
     return (frame_address & 0x07U) == 0U &&
            frame_address >= CRASH_DUMP_END &&

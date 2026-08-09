@@ -19,7 +19,7 @@
 #include "startup.h"
 #include "system.h"
 
-#if STM32C011_CRASH_DUMP_UART_ENABLE || \
+#if CRASH_DUMP_UART_ENABLE || \
     (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
 #include "usart.h"
 #endif
@@ -83,47 +83,47 @@ const startup_vector_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
     { .handler = Reset_Handler },
     { .handler = NMI_Handler },
     { .handler = HardFault_Handler },
-    { .stack_pointer = 0U }, { .stack_pointer = 0U },
-    { .stack_pointer = 0U }, { .stack_pointer = 0U },
-    { .stack_pointer = 0U }, { .stack_pointer = 0U },
-    { .stack_pointer = 0U }, /* Reserved */
+    { .reserved = 0U }, { .reserved = 0U },
+    { .reserved = 0U }, { .reserved = 0U },
+    { .reserved = 0U }, { .reserved = 0U },
+    { .reserved = 0U },
     { .handler = SVCall_Handler },
-    { .stack_pointer = 0U }, { .stack_pointer = 0U }, /* Reserved */
+    { .reserved = 0U }, { .reserved = 0U },
     { .handler = PendSV_Handler },
     { .handler = SysTick_Handler },
 
     /* IRQ0-IRQ31: order fixed by the STM32C011 vector table. */
     { .handler = WWDG_IRQHandler },
-    { .stack_pointer = 0U }, /* IRQ1: PVM - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ1: PVM - NA for STM32C011xx */
     { .handler = RTC_IRQHandler },
     { .handler = FLASH_IRQHandler },
     { .handler = RCC_IRQHandler },
     { .handler = EXTI0_1_IRQHandler },
     { .handler = EXTI2_3_IRQHandler },
     { .handler = EXTI4_15_IRQHandler },
-    { .stack_pointer = 0U }, /* IRQ8: USB - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ8: USB - NA for STM32C011xx */
     { .handler = DMA1_Channel1_IRQHandler },
     { .handler = DMA1_Channel2_3_IRQHandler },
     { .handler = DMAMUX_IRQHandler },
     { .handler = ADC_IRQHandler },
     { .handler = TIM1_BRK_UP_TRG_COM_IRQHandler },
     { .handler = TIM1_CC_IRQHandler },
-    { .stack_pointer = 0U }, /* IRQ15: TIM2 - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ15: TIM2 - NA for STM32C011xx */
     { .handler = TIM3_IRQHandler },
-    { .stack_pointer = 0U }, { .stack_pointer = 0U }, /* Reserved */
+    { .reserved = 0U }, { .reserved = 0U },
     { .handler = TIM14_IRQHandler },
-    { .stack_pointer = 0U }, /* IRQ20: TIM15 - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ20: TIM15 - NA for STM32C011xx */
     { .handler = TIM16_IRQHandler },
     { .handler = TIM17_IRQHandler },
     { .handler = I2C1_IRQHandler },
-    { .stack_pointer = 0U }, /* IRQ24: I2C2 - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ24: I2C2 - NA for STM32C011xx */
     { .handler = SPI1_IRQHandler },
-    { .stack_pointer = 0U }, /* IRQ26: SPI2 - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ26: SPI2 - NA for STM32C011xx */
     { .handler = USART1_IRQHandler },
     { .handler = USART2_IRQHandler },
-    { .stack_pointer = 0U }, /* IRQ29: USART3/4 - NA for STM32C011xx */
-    { .stack_pointer = 0U }, /* IRQ30: FDCAN_IT0 - NA for STM32C011xx */
-    { .stack_pointer = 0U }, /* IRQ31: FDCAN_IT1 - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ29: USART3/4 - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ30: FDCAN_IT0 - NA for STM32C011xx */
+    { .reserved = 0U }, /* IRQ31: FDCAN_IT1 - NA for STM32C011xx */
 };
 
 _Static_assert(
@@ -158,7 +158,7 @@ void Reset_Handler(void)
 {
     interrupts_disable();
 
-#if STM32C011_CRASH_DUMP_UART_ENABLE || \
+#if CRASH_DUMP_UART_ENABLE || \
     (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
     /* Initialise before C runtime work so crash UART / debug log can use USART1
        as soon as the peripheral is ready (including faults during C runtime). */

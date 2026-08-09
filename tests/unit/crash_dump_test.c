@@ -3,141 +3,153 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "crash_dump.h"
-
 /*
- * Unit tests for the crash-dump record format (common/crash_dump.h).
+ * Host tests for common/crash_dump.c.
  *
- * The capture entry points (common/crash_dump.c) are ARM assembly and
- * register-mapped, so only the pure format helpers are tested here.
+ * Redirected for the host:
+ *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> a simulated SRAM buffer
+ *   - dmb/dsb -> compiler barriers (via CRASH_DUMP_HOST_TEST)
+ *   - system_halt() -> records a call and returns
+ *   - ARM fault entry stubs are compiled out under CRASH_DUMP_HOST_TEST
  */
 
-static uint32_t test_frame[8];
+#include "layout.h"
 
-static void make_frame(void)
+static uint8_t host_sram[SRAM_SIZE] __attribute__((aligned(8)));
+static volatile int halt_count;
+
+#undef CRASH_DUMP_BASE
+#undef CRASH_DUMP_RAM_END
+#define CRASH_DUMP_BASE ((uintptr_t)(void *)host_sram)
+#define CRASH_DUMP_RAM_END (CRASH_DUMP_BASE + SRAM_SIZE)
+
+#define CRASH_DUMP_HOST_TEST 1
+
+void system_halt(void)
 {
-    unsigned int i;
+    halt_count++;
+}
 
-    for (i = 0; i < 8; i++) {
-        test_frame[i] = 0x1000U + i;
-    }
+#include "crash_dump.c"
+
+static volatile crash_dump_t *dump_region(void)
+{
+    return (volatile crash_dump_t *)CRASH_DUMP_BASE;
+}
+
+static uint32_t *valid_frame_slot(void)
+{
+    /* First usable application word after the reserved dump region. */
+    return (uint32_t *)(void *)(host_sram + CRASH_DUMP_SIZE);
 }
 
 void setUp(void)
 {
-    make_frame();
+    memset(host_sram, 0xA5, sizeof(host_sram));
+    halt_count = 0;
 }
 
 void tearDown(void)
 {
 }
 
-void test_filled_dump_is_valid(void)
-{
-    crash_dump_t d;
-
-    crash_dump_fill(&d, test_frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT,
-                    0x20000040U);
-    TEST_ASSERT_TRUE(crash_dump_valid(&d));
-}
-
-void test_zeroed_region_rejected(void)
-{
-    crash_dump_t d;
-
-    memset(&d, 0, sizeof(d));
-    TEST_ASSERT_FALSE(crash_dump_valid(&d));
-}
-
-void test_erased_region_rejected(void)
-{
-    crash_dump_t d;
-
-    memset(&d, 0xFF, sizeof(d));
-    TEST_ASSERT_FALSE(crash_dump_valid(&d));
-}
-
-void test_magic_is_only_validity_marker(void)
-{
-    crash_dump_t d;
-
-    memset(&d, 0, sizeof(d));
-    d.magic = CRASH_DUMP_MAGIC;
-    TEST_ASSERT_TRUE(crash_dump_valid(&d));
-}
-
-void test_invalid_frame_record_is_valid(void)
-{
-    crash_dump_t d;
-
-    crash_dump_fill(&d, test_frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT,
-                    0x00000004U);
-    d.frame_status = CRASH_DUMP_FRAME_INVALID;
-    TEST_ASSERT_TRUE(crash_dump_valid(&d));
-}
-
-void test_fields_are_stored(void)
-{
-    crash_dump_t d;
-    unsigned int i;
-
-    crash_dump_fill(&d, test_frame, 0xFFFFFFFDU, CRASH_FAULT_NMI,
-                    0x20000080U);
-
-    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_MAGIC, d.magic);
-    TEST_ASSERT_EQUAL_UINT32(0U, d.timestamp);
-    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_NMI, d.fault_type);
-    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFDU, d.exc_return);
-    TEST_ASSERT_EQUAL_UINT32(0x20000080U, d.fault_sp);
-    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_VALID, d.frame_status);
-    TEST_ASSERT_EQUAL_UINT32(0U, d.reserved[0]);
-    TEST_ASSERT_EQUAL_UINT32(0U, d.reserved[1]);
-    for (i = 0; i < 8; i++) {
-        TEST_ASSERT_EQUAL_UINT32(0x1000U + i, d.frame[i]);
-    }
-}
-
-void test_dump_layout(void)
-{
-    TEST_ASSERT_EQUAL_UINT32(0U, offsetof(crash_dump_t, magic));
-    TEST_ASSERT_EQUAL_UINT32(4U, offsetof(crash_dump_t, timestamp));
-    TEST_ASSERT_EQUAL_UINT32(8U, offsetof(crash_dump_t, fault_type));
-    TEST_ASSERT_EQUAL_UINT32(12U, offsetof(crash_dump_t, exc_return));
-    TEST_ASSERT_EQUAL_UINT32(16U, offsetof(crash_dump_t, fault_sp));
-    TEST_ASSERT_EQUAL_UINT32(20U, offsetof(crash_dump_t, frame));
-    TEST_ASSERT_EQUAL_UINT32(52U, offsetof(crash_dump_t, frame_status));
-    TEST_ASSERT_EQUAL_UINT32(56U, offsetof(crash_dump_t, reserved));
-}
-
-void test_dump_fits_reserved_region(void)
-{
-    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_SIZE, sizeof(crash_dump_t));
-}
-
 void test_frame_address_boundaries(void)
 {
-    const uint32_t first = CRASH_DUMP_END;
-    const uint32_t last = CRASH_DUMP_RAM_END - CRASH_DUMP_FRAME_SIZE;
+    const uintptr_t first = CRASH_DUMP_END;
+    const uintptr_t last = CRASH_DUMP_RAM_END - CRASH_DUMP_FRAME_SIZE;
 
     TEST_ASSERT_TRUE(crash_dump_frame_address_valid(first));
     TEST_ASSERT_TRUE(crash_dump_frame_address_valid(last));
     TEST_ASSERT_FALSE(crash_dump_frame_address_valid(first - 8U));
     TEST_ASSERT_FALSE(crash_dump_frame_address_valid(first + 4U));
     TEST_ASSERT_FALSE(crash_dump_frame_address_valid(last + 8U));
-    TEST_ASSERT_FALSE(crash_dump_frame_address_valid(0xFFFFFFFFU));
+    TEST_ASSERT_FALSE(crash_dump_frame_address_valid(UINTPTR_MAX));
+}
+
+void test_present_requires_magic(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+
+    dump->magic = 0U;
+    TEST_ASSERT_FALSE(crash_dump_present());
+
+    dump->magic = CRASH_DUMP_MAGIC;
+    TEST_ASSERT_TRUE(crash_dump_present());
+}
+
+void test_clear_only_wipes_magic(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+
+    dump->magic = CRASH_DUMP_MAGIC;
+    dump->fault_type = CRASH_FAULT_HARDFAULT;
+    dump->frame[6] = 0x08001234U;
+
+    crash_dump_clear();
+
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->magic);
+    TEST_ASSERT_FALSE(crash_dump_present());
+    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_HARDFAULT, dump->fault_type);
+    TEST_ASSERT_EQUAL_UINT32(0x08001234U, dump->frame[6]);
+}
+
+void test_capture_valid_frame(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+    uint32_t *frame = valid_frame_slot();
+    unsigned int i;
+
+    for (i = 0; i < 8U; i++) {
+        frame[i] = 0x1000U + i;
+    }
+
+    /* Stale magic must be cleared before republish. */
+    dump->magic = CRASH_DUMP_MAGIC;
+
+    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT);
+
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_TRUE(crash_dump_present());
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_MAGIC, dump->magic);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->timestamp);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_HARDFAULT, dump->fault_type);
+    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFF9U, dump->exc_return);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)(uintptr_t)frame, dump->fault_sp);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_VALID, dump->frame_status);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved[0]);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved[1]);
+    for (i = 0; i < 8U; i++) {
+        TEST_ASSERT_EQUAL_UINT32(0x1000U + i, dump->frame[i]);
+    }
+}
+
+void test_capture_invalid_frame_zeros_payload(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+    /* Misaligned and below the dump region - must not be dereferenced. */
+    const uint32_t *bogus = (const uint32_t *)(uintptr_t)(CRASH_DUMP_BASE + 4U);
+
+    dump->frame[0] = 0xDEADBEEFU;
+
+    crash_dump_capture(bogus, 0xFFFFFFFDU, CRASH_FAULT_NMI);
+
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_TRUE(crash_dump_present());
+    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_NMI, dump->fault_type);
+    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFDU, dump->exc_return);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)(uintptr_t)bogus, dump->fault_sp);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_INVALID, dump->frame_status);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->frame[0]);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->frame[7]);
 }
 
 int main(void)
 {
     UNITY_BEGIN();
-    RUN_TEST(test_filled_dump_is_valid);
-    RUN_TEST(test_zeroed_region_rejected);
-    RUN_TEST(test_erased_region_rejected);
-    RUN_TEST(test_magic_is_only_validity_marker);
-    RUN_TEST(test_invalid_frame_record_is_valid);
-    RUN_TEST(test_fields_are_stored);
-    RUN_TEST(test_dump_layout);
-    RUN_TEST(test_dump_fits_reserved_region);
     RUN_TEST(test_frame_address_boundaries);
+    RUN_TEST(test_present_requires_magic);
+    RUN_TEST(test_clear_only_wipes_magic);
+    RUN_TEST(test_capture_valid_frame);
+    RUN_TEST(test_capture_invalid_frame_zeros_payload);
     return UNITY_END();
 }

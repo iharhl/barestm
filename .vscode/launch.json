@@ -16,6 +16,38 @@
             "program": "${workspaceFolder}/build-tests/crash_dump_test",
             "cwd": "${workspaceFolder}",
             "preLaunchTask": "Host: Build (unit tests)"
+        },
+        {
+            "name": "Debug crash_dump_uart_test",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build-tests/crash_dump_uart_test",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Host: Build (unit tests)"
+        },
+        {
+            "name": "Debug bootloader (J-Link)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/bootloader/bootloader.elf",
+            "servertype": "jlink",
+            "device": "STM32C011F6",
+            "interface": "swd",
+            "runToEntryPoint": "main",
+            "preLaunchTask": "ARM: Build (debug)"
+        },
+        {
+            "name": "Debug stub_fw (J-Link)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/tests/stub_fw/stub_fw.elf",
+            "servertype": "jlink",
+            "device": "STM32C011F6",
+            "interface": "swd",
+            "runToEntryPoint": "main",
+            "preLaunchTask": "ARM: Build (debug)"
         }
     ]
 }

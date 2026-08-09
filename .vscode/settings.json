@@ -1,7 +1,6 @@
 {
     "cmake.useCMakePresets": "always",
     "cmake.autoSelectActiveFolder": true,
-    "cmake.copyCompileCommands": "${workspaceFolder}/build/compile_commands.json",
-    "cmake.buildDirectory": "${workspaceFolder}/build",
+    "cmake.copyCompileCommands": "${sourceDir}/compile_commands.json",
     "cmake.ctest.testExplorerIntegrationEnabled": true
 }

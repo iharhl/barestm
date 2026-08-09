@@ -60,7 +60,7 @@ target_link_libraries(fw_verify_test PRIVATE unity)
 add_test(NAME fw_verify COMMAND fw_verify_test)
 
 # ------------------------------------------------------------------------------
-# Crash-dump record format tests.
+# Crash-dump tests.
 # ------------------------------------------------------------------------------
 add_executable(crash_dump_test
     unit/crash_dump_test.c
@@ -74,7 +74,7 @@ target_link_libraries(crash_dump_test PRIVATE unity)
 add_test(NAME crash_dump COMMAND crash_dump_test)
 
 # ------------------------------------------------------------------------------
-# Crash-dump UART wire-format tests.
+# Crash-dump via UART tests.
 # ------------------------------------------------------------------------------
 add_executable(crash_dump_uart_test
     unit/crash_dump_uart_test.c
@@ -94,7 +94,8 @@ target_link_libraries(crash_dump_uart_test PRIVATE unity)
 add_test(NAME crash_dump_uart COMMAND crash_dump_uart_test)
 
 # ------------------------------------------------------------------------------
-# Host CRC reference vs shared known-answer vectors (same set as tools/crc.py).
+# CRC known-answer contract: crc_reference.c must match helpers/crc_known_answers.h
+# (same vectors as helpers/crc_known_answers.py vs tools/crc.py in pytest).
 # ------------------------------------------------------------------------------
 add_executable(crc_contract_test
     unit/crc_contract_test.c
@@ -102,6 +103,7 @@ add_executable(crc_contract_test
 )
 target_include_directories(crc_contract_test PRIVATE
     unit/helpers
+    ${CMAKE_CURRENT_SOURCE_DIR}/helpers
 )
 target_compile_options(crc_contract_test PRIVATE ${TEST_WARNINGS})
 target_link_libraries(crc_contract_test PRIVATE unity)

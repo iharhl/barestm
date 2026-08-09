@@ -4,14 +4,14 @@
 #include <stdint.h>
 
 /*
- * A Cortex-M vector entry is one 32-bit word. The first entry contains an
- * address-sized stack pointer; the remaining entries contain handler
- * addresses. Keeping both representations in one union makes that ABI
- * explicit without treating the stack pointer as a function pointer.
+ * One 32-bit Cortex-M vector table word. Named members select the role:
+ * stack_pointer (MSP at index 0), handler (exceptions/IRQs), or reserved
+ * (unused device slots).
  */
 typedef union {
     uint32_t stack_pointer;
     void (*handler)(void);
+    uint32_t reserved;
 } startup_vector_entry_t;
 
 #define STM32C011_CORE_VECTOR_COUNT  16U
@@ -27,7 +27,7 @@ typedef union {
  */
 extern const startup_vector_entry_t __isr_vector[STM32C011_VECTOR_COUNT];
 
-/* Initialise the C data and zero-initialised data regions after reset. */
+/* Initialise the C data and zero-initialized data regions after reset. */
 void runtime_init(void);
 
 #endif /* STARTUP_H */
