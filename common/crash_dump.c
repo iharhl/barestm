@@ -82,7 +82,7 @@ void crash_dump_capture(const uint32_t *frame,
     dump->magic = CRASH_DUMP_MAGIC;
     __asm__ volatile("dsb" ::: "memory"); /* Ensure magic reaches SRAM before halt. */
 
-#if STM32C011_CRASH_DUMP_UART_ENABLE
+#if CRASH_DUMP_UART_ENABLE
     if (crash_dump_uart_report(dump)) {
         /* Mark the dump invalid in SRAM if already transfered via USART. */
         crash_dump_clear();

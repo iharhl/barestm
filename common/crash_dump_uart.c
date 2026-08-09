@@ -1,8 +1,8 @@
 #include "crash_dump.h"
 #include "usart.h"
 
-#ifndef STM32C011_USART_POLL_LIMIT
-#define STM32C011_USART_POLL_LIMIT 100000U
+#ifndef USART_POLL_LIMIT
+#define USART_POLL_LIMIT 100000U
 #endif
 
 /* Converts struct field's byte offset into a 32-bit word index */
@@ -37,20 +37,20 @@ int crash_dump_uart_report(const volatile crash_dump_t *dump)
         return 0;
     }
 
-    if (!usart_write_str("CRASH\r\n", STM32C011_USART_POLL_LIMIT)) {
+    if (!usart_write_str("CRASH\r\n", USART_POLL_LIMIT)) {
         return 0;
     }
 
     for (i = 0; i < sizeof(crash_fields) / sizeof(crash_fields[0]); i++)
     {
-        if (!usart_write_str(crash_fields[i].label, STM32C011_USART_POLL_LIMIT) ||
-            !usart_write_hex32(words[crash_fields[i].word], STM32C011_USART_POLL_LIMIT) ||
-            !usart_write_str("\r\n", STM32C011_USART_POLL_LIMIT))
+        if (!usart_write_str(crash_fields[i].label, USART_POLL_LIMIT) ||
+            !usart_write_hex32(words[crash_fields[i].word], USART_POLL_LIMIT) ||
+            !usart_write_str("\r\n", USART_POLL_LIMIT))
         {
             return 0; // Abort if any UART transfer times out
         }
     }
 
     /* Ensure final UART bytes clear the HW transmission buffer. */
-    return usart_flush(STM32C011_USART_POLL_LIMIT);
+    return usart_flush(USART_POLL_LIMIT);
 }

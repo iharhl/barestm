@@ -20,6 +20,11 @@ endif()
 # ------------------------------------------------------------------------------
 # Reusable package targets (always available to consumers)
 # ------------------------------------------------------------------------------
+# stm32c011::compile_options is created here (FetchContent consumers need it too).
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/stm32c011_compile_options.cmake)
+# Defines add_flash_target()
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/add_flash_target.cmake)
+
 add_subdirectory(drivers)
 add_subdirectory(common)
 
@@ -49,20 +54,24 @@ endif()
 find_program(CPPCHECK_BIN cppcheck)
 option(ENABLE_CPPCHECK "Enable Cppcheck static analysis during compilation" ON)
 
+set(CPPCHECK_ARGS
+    --enable=all
+    --inconclusive
+    --std=c11
+    --check-level=exhaustive
+    --inline-suppr
+    --suppress=missingIncludeSystem
+    --suppress=unusedFunction
+    --suppress=staticFunction
+    --suppress=unmatchedSuppression
+    --suppress=checkersReport
+)
+
 if(ENABLE_CPPCHECK AND CPPCHECK_BIN)
     message(STATUS "Deep Cppcheck enabled: ${CPPCHECK_BIN}")
     set(CMAKE_C_CPPCHECK
         ${CPPCHECK_BIN}
-        --enable=all
-        --inconclusive
-        --std=c11
-        --check-level=exhaustive
-        --inline-suppr
-        --suppress=missingIncludeSystem
-        --suppress=unusedFunction
-        --suppress=staticFunction
-        --suppress=unmatchedSuppression
-        --suppress=checkersReport
+        ${CPPCHECK_ARGS}
         --quiet
     )
 endif()
@@ -71,16 +80,7 @@ if(CPPCHECK_BIN)
     add_custom_target(cppcheck
         COMMAND ${CPPCHECK_BIN}
             --project=${CMAKE_BINARY_DIR}/compile_commands.json
-            --enable=all
-            --inconclusive
-            --std=c11
-            --check-level=exhaustive
-            --inline-suppr
-            --suppress=missingIncludeSystem
-            --suppress=unusedFunction
-            --suppress=staticFunction
-            --suppress=unmatchedSuppression
-            --suppress=checkersReport
+            ${CPPCHECK_ARGS}
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         COMMENT "Running standalone deep Cppcheck analysis..."
     )
@@ -108,12 +108,11 @@ endif()
 enable_testing()
 add_test(NAME integration_artifacts
     COMMAND ${UV} run --frozen --quiet --project ${CMAKE_SOURCE_DIR} pytest tests/integration
-            --bootloader-bin $<TARGET_FILE_DIR:bootloader>/bootloader.bin
-            --bootloader-hex $<TARGET_FILE_DIR:bootloader>/bootloader.hex
-            --bootloader-packaged $<TARGET_FILE_DIR:bootloader>/bootloader_packaged.bin
-            --fw-bin $<TARGET_FILE_DIR:stub_fw>/stub_fw_packaged.bin
-            --fw-hex $<TARGET_FILE_DIR:stub_fw>/stub_fw.hex
-            --bootloader-map ${CMAKE_BINARY_DIR}/bootloader.map
-            --fw-map ${CMAKE_BINARY_DIR}/stub_fw.map
+            --arm-build-dir ${CMAKE_BINARY_DIR}
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
+
+
+# Optional host targets (flash_all / erase / size) not part of the
+# compile/link/test graph.
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/jlink.cmake)

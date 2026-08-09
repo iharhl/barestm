@@ -25,7 +25,7 @@ int main(void)
     /* Pending SRAM dump from a prior fault: retry UART if enabled, then halt. */
     if (crash_dump_present()) {
         DEBUG_LOG_TEXT("BL: crash dump\r\n");
-#if STM32C011_CRASH_DUMP_UART_ENABLE
+#if CRASH_DUMP_UART_ENABLE
         if (crash_dump_uart_report(
                 (const volatile crash_dump_t *)CRASH_DUMP_BASE)) {
             crash_dump_clear();

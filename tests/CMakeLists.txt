@@ -85,10 +85,25 @@ target_include_directories(crash_dump_uart_test PRIVATE
     ${PROJECT_ROOT}/drivers
 )
 target_compile_definitions(crash_dump_uart_test PRIVATE
-    STM32C011_CRASH_DUMP_UART_ENABLE=1
-    STM32C011_USART_POLL_LIMIT=32U
+    CRASH_DUMP_UART_ENABLE=1
+    USART_POLL_LIMIT=32U
 )
 target_compile_options(crash_dump_uart_test PRIVATE ${TEST_WARNINGS})
 target_link_libraries(crash_dump_uart_test PRIVATE unity)
 
 add_test(NAME crash_dump_uart COMMAND crash_dump_uart_test)
+
+# ------------------------------------------------------------------------------
+# Host CRC reference vs shared known-answer vectors (same set as tools/crc.py).
+# ------------------------------------------------------------------------------
+add_executable(crc_contract_test
+    unit/crc_contract_test.c
+    unit/helpers/crc_reference.c
+)
+target_include_directories(crc_contract_test PRIVATE
+    unit/helpers
+)
+target_compile_options(crc_contract_test PRIVATE ${TEST_WARNINGS})
+target_link_libraries(crc_contract_test PRIVATE unity)
+
+add_test(NAME crc_contract COMMAND crc_contract_test)

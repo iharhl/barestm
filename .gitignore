@@ -4,9 +4,7 @@
 __pycache__/
 
 build/
-build-release/
-build-tests/
-build-diag/
+build-*/
 
 compile_commands.json
 

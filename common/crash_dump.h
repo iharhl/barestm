@@ -46,7 +46,7 @@ int crash_dump_present(void);
  */
 void crash_dump_clear(void);
 
-#if STM32C011_CRASH_DUMP_UART_ENABLE
+#if CRASH_DUMP_UART_ENABLE
 /* Transmit one complete record. */
 int crash_dump_uart_report(const volatile crash_dump_t *dump);
 #endif

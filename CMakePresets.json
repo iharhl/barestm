@@ -1,29 +1,64 @@
 {
-    "version": 4,
+    "version": 6,
     "include": [
         "tests/CMakePresets.json"
     ],
     "configurePresets": [
         {
-            "name": "arm-gcc-debug",
-            "displayName": "ARM GCC Debug",
-            "description": "STM32C011F6 bare-metal - debug build with arm-none-eabi-gcc",
+            "name": "arm-gcc-base",
+            "hidden": true,
             "generator": "Ninja",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchain.cmake"
+            }
+        },
+        {
+            "name": "arm-gcc-debug",
+            "displayName": "ARM GCC Debug (-Og)",
+            "inherits": "arm-gcc-base",
             "binaryDir": "${sourceDir}/build",
             "cacheVariables": {
-                "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchain.cmake",
-                "CMAKE_BUILD_TYPE": "Debug"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "DEBUG_OPTIMIZATION": "-Og"
+            }
+        },
+        {
+            "name": "arm-gcc-debug-o0",
+            "displayName": "ARM GCC Debug (-O0 step)",
+            "inherits": "arm-gcc-base",
+            "binaryDir": "${sourceDir}/build-o0",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "DEBUG_OPTIMIZATION": "-O0"
+            }
+        },
+        {
+            "name": "arm-gcc-debug-diag",
+            "displayName": "ARM GCC Debug + diagnostics",
+            "inherits": "arm-gcc-debug",
+            "binaryDir": "${sourceDir}/build-diag",
+            "cacheVariables": {
+                "CRASH_DUMP_UART_ENABLE": "ON",
+                "BOOTLOADER_DEBUG_LOG_ENABLE": "ON"
             }
         },
         {
             "name": "arm-gcc-release",
             "displayName": "ARM GCC Release",
-            "description": "STM32C011F6 bare-metal - release build (size-optimised)",
-            "generator": "Ninja",
+            "inherits": "arm-gcc-base",
             "binaryDir": "${sourceDir}/build-release",
             "cacheVariables": {
-                "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchain.cmake",
                 "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "arm-gcc-release-diag",
+            "displayName": "ARM GCC Release + diagnostics",
+            "inherits": "arm-gcc-release",
+            "binaryDir": "${sourceDir}/build-release-diag",
+            "cacheVariables": {
+                "CRASH_DUMP_UART_ENABLE": "ON",
+                "BOOTLOADER_DEBUG_LOG_ENABLE": "ON"
             }
         }
     ],
@@ -33,8 +68,20 @@
             "configurePreset": "arm-gcc-debug"
         },
         {
+            "name": "arm-gcc-debug-o0",
+            "configurePreset": "arm-gcc-debug-o0"
+        },
+        {
+            "name": "arm-gcc-debug-diag",
+            "configurePreset": "arm-gcc-debug-diag"
+        },
+        {
             "name": "arm-gcc-release",
             "configurePreset": "arm-gcc-release"
+        },
+        {
+            "name": "arm-gcc-release-diag",
+            "configurePreset": "arm-gcc-release-diag"
         }
     ],
     "testPresets": [
@@ -44,6 +91,46 @@
             "output": {
                 "verbosity": "verbose"
             }
+        },
+        {
+            "name": "arm-gcc-release",
+            "configurePreset": "arm-gcc-release",
+            "output": {
+                "verbosity": "verbose"
+            }
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "arm-debug",
+            "steps": [
+                { "type": "configure", "name": "arm-gcc-debug" },
+                { "type": "build", "name": "arm-gcc-debug" },
+                { "type": "test", "name": "arm-gcc-debug" }
+            ]
+        },
+        {
+            "name": "arm-debug-diag",
+            "steps": [
+                { "type": "configure", "name": "arm-gcc-debug-diag" },
+                { "type": "build", "name": "arm-gcc-debug-diag" }
+            ]
+        },
+        {
+            "name": "arm-release",
+            "steps": [
+                { "type": "configure", "name": "arm-gcc-release" },
+                { "type": "build", "name": "arm-gcc-release" },
+                { "type": "test", "name": "arm-gcc-release" }
+            ]
+        },
+        {
+            "name": "host-tests",
+            "steps": [
+                { "type": "configure", "name": "host-tests" },
+                { "type": "build", "name": "host-tests" },
+                { "type": "test", "name": "host-tests" }
+            ]
         }
     ]
 }
