@@ -66,6 +66,7 @@ add_executable(crash_dump_test
     unit/crash_dump_test.c
 )
 target_include_directories(crash_dump_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${PROJECT_ROOT}/common
 )
 target_compile_options(crash_dump_test PRIVATE ${TEST_WARNINGS})
@@ -109,3 +110,22 @@ target_compile_options(crc_contract_test PRIVATE ${TEST_WARNINGS})
 target_link_libraries(crc_contract_test PRIVATE unity)
 
 add_test(NAME crc_contract COMMAND crc_contract_test)
+
+# ------------------------------------------------------------------------------
+# Heap allocator tests.
+# ------------------------------------------------------------------------------
+add_executable(malloc_test
+    unit/malloc_test.c
+)
+target_include_directories(malloc_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
+    ${PROJECT_ROOT}/common
+)
+target_compile_definitions(malloc_test PRIVATE
+    MALLOC_HOST_TEST=1
+    MALLOC_STACK_MARGIN=64U
+)
+target_compile_options(malloc_test PRIVATE ${TEST_WARNINGS})
+target_link_libraries(malloc_test PRIVATE unity)
+
+add_test(NAME malloc COMMAND malloc_test)

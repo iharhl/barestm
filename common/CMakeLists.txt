@@ -55,6 +55,7 @@ add_library(stm32c011::startup ALIAS stm32c011_startup)
 target_sources(stm32c011_startup INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/startup.c
     ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump_entry.c
     ${CMAKE_CURRENT_SOURCE_DIR}/system.c
 )
 if(CRASH_DUMP_UART_ENABLE)
@@ -66,7 +67,6 @@ target_include_directories(stm32c011_startup INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_link_libraries(stm32c011_startup INTERFACE stm32c011::compile_options)
-target_compile_features(stm32c011_startup INTERFACE c_std_11)
 target_compile_definitions(stm32c011_startup INTERFACE
     CRASH_DUMP_UART_ENABLE=$<BOOL:${CRASH_DUMP_UART_ENABLE}>
     STATUP_USART_BRR=${STATUP_USART_BRR}U
@@ -78,6 +78,26 @@ target_compile_definitions(stm32c011_startup INTERFACE
 if(CRASH_DUMP_UART_ENABLE)
     target_link_libraries(stm32c011_startup INTERFACE ll_drivers)
 endif()
+
+# ------------------------------------------------------------------------------
+# stm32c011::malloc - lightweight allocator (opt-in)
+# ------------------------------------------------------------------------------
+set(MALLOC_STACK_MARGIN 256 CACHE STRING "Stack margin above heap (bytes)")
+
+add_library(stm32c011_malloc INTERFACE)
+add_library(stm32c011::malloc ALIAS stm32c011_malloc)
+
+target_sources(stm32c011_malloc INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/malloc.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/memcpy.c
+)
+target_include_directories(stm32c011_malloc INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(stm32c011_malloc INTERFACE stm32c011::compile_options)
+target_compile_definitions(stm32c011_malloc INTERFACE
+    MALLOC_STACK_MARGIN=${MALLOC_STACK_MARGIN}U
+)
 
 # ------------------------------------------------------------------------------
 # stm32c011::firmware - handoff layout (after the 4 KB bootloader)

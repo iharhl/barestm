@@ -15,6 +15,8 @@ set_property(CACHE DEBUG_OPTIMIZATION PROPERTY STRINGS -Og -O0)
 add_library(stm32c011_compile_options INTERFACE)
 add_library(stm32c011::compile_options ALIAS stm32c011_compile_options)
 
+target_compile_features(stm32c011_compile_options INTERFACE c_std_11)
+
 target_compile_options(stm32c011_compile_options INTERFACE
     -mcpu=cortex-m0plus
     -mthumb

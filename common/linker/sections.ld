@@ -62,6 +62,13 @@ SECTIONS
         _enoinit = .;
     } > RAM
 
+    /* Heap region for malloc. Unused when the allocator isn't linked. */
+    .heap (NOLOAD) :
+    {
+        . = ALIGN(4);
+        _sheap = .;
+    } > RAM
+
     /* Remove metadata that isn't needed on the target. */
     /DISCARD/ :
     {

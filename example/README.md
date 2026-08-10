@@ -4,7 +4,7 @@ Minimal apps that exercise the packaged CMake targets under `common/`.
 
 | Target | Example | Flash layout |
 | ------ | ------- | ------------ |
-| `stm32c011::firmware_direct` | [`direct_fw/`](direct_fw/) | Full flash @ `0x08000000`, no bootloader |
+| `stm32c011::firmware_direct` | [`direct_fw/`](direct_fw/) | Full flash @ `0x08000000`, no bootloader; with allocator |
 | `stm32c011::startup` | [`custom_fw/`](custom_fw/) | Consumer-owned `linker.ld` which uses full flash |
 | `stm32c011::firmware` | [`stub_fw/`](../tests/stub_fw/) | Handoff @ `0x08001000` + CRC footer |
 

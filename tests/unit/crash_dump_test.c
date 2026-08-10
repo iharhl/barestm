@@ -6,11 +6,14 @@
 /*
  * Host tests for common/crash_dump.c.
  *
- * Redirected for the host:
- *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> a simulated SRAM buffer
- *   - dmb/dsb -> compiler barriers (via CRASH_DUMP_HOST_TEST)
- *   - system_halt() -> records a call and returns
- *   - ARM fault entry stubs are compiled out under CRASH_DUMP_HOST_TEST
+ * Host setup:
+ *   - unit/stubs/system.h shadows the firmware header
+ *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> simulated SRAM
+ *   - CRASH_DUMP_DMB / CRASH_DUMP_DSB -> no-ops
+ *   - system_halt() records a call and returns
+ *
+ * ARM fault entry (naked handlers) lives in crash_dump_entry.c and is
+ * not part of this host binary.
  */
 
 #include "layout.h"
@@ -23,7 +26,8 @@ static volatile int halt_count;
 #define CRASH_DUMP_BASE ((uintptr_t)(void *)host_sram)
 #define CRASH_DUMP_RAM_END (CRASH_DUMP_BASE + SRAM_SIZE)
 
-#define CRASH_DUMP_HOST_TEST 1
+#define CRASH_DUMP_DMB()
+#define CRASH_DUMP_DSB()
 
 void system_halt(void)
 {
