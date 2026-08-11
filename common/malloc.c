@@ -1,5 +1,4 @@
 #include "malloc.h"
-#include <stdint.h>
 
 #include <interrupts.h>
 #include <system.h>
@@ -30,7 +29,9 @@ extern uint8_t _estack[];
 /* ------------------------------------------------------------------ */
 
 #define HEADER_SIZE    4U
-#define MIN_BLOCK_SIZE 8U   /* header + next-pointer slot */
+#define LINK_SIZE      4U
+#define MIN_BLOCK_SIZE (HEADER_SIZE + LINK_SIZE)
+#define LINK_NONE      0xFFFFFFFFU
 
 typedef struct {
     uint32_t hdr;   /* packed word: magic | block-size | used-flag */
@@ -46,10 +47,10 @@ typedef struct {
  *   [ hdr 4B ][ payload ... ]
  *              ^
  *              data_from_block(b) - user pointer when used;
- *              when free, the first 4 bytes of payload hold the
- *              free-list "next" pointer:
+ *              when free, first 4 bytes hold a uint32_t offset to the
+ *              next free block, or LINK_NONE:
  *
- *   free_list -> [free A] -> [free B] -> [free C] -> NULL
+ *   free_list -> [free A] -> [free B] -> [free C] -> LINK_NONE
  */
 #define SIZE_MASK    0x0000FFFEU   /* bits 15:1  - block size */
 #define USED_FLAG    0x00000001U   /* bit 0      - used / free  */
@@ -108,10 +109,31 @@ static block_t *block_from_data(void *ptr)
 
 /* Given a block header, return the payload.
  * Used blocks: this is the pointer malloc returns to the caller.
- * Free blocks: the first 4 bytes here store the free-list "next" link. */
+ * Free blocks: the first LINK_SIZE bytes store the free-list link. */
 static void *data_from_block(const block_t *b)
 {
     return (uint8_t *)b + HEADER_SIZE;
+}
+
+static void free_list_set_next(block_t *b, block_t *next)
+{
+    uint32_t offset = LINK_NONE;
+
+    if (next != NULL) {
+        offset = (uint32_t)((uint8_t *)next - heap_start_ptr);
+    }
+    // cppcheck-suppress constParameterPointer
+    *(uint32_t *)data_from_block(b) = offset;
+}
+
+static block_t *free_list_get_next(const block_t *b)
+{
+    uint32_t offset = *(const uint32_t *)data_from_block(b);
+
+    if (offset == LINK_NONE) {
+        return NULL;
+    }
+    return (block_t *)(heap_start_ptr + offset);
 }
 
 /*
@@ -131,18 +153,37 @@ static int is_within_heap(const void *p)
 }
 
 /*
- * Called on magic mismatch. Halts immediately so a debugger can
- * inspect the crash-dump region (the corrupted block is still in RAM).
+ * Called on magic / size corruption. Halts so a debugger can inspect SRAM.
+ * On-device system_halt() never returns; host tests stub it to return, so
+ * every caller must return immediately afterward.
  */
 static void heap_corruption(void)
 {
     system_halt();
 }
 
+/* True if size is a legal physical step that stays inside the heap. */
+static int block_size_sane(const block_t *b)
+{
+    const uint32_t sz = block_size(b);
+    const uint8_t *end;
+
+    if (sz < MIN_BLOCK_SIZE || (sz % 4U) != 0U) {
+        return 0;
+    }
+
+    end = (const uint8_t *)b + sz;
+    if (end < (const uint8_t *)b || end > heap_end_ptr) {
+        return 0;
+    }
+
+    return 1;
+}
+
 /*
  * Physical predecessor in the heap. Walks forward from heap_start;
- * protected by is_within_heap so a corrupted size field won't spin
- * forever.
+ * rejects zero / unaligned / out-of-range sizes so a corrupted header
+ * cannot spin forever or HardFault.
  */
 static block_t *prev_phys(block_t *b)
 {
@@ -150,8 +191,9 @@ static block_t *prev_phys(block_t *b)
     block_t *cur = (block_t *)heap_start_ptr;
 
     while ((uint8_t *)cur < (uint8_t *)b && is_within_heap(cur)) {
-        if (!block_magic_ok(cur)) {
+        if (!block_magic_ok(cur) || !block_size_sane(cur)) {
             heap_corruption();
+            return NULL;
         }
         prev = cur;
         cur = next_phys(cur);
@@ -176,17 +218,18 @@ static void free_list_insert(block_t *b)
     while (cur != NULL && (uint8_t *)cur < (uint8_t *)b) {
         if (!block_magic_ok(cur)) {
             heap_corruption();
+            return;
         }
         prev = cur;
-        cur = *(block_t **)data_from_block(cur);  /* advance: follow next */
+        cur = free_list_get_next(cur);  /* advance: follow next */
     }
 
     if (prev == NULL) {
         free_list = b;
     } else {
-        *(block_t **)data_from_block(prev) = b;   /* prev -> b */
+        free_list_set_next(prev, b);   /* prev -> b */
     }
-    *(block_t **)data_from_block(b) = cur;        /* b -> old cur (or NULL) */
+    free_list_set_next(b, cur);        /* b -> old cur (or NULL) */
 }
 
 /* Remove block from the free list. */
@@ -200,9 +243,10 @@ static void free_list_remove(block_t *b)
     while (cur != NULL && cur != b) {
         if (!block_magic_ok(cur)) {
             heap_corruption();
+            return;
         }
         prev = cur;
-        cur = *(block_t **)data_from_block(cur);  /* advance: follow next */
+        cur = free_list_get_next(cur);  /* advance: follow next */
     }
 
     if (cur == NULL) {
@@ -211,10 +255,9 @@ static void free_list_remove(block_t *b)
 
     /* Unlink b: prev (or free_list) skips straight to b's successor. */
     if (prev == NULL) {
-        free_list = *(block_t **)data_from_block(b);
+        free_list = free_list_get_next(b);
     } else {
-        *(block_t **)data_from_block(prev) =
-            *(block_t **)data_from_block(b);
+        free_list_set_next(prev, free_list_get_next(b));
     }
 }
 
@@ -230,6 +273,12 @@ static void free_list_remove(block_t *b)
  */
 static void coalesce(block_t *b)
 {
+    /* Validate b before next_phys - a bad size can hang or mis-merge. */
+    if (!block_size_sane(b)) {
+        heap_corruption();
+        return;
+    }
+
     block_t *next = next_phys(b);
 
     /* Forward merge:
@@ -237,11 +286,12 @@ static void coalesce(block_t *b)
      *   after:   [####### free b (b+next) #######]
      */
     if (is_within_heap(next) && block_free(next)) {
-        if (!block_magic_ok(next)) {
+        if (!block_magic_ok(next) || !block_size_sane(next)) {
             heap_corruption();
+            return;
         }
         free_list_remove(next);
-        b->hdr += block_size(next); /* only updates header size. */
+        b->hdr = block_encode(block_size(b) + block_size(next), 0);
     }
 
     /* Backward merge:
@@ -251,7 +301,7 @@ static void coalesce(block_t *b)
     block_t *prev = prev_phys(b);
     if (prev != NULL && block_free(prev)) {
         free_list_remove(prev);
-        prev->hdr += block_size(b);
+        prev->hdr = block_encode(block_size(prev) + block_size(b), 0);
         b = prev;  /* merged block is now at prev */
     }
 
@@ -295,7 +345,7 @@ static void heap_init(void)
     if (total >= MIN_BLOCK_SIZE) {
         block_t *initial = (block_t *)heap_start_ptr;
         initial->hdr = block_encode(total, 0);   /* 0 = free */
-        *(block_t **)data_from_block(initial) = NULL;  /* free-list next */
+        free_list_set_next(initial, NULL);
         free_list = initial;
     }
 
@@ -306,7 +356,7 @@ static void heap_init(void)
 /*  Public APIs                                                       */
 /* ------------------------------------------------------------------ */
 
-void *malloc(size_t size)
+void *malloc(uint32_t size)
 {
     if (size == 0U) {
         return NULL;
@@ -317,8 +367,8 @@ void *malloc(size_t size)
     heap_init();
 
     /* Total block size needed: header + aligned user request. */
-    uint32_t needed = align_up((uint32_t)size) + HEADER_SIZE;
-    if (needed < (uint32_t)size) {
+    uint32_t needed = align_up(size) + HEADER_SIZE;
+    if (needed < size || needed > SIZE_MASK) {
         /* align_up or addition overflowed - size is too large. */
         irq_enable();
         return NULL;
@@ -336,6 +386,8 @@ void *malloc(size_t size)
     while (cur != NULL) {
         if (!block_magic_ok(cur)) {
             heap_corruption();
+            irq_enable();
+            return NULL;
         }
 
         if (block_size(cur) >= needed) {
@@ -353,8 +405,7 @@ void *malloc(size_t size)
                 split->hdr = block_encode(remaining, 0);
                 /* Hand free-list successor of cur to split; cur's
                    payload becomes user data. */
-                *(block_t **)data_from_block(split) =
-                    *(block_t **)data_from_block(cur);
+                free_list_set_next(split, free_list_get_next(cur));
 
                 /* Update hdr of cur with the needed size. */
                 cur->hdr = block_encode(needed, 1);
@@ -363,7 +414,7 @@ void *malloc(size_t size)
                 if (prev == NULL) {
                     free_list = split;
                 } else {
-                    *(block_t **)data_from_block(prev) = split;
+                    free_list_set_next(prev, split);
                 }
             } else {
                 /*
@@ -381,10 +432,9 @@ void *malloc(size_t size)
 
                 /* Unlink cur from the free list (prev -> cur's next). */
                 if (prev == NULL) {
-                    free_list = *(block_t **)data_from_block(cur);
+                    free_list = free_list_get_next(cur);
                 } else {
-                    *(block_t **)data_from_block(prev) =
-                        *(block_t **)data_from_block(cur);
+                    free_list_set_next(prev, free_list_get_next(cur));
                 }
             }
 
@@ -394,7 +444,7 @@ void *malloc(size_t size)
 
         /* cur too small - step to the next free block via its link. */
         prev = cur;
-        cur  = *(block_t **)data_from_block(cur);
+        cur  = free_list_get_next(cur);
     }
 
     /* No free block is large enough - out of memory. */
@@ -428,6 +478,8 @@ void free(void *ptr)
 
     if (!block_magic_ok(b)) {
         heap_corruption();
+        irq_enable();
+        return;
     }
 
     /* Clear the used flag (bit 0). Magic and size bits stay intact. */
@@ -437,7 +489,7 @@ void free(void *ptr)
     irq_enable();
 }
 
-void *realloc(void *ptr, size_t size)
+void *realloc(void *ptr, uint32_t size)
 {
     if (ptr == NULL) {
         return malloc(size);
@@ -468,12 +520,14 @@ void *realloc(void *ptr, size_t size)
 
     if (!block_magic_ok(b)) {
         heap_corruption();
+        irq_enable();
+        return NULL;
     }
 
-    uint32_t aligned   = align_up((uint32_t)size);
+    uint32_t aligned   = align_up(size);
     uint32_t data_size = block_size(b) - HEADER_SIZE;
 
-    if (aligned < (uint32_t)size) {
+    if (aligned < size) {
         /* align_up overflowed - size is too large. */
         irq_enable();
         return NULL;
@@ -502,11 +556,11 @@ void *realloc(void *ptr, size_t size)
     return new_ptr;
 }
 
-void *calloc(size_t nmemb, size_t size)
+void *calloc(uint32_t nmemb, uint32_t size)
 {
-    /* Check for multiplication overflow. */
-    size_t total;
-    if (nmemb != 0U && size > (size_t)(-1) / nmemb) {
+    uint32_t total;
+
+    if (nmemb != 0U && size > (UINT32_MAX / nmemb)) {
         return NULL;
     }
     total = nmemb * size;

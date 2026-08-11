@@ -35,8 +35,10 @@ RAM layout (simplified):
   There is **no** hardware stack/heap collision check - if the stack grows
   into the heap, corruption is silent until something faults.
 
-Init (`heap_init`) runs on the first `malloc` / `free` / `realloc` and
-carves **one** free block covering that whole range.
+Init (`heap_init`) runs on the first `malloc` (including via `calloc` or
+`realloc(NULL, ...)`) and carves **one** free block covering that whole range.
+`free` / `realloc` of a live pointer require an already-initialized heap;
+calling them beforehand is a silent no-op / `NULL`.
 
 
 ## Block format
@@ -67,8 +69,8 @@ payload. The size field **includes** the header.
 | Size | 15:1 | Total block size in bytes (always 4-byte aligned, bit 0 of size is unused) |
 | Used | 0 | `1` = allocated, `0` = free |
 
-Minimum block size is **8 bytes**: 4-byte header + 4-byte payload (enough to
-store a free-list next pointer when free).
+Minimum block size is **8 bytes**: 4-byte header + 4-byte freelist offset
+slot (`uint32_t` byte offset from heap start, or `0xFFFFFFFF` for end).
 
 Alignment is **4 bytes only**. Do not rely on this allocator for `uint64_t` /
 `double` on Cortex-M0+ (unaligned access traps); use static 8-byte-aligned
@@ -90,20 +92,20 @@ whether neighbours are free or used. Coalescing uses this view.
 
 ### 2. Free list (singly linked, address-sorted)
 
-Only **free** blocks appear on `free_list`. The link is stored in the first
-4 bytes of the free block’s **payload** (there is no separate node allocator):
+Only **free** blocks appear on `free_list`. The link is a `uint32_t` offset
+from heap start in the first 4 bytes of the free block’s **payload**:
 
 ```
   free block:
-  [ hdr (free) ][ next ptr | ........ unused ........ ]
+  [ hdr (free) ][ next offset | ........ unused ........ ]
 
-  free_list -> [free A] -> [free B] -> [free C] -> NULL
+  free_list -> [free A] -> [free B] -> [free C] -> LINK_NONE
 ```
 
 Walking the free list:
 
 ```c
-cur = *(block_t **)data_from_block(cur);   /* follow "next" */
+cur = free_list_get_next(cur);   /* follow offset link */
 ```
 
 `prev` trails `cur` during searches so the list can be relinked when `cur`
@@ -188,8 +190,8 @@ not shatter into tiny free fragments.
   after:   [####### free b (b+next) #######]
 ```
 
-Remove `next` from the free list; add its size into `b->hdr`
-(`b->hdr += block_size(next)` — only the size field grows; magic bits stay).
+Remove `next` from the free list; rewrite `b`’s header with the combined
+size via `block_encode` (magic/used stay free).
 
 ### Backward
 
@@ -235,9 +237,11 @@ Limitations:
 
 ## Corruption handling
 
-Every free-list walk and free/realloc of a live block checks the header
-magic. Mismatch calls `heap_corruption()` -> `system_halt()` so a debugger
-can inspect SRAM (including the reserved crash-dump region).
+Free-list walks and free/realloc of a live block check header magic.
+`coalesce` / `prev_phys` also reject illegal sizes (`block_size_sane`)
+so a corrupt size cannot hang the physical walk. Failure calls
+`heap_corruption()` -> `system_halt()` so a debugger can inspect SRAM
+(including the reserved crash-dump region).
 
 ## Testing notes
 
@@ -246,5 +250,7 @@ They:
 
 - Shadow firmware headers via [`tests/unit/stubs/`](../tests/unit/stubs/).
 - Override `MALLOC_HEAP_START` / `MALLOC_HEAP_END` onto a simulated buffer.
+- Compile with `-fno-builtin-malloc` (and friends) so the host does not
+  rewrite calls to libc.
 - Use libc `memcpy`/`memset` (do not link `memcpy.c` into the host binary -
   strong-symbol clash with libc).

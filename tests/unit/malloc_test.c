@@ -121,6 +121,51 @@ void test_coalesce_reclaims_large_block(void)
     free(big);
 }
 
+void test_no_split_keeps_whole_block(void)
+{
+    /* Force leftover < MIN_BLOCK_SIZE so malloc takes the whole free block
+       instead of splitting. */
+    void *p = malloc(HOST_HEAP_USABLE - HEADER_SIZE - (MIN_BLOCK_SIZE - 4U));
+    void *q;
+
+    TEST_ASSERT_NOT_NULL(p);
+    q = malloc(1);
+    TEST_ASSERT_NULL(q);
+    free(p);
+    TEST_ASSERT_NOT_NULL(malloc(16));
+}
+
+void test_free_outside_heap_is_silent(void)
+{
+    uint8_t outsider;
+
+    (void)malloc(8); /* ensure heap_ready */
+    free(&outsider);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+void test_realloc_outside_heap_returns_null(void)
+{
+    uint8_t outsider;
+
+    (void)malloc(8);
+    TEST_ASSERT_NULL(realloc(&outsider, 16));
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+void test_realloc_corrupted_magic_halts(void)
+{
+    uint8_t *p = malloc(16);
+    block_t *b;
+
+    TEST_ASSERT_NOT_NULL(p);
+    b = block_from_data(p);
+    b->hdr = (b->hdr & ~MAGIC_MASK) | 0xDEAD0000U;
+
+    TEST_ASSERT_NULL(realloc(p, 64));
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+}
+
 void test_calloc_zeros_memory(void)
 {
     uint8_t *p = calloc(1U, 32U);
@@ -135,7 +180,7 @@ void test_calloc_zeros_memory(void)
 
 void test_calloc_overflow_returns_null(void)
 {
-    TEST_ASSERT_NULL(calloc((size_t)(-1) / 2U + 1U, 4U));
+    TEST_ASSERT_NULL(calloc((UINT32_MAX / 2U) + 1U, 4U));
     TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
@@ -187,9 +232,9 @@ void test_realloc_shrink_returns_same_pointer(void)
 
 void test_malloc_overflow_returns_null(void)
 {
-    TEST_ASSERT_NULL(malloc((size_t)-1));
-    TEST_ASSERT_NULL(malloc((size_t)-2));
-    TEST_ASSERT_NULL(malloc((size_t)-4));
+    TEST_ASSERT_NULL(malloc(UINT32_MAX));
+    TEST_ASSERT_NULL(malloc(UINT32_MAX - 1U));
+    TEST_ASSERT_NULL(malloc(UINT32_MAX - 3U));
     TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
@@ -199,7 +244,7 @@ void test_realloc_overflow_returns_null_not_old_ptr(void)
     void *q;
 
     TEST_ASSERT_NOT_NULL(p);
-    q = realloc(p, (size_t)-1);
+    q = realloc(p, UINT32_MAX);
     TEST_ASSERT_NULL(q);
     /* Original block must remain valid for the caller to free. */
     free(p);
@@ -251,6 +296,20 @@ void test_corrupted_magic_halts(void)
     TEST_ASSERT_EQUAL_INT(1, halt_count);
 }
 
+void test_corrupted_size_halts(void)
+{
+    uint8_t *p = malloc(16);
+    block_t *b;
+
+    TEST_ASSERT_NOT_NULL(p);
+    b = block_from_data(p);
+    /* Zero the size field; keep magic and used bit so magic check passes. */
+    b->hdr = (b->hdr & ~SIZE_MASK) | USED_FLAG;
+
+    free(p);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -259,6 +318,10 @@ int main(void)
     RUN_TEST(test_malloc_free_roundtrip);
     RUN_TEST(test_split_allows_multiple_small_allocs);
     RUN_TEST(test_coalesce_reclaims_large_block);
+    RUN_TEST(test_no_split_keeps_whole_block);
+    RUN_TEST(test_free_outside_heap_is_silent);
+    RUN_TEST(test_realloc_outside_heap_returns_null);
+    RUN_TEST(test_realloc_corrupted_magic_halts);
     RUN_TEST(test_calloc_zeros_memory);
     RUN_TEST(test_calloc_overflow_returns_null);
     RUN_TEST(test_realloc_null_acts_like_malloc);
@@ -270,5 +333,6 @@ int main(void)
     RUN_TEST(test_oom_returns_null);
     RUN_TEST(test_double_free_is_silent);
     RUN_TEST(test_corrupted_magic_halts);
+    RUN_TEST(test_corrupted_size_halts);
     return UNITY_END();
 }
