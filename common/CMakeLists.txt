@@ -4,7 +4,9 @@
 # External firmware consumers FetchContent this repository and link one of:
 #   stm32c011::firmware        - bootloader handoff
 #   stm32c011::firmware_direct - direct-reset layout
-#   stm32c011::startup         - vectors/C runtime/isr_reset only (custom linker)
+#   stm32c011::startup         - vectors/C runtime/isr_reset + crash dump
+#                                (custom linker)
+#   stm32c011::malloc          - opt-in allocator + freestanding memcpy/memset
 #
 # Optional USART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
@@ -36,11 +38,11 @@ endif()
 
 # Precompute USARTDIV at configure time so the firmware never needs a
 # software divider (especially costly under -O0 debug builds).
-math(EXPR STATUP_USART_BRR
+math(EXPR STARTUP_USART_BRR
      "(${STARTUP_USART_CLOCK_HZ} + ${STARTUP_USART_BAUD_RATE} / 2) / ${STARTUP_USART_BAUD_RATE}")
-if(STATUP_USART_BRR LESS 1 OR STATUP_USART_BRR GREATER 65535)
+if(STARTUP_USART_BRR LESS 1 OR STARTUP_USART_BRR GREATER 65535)
     message(FATAL_ERROR
-        "USART BRR ${STATUP_USART_BRR} is out of range for "
+        "USART BRR ${STARTUP_USART_BRR} is out of range for "
         "${STARTUP_USART_CLOCK_HZ} Hz / ${STARTUP_USART_BAUD_RATE} baud")
 endif()
 
@@ -69,7 +71,7 @@ target_include_directories(stm32c011_startup INTERFACE
 target_link_libraries(stm32c011_startup INTERFACE stm32c011::compile_options)
 target_compile_definitions(stm32c011_startup INTERFACE
     CRASH_DUMP_UART_ENABLE=$<BOOL:${CRASH_DUMP_UART_ENABLE}>
-    STATUP_USART_BRR=${STATUP_USART_BRR}U
+    STARTUP_USART_BRR=${STARTUP_USART_BRR}U
     STARTUP_USART_POLL_LIMIT=${STARTUP_USART_POLL_LIMIT}U
 )
 

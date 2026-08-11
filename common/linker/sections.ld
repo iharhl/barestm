@@ -13,11 +13,11 @@ SECTIONS
     } > FLASH
 
     ASSERT(ADDR(.isr_vector) == ORIGIN(FLASH),
-           "bootloader vector table must start at FLASH origin")
+           "image vector table must start at FLASH origin")
     ASSERT((ADDR(.isr_vector) % 128) == 0,
-           "bootloader vector table must be 128-byte aligned")
+           "image vector table must be 128-byte aligned")
     ASSERT(SIZEOF(.isr_vector) == 192,
-           "bootloader vector table must contain 48 words")
+           "image vector table must contain 48 words")
 
     /* Code and read-only data. LMA == VMA: execute in place from flash. */
     .text :

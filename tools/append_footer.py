@@ -16,7 +16,7 @@ import pathlib
 import re
 import click
 from tools import crc, footer
-from tools.layout import FOOTER_OFFSET, FW_SIZE
+from tools.layout import FW_IMAGE_MAX, FW_SIZE
 
 
 _VERSION_RE = re.compile(r"^\d{1,2}\.\d{1,2}\.\d{1,2}$")
@@ -55,13 +55,13 @@ def main(input_path: pathlib.Path, output_path: pathlib.Path, version: str | Non
     image_size = len(fw_data)
     image_crc = crc.crc32_stm32(fw_data)
 
-    if image_size > FOOTER_OFFSET:
+    if image_size > FW_IMAGE_MAX:
         raise click.ClickException(
-            f"image too large ({image_size} B > {FOOTER_OFFSET} B)")
+            f"image too large ({image_size} B > {FW_IMAGE_MAX} B)")
 
     # Pad with 0xFF up to the footer address, then append the footer.
     # Total output of exactly FW_SIZE bytes.
-    image = bytearray(b'\xFF' * FOOTER_OFFSET)
+    image = bytearray(b'\xFF' * FW_IMAGE_MAX)
     image[:image_size] = fw_data
     image += footer.pack_footer(image_size, image_crc, version)
 

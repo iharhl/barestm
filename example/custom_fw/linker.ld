@@ -1,8 +1,8 @@
 /* Example: bring-your-own MEMORY map for stm32c011::startup.
  *
- * Change ORIGIN/LENGTH to match your partition. The shared section layout
- * (isr_vector, .text, .data, .bss, .noinit, crash-dump RAM reserve) comes from
- * common/linker/sections.ld via INCLUDE.
+ * Change ORIGIN/LENGTH to match your partition. The crash-dump RAM reserve
+ * is carved from RAM. Shared section layout (isr_vector, .text, .data, .bss,
+ * .noinit, .heap, _estack) comes from common/linker/sections.ld via INCLUDE.
  */
 MEMORY
 {

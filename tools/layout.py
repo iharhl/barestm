@@ -1,27 +1,31 @@
 """
 Memory layout for the STM32C011F6 bootloader/firmware partition.
 
-Single Python source of truth for the flash/RAM layout. It mirrors the
-C sources and linker scripts and MUST match them (see tools/README.md).
+Python mirror of common/layout.h. Names match the C macros; values are
+checked by tests/integration/test_layout_contract.py.
 """
 
 
 FLASH_SIZE = 32 * 1024
-RAM_SIZE = 6 * 1024
+SRAM_SIZE = 6 * 1024
 
 FLASH_BASE = 0x08000000
-RAM_BASE = 0x20000000
+SRAM_BASE = 0x20000000
 
 BL_BASE = FLASH_BASE
 BL_SIZE = 4 * 1024
 
-FW_BASE = 0x08001000
+FW_BASE = FLASH_BASE + BL_SIZE
 FW_SIZE = FLASH_SIZE - BL_SIZE
 
+FW_FOOTER_SIZE = 64
+FW_FOOTER = FW_BASE + FW_SIZE - FW_FOOTER_SIZE
+# Usable image bytes before the footer (matches FW_IMAGE_MAX in fw_verify.h).
+FW_IMAGE_MAX = FW_SIZE - FW_FOOTER_SIZE
+# Matches FW_MIN_STACK_BYTES in bootloader/fw_verify.h.
+FW_MIN_STACK_BYTES = 32
 
-FOOTER_SIZE = 64
-FOOTER_OFFSET = FW_SIZE - FOOTER_SIZE
-FW_FOOTER = FW_BASE + FW_SIZE - FOOTER_SIZE
-
-DUMP_BASE = RAM_BASE
-DUMP_SIZE = 64
+CRASH_DUMP_BASE = SRAM_BASE
+CRASH_DUMP_SIZE = 64
+CRASH_DUMP_END = CRASH_DUMP_BASE + CRASH_DUMP_SIZE
+CRASH_DUMP_RAM_END = SRAM_BASE + SRAM_SIZE

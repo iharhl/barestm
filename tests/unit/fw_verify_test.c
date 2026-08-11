@@ -233,10 +233,17 @@ void test_msp_unaligned_rejected(void)
     TEST_ASSERT_FALSE(verify_image());
 }
 
-void test_msp_at_application_boundary_accepted(void)
+void test_msp_at_dump_end_rejected(void)
 {
     install_valid_image(256);
     set_vector_word(0, CRASH_DUMP_END);
+    TEST_ASSERT_FALSE(verify_image());
+}
+
+void test_msp_at_min_stack_accepted(void)
+{
+    install_valid_image(256);
+    set_vector_word(0, CRASH_DUMP_END + FW_MIN_STACK_BYTES);
     TEST_ASSERT_TRUE(verify_image());
 }
 
@@ -309,7 +316,8 @@ int main(void)
     RUN_TEST(test_msp_below_sram_rejected);
     RUN_TEST(test_msp_above_sram_rejected);
     RUN_TEST(test_msp_unaligned_rejected);
-    RUN_TEST(test_msp_at_application_boundary_accepted);
+    RUN_TEST(test_msp_at_dump_end_rejected);
+    RUN_TEST(test_msp_at_min_stack_accepted);
     RUN_TEST(test_reset_not_thumb_rejected);
     RUN_TEST(test_reset_outside_image_rejected);
     RUN_TEST(test_reset_at_last_payload_byte_rejected);

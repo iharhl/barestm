@@ -1,7 +1,7 @@
 # Host-side tooling
 
 Python tooling for the STM32 bare-metal bootloader (uv-managed). Run via
-`uv run` from the repository root.
+`uv run --frozen` from the repository root.
 
 | Script             | Purpose |
 | ------------------ | ------- |
@@ -9,6 +9,11 @@ Python tooling for the STM32 bare-metal bootloader (uv-managed). Run via
 | `crc.py`           | CRC-32/MPEG2 reference (matches STM32 hardware CRC and `crc_reference.c`) |
 | `footer.py`        | Footer pack/unpack helpers |
 | `layout.py`        | Flash/RAM layout constants for tests and packaging |
+
+## Layout names
+
+[layout.py](layout.py) mirrors [common/layout.h](../common/layout.h). Names
+are same as C (`SRAM_*`, `CRASH_DUMP_*`, `FW_FOOTER_SIZE`, ...).
 
 ## Contracts (automated)
 
@@ -29,5 +34,12 @@ no bit reversal, no final XOR (CRC-32/MPEG2 as used by the STM32C0 CRC unit with
 ## Packaging
 
 ```bash
-uv run append-footer <input.bin> <output.bin> [--version MAJOR.MINOR.PATCH]
+uv run --frozen append-footer <input.bin> <output.bin> [--version MAJOR.MINOR.PATCH]
 ```
+
+### Footer version policy
+
+`append-footer` stores an ASCII SemVer in the footer's 8-byte `version` field.
+The bootloader currently accepts any version via
+`FW_VERSION_ACCEPT(v) (1)` in [bootloader/fw_footer.h](../bootloader/fw_footer.h)
+(placeholder until a minimum/exact policy is chosen).

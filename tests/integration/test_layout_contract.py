@@ -14,18 +14,18 @@ COMMON_INC = REPO_ROOT / "common"
 PY_VALUES = {
     "FLASH_BASE": py_layout.FLASH_BASE,
     "FLASH_SIZE": py_layout.FLASH_SIZE,
-    "SRAM_BASE": py_layout.RAM_BASE,
-    "SRAM_SIZE": py_layout.RAM_SIZE,
+    "SRAM_BASE": py_layout.SRAM_BASE,
+    "SRAM_SIZE": py_layout.SRAM_SIZE,
     "BL_BASE": py_layout.BL_BASE,
     "BL_SIZE": py_layout.BL_SIZE,
     "FW_BASE": py_layout.FW_BASE,
     "FW_SIZE": py_layout.FW_SIZE,
-    "FW_FOOTER_SIZE": py_layout.FOOTER_SIZE,
+    "FW_FOOTER_SIZE": py_layout.FW_FOOTER_SIZE,
     "FW_FOOTER": py_layout.FW_FOOTER,
-    "CRASH_DUMP_BASE": py_layout.DUMP_BASE,
-    "CRASH_DUMP_SIZE": py_layout.DUMP_SIZE,
-    "CRASH_DUMP_END": py_layout.DUMP_BASE + py_layout.DUMP_SIZE,
-    "CRASH_DUMP_RAM_END": py_layout.RAM_BASE + py_layout.RAM_SIZE,
+    "CRASH_DUMP_BASE": py_layout.CRASH_DUMP_BASE,
+    "CRASH_DUMP_SIZE": py_layout.CRASH_DUMP_SIZE,
+    "CRASH_DUMP_END": py_layout.CRASH_DUMP_END,
+    "CRASH_DUMP_RAM_END": py_layout.CRASH_DUMP_RAM_END,
 }
 
 

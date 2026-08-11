@@ -162,7 +162,7 @@ void isr_reset(void)
     (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
     /* Initialise before C runtime work so crash UART / debug log can use USART1
        as soon as the peripheral is ready (including faults during C runtime). */
-    (void)usart_init(STATUP_USART_BRR);
+    (void)usart_init(STARTUP_USART_BRR);
 #endif
 
     runtime_init();

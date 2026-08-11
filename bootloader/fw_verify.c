@@ -38,8 +38,8 @@ int fw_validate_ivt(const uint32_t *isr_vector,
     const uint32_t msp = isr_vector[0];
     const uint32_t reset = isr_vector[1];
 
-    /* The application stack starts after the reserved crash-dump region. */
-    if (msp < CRASH_DUMP_END ||
+    /* Application stack starts after dump + minimum exception headroom. */
+    if (msp < (CRASH_DUMP_END + FW_MIN_STACK_BYTES) ||
         msp > SRAM_BASE + SRAM_SIZE ||
         (msp & 0x07U) != 0U) {
         return 0;

@@ -9,7 +9,7 @@ from tools.layout import *
 
 
 FW_END = FW_BASE + FW_SIZE
-RAM_END = RAM_BASE + RAM_SIZE
+SRAM_END = SRAM_BASE + SRAM_SIZE
 VECTOR_COUNT = 16 + 32
 VECTOR_TABLE_SIZE = VECTOR_COUNT * 4
 C011_ZERO_IRQS = (1, 8, 15, 17, 18, 20, 24, 26, 29, 30, 31)
@@ -43,7 +43,7 @@ def test_bootloader_hex_in_partition(bl_hex: IntelHex) -> None:
 # ------------------------------------------------------------------------------
 
 def _footer_u32(bin_data: bytes, offset: int) -> int:
-    return struct.unpack_from("<I", bin_data, FOOTER_OFFSET + offset)[0]
+    return struct.unpack_from("<I", bin_data, FW_IMAGE_MAX + offset)[0]
 
 def test_fw_total_size(fw_bin: bytes) -> None:
     assert len(fw_bin) == FW_SIZE
@@ -52,11 +52,11 @@ def test_footer_magic(fw_bin: bytes) -> None:
     assert _footer_u32(fw_bin, 0) == footer.MAGIC
 
 def test_footer_image_size_bounds(fw_bin: bytes) -> None:
-    assert VECTOR_TABLE_SIZE + 2 <= _footer_u32(fw_bin, 4) <= FOOTER_OFFSET
+    assert VECTOR_TABLE_SIZE + 2 <= _footer_u32(fw_bin, 4) <= FW_IMAGE_MAX
 
 def test_footer_padding(fw_bin: bytes) -> None:
     image_size = _footer_u32(fw_bin, 4)
-    padding = fw_bin[image_size:FOOTER_OFFSET]
+    padding = fw_bin[image_size:FW_IMAGE_MAX]
     assert padding == b"\xFF" * len(padding)
 
 def test_footer_crc(fw_bin: bytes) -> None:
@@ -100,7 +100,7 @@ def _read_u32(hexmap: IntelHex, addr: int) -> int:
 
 def test_vector_table_msp(fw_hex: IntelHex) -> None:
     msp = _read_u32(fw_hex, FW_BASE)
-    assert DUMP_BASE + DUMP_SIZE <= msp <= RAM_END
+    assert CRASH_DUMP_END + FW_MIN_STACK_BYTES <= msp <= SRAM_END
     assert msp & 0x07 == 0, "firmware MSP must be 8-byte aligned"
 
 def test_vector_table_reset_handler(fw_hex: IntelHex, fw_bin: bytes) -> None:
@@ -120,7 +120,7 @@ def _assert_complete_vector_table(
     words = [_read_u32(hexmap, base + offset)
              for offset in range(0, VECTOR_TABLE_SIZE, 4)]
     assert len(words) == VECTOR_COUNT
-    assert DUMP_BASE + DUMP_SIZE <= words[0] <= RAM_END, (
+    assert CRASH_DUMP_END + FW_MIN_STACK_BYTES <= words[0] <= SRAM_END, (
         f"{name} MSP overlaps the crash-dump region or is outside SRAM")
     assert words[0] & 0x07 == 0, f"{name} MSP is not 8-byte aligned"
     reset_target = words[1] & ~1
@@ -167,10 +167,10 @@ def _mem_region(map_text: str, name: str) -> tuple[int, int]:
 
 def _assert_dump_reserved(map_text: str) -> None:
     origin, length = _mem_region(map_text, "RAM")
-    assert origin == RAM_BASE + DUMP_SIZE, (
-        f"RAM origin 0x{origin:08X}, expected 0x{RAM_BASE + DUMP_SIZE:08X}")
-    assert length == RAM_SIZE - DUMP_SIZE, (
-        f"RAM length 0x{length:04X}, expected 0x{RAM_SIZE - DUMP_SIZE:04X}")
+    assert origin == CRASH_DUMP_END, (
+        f"RAM origin 0x{origin:08X}, expected 0x{CRASH_DUMP_END:08X}")
+    assert length == SRAM_SIZE - CRASH_DUMP_SIZE, (
+        f"RAM length 0x{length:04X}, expected 0x{SRAM_SIZE - CRASH_DUMP_SIZE:04X}")
 
 def test_bootloader_ram_reserves_dump_region(bootloader_map: str) -> None:
     _assert_dump_reserved(bootloader_map)

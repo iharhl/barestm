@@ -28,7 +28,7 @@
 
 /* Firmware image footer structure. */
 typedef struct {
-    uint32_t magic;             /* FW_MAGIC                         */             
+    uint32_t magic;             /* FW_MAGIC                         */
     uint32_t image_size;        /* firmware image size in bytes     */
     uint32_t image_crc;         /* CRC-32/MPEG2 of the image        */
     char     version[8];        /* ASCII SemVer "MAJOR.MINOR.PATCH" */

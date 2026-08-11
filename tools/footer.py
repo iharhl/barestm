@@ -3,7 +3,7 @@ Firmware metadata footer - mirrors bootloader/fw_footer.h.
 """
 
 import struct
-from tools.layout import FOOTER_SIZE
+from tools.layout import FW_FOOTER_SIZE
 
 
 MAGIC = 0x31313043  # "C011" in LE order
@@ -42,7 +42,7 @@ def pack_footer(image_size: int, image_crc: int, version: str = VERSION) -> byte
         _encode_version(version),
         *([0] * _FOOTER_RESERVED),
     )
-    assert len(footer) == FOOTER_SIZE, "Footer must be exactly 64 bytes"
+    assert len(footer) == FW_FOOTER_SIZE, "Footer must be exactly 64 bytes"
     return footer
 
 
