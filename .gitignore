@@ -12,6 +12,7 @@ compile_commands.json
 *.egg-info/
 
 *.md
+!README.md
 !tools/README.md
 !example/README.md
 !docs/malloc.md

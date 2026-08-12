@@ -109,14 +109,15 @@ for a preset.
 | Task | Prompts | Effect |
 | --- | --- | --- |
 | **ARM: Build** | ARM preset (5 options) | `cmake --preset ... && cmake --build --preset ...` |
-| **ARM: Build (debug)** | — | Fixed `arm-gcc-debug` (used by Cortex-Debug preLaunch) |
+| **ARM: Build (debug)** | - | Fixed `arm-gcc-debug` (used by Cortex-Debug preLaunch) |
 | **ARM: Test** | debug or release | Configure + build + integration tests for that preset |
-| **ARM: Cppcheck** | — | Builds debug, then runs `cppcheck` |
-| **ARM: Size report** | — | Builds debug, then runs size report |
-| **ARM: Flash all (J-Link)** | — | Builds debug, then `--target flash_all` |
-| **ARM: Erase (J-Link)** | — | `--target erase` on debug tree (no rebuild) |
-| **Host: Build (unit tests)** | — | Root `host-tests` configure + build |
-| **Host: Test (unit)** | — | Builds host tests, then `ctest --preset host-tests` |
+| **ARM: Cppcheck** | - | Builds debug, then runs `cppcheck` |
+| **ARM: Size report** | - | Builds debug, then runs size report |
+| **ARM: Flash all (J-Link)** | - | Builds debug, then `--target flash_all` |
+| **ARM: Erase (J-Link)** | - | `--target erase` on debug tree (no rebuild) |
+| **Host: Build (unit tests)** | - | Root `host-tests` configure + build |
+| **Host: Test (unit)** | - | Builds host tests, then `ctest --preset host-tests` |
+| **Format: clang-format** | - | Formats of all the project's `.c`/`.h` files |
 | **Test All (ARM + Host)** | ARM test preset | Runs **ARM: Test** and **Host: Test (unit)** in parallel (default test task) |
 
 There is no Task for every preset or for `direct_fw` / `custom_fw`. Use
@@ -160,6 +161,7 @@ point a custom launch config at `build/debug-o0/...` (stock configs stay on
 | Flash one image | Build Target `flash_bootloader` or `flash_fw` |
 | Erase chip | Task **ARM: Erase (J-Link)** |
 | Size / cppcheck | Matching ARM Tasks (debug tree) or Build Target |
+| Format C files | Task **Format: clang-format** |
 | Debug a host test | Run and Debug -> matching **Debug ..._test** |
 | Debug on hardware | Run and Debug -> **Debug bootloader / stub_fw (J-Link)** |
 | Diag UART image | Preset `arm-gcc-debug-diag` or `arm-gcc-release-diag`, then Build (workflow `arm-debug-diag` skips tests) |
@@ -191,4 +193,5 @@ cmake --workflow host-tests
 - Tasks that flash/size/cppcheck always drive the **debug** tree so paths match
   launch.json and the usual flash layout.
 - Settings already force presets (`cmake.useCMakePresets: always`) and copy
-  `compile_commands.json` to the source root for clangd.
+  `compile_commands.json` to the source root for clangd. C formatting lives in
+  [`.clang-format`](../.clang-format); see the root [README](../README.md#format).
