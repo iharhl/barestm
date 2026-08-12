@@ -91,7 +91,5 @@ Host Python helpers: [tools/README.md](tools/README.md).
 
 ## TODO
 
-1. Check if better to have crush damp section in linker?
-2. Halt on some malloc errors (e.g. double free)?
-3. When CI is added: run `clang-format --dry-run --Werror` on PR builds and
+1. When CI is added: run `clang-format --dry-run --Werror` on PR builds and
    fail if any `.c`/`.h` file would change.

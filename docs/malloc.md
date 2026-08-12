@@ -172,8 +172,9 @@ Then `cur` is unlinked from the free list (`prev` -> `cur`’s former next).
 
 1. `free(NULL)` is a no-op.
 2. Recover the header: `block_from_data(ptr)` = `ptr - 4`.
-3. Ignore pointers outside the heap or already-free blocks.
-4. Bad magic -> `system_halt()` (heap corruption).
+3. Ignore pointers outside the heap.
+4. Bad magic, not sane size, or an already-free block ->
+   `system_halt()` (heap corruption / double-free).
 5. Clear the used bit (`hdr &= ~USED_FLAG`); size/magic stay as-is.
 6. `coalesce(b)` then re-insert into the free list.
 
@@ -213,6 +214,8 @@ Finally `free_list_insert` puts the merged block back in address order.
 
 - `ptr == NULL` -> `malloc(size)`.
 - `size == 0` -> `free(ptr)`, return `NULL`.
+- Pointer outside the heap -> `NULL`.
+- Already-freed in-heap pointer -> `system_halt()`.
 - If the existing payload already fits the aligned request -> return `ptr`
   (no shrink/split).
 - Otherwise `malloc` a new block, `memcpy` the old payload, `free` the old
@@ -237,9 +240,11 @@ Limitations:
 
 ## Corruption handling
 
-Free-list walks and free/realloc of a live block check header magic.
-`coalesce` / `prev_phys` also reject illegal sizes (`block_size_sane`)
-so a corrupt size cannot hang the physical walk. Failure calls
+Free-list walks and free/realloc of a live block check header magic and
+size (`block_size_sane`) before the used bit, so a coalesced-away header
+is treated as corruption rather than a quiet double-free. An in-heap
+already-free block (double-free / already-freed `realloc`) also halts.
+Pointers outside the heap stay silent. Failure calls
 `heap_corruption()` -> `system_halt()` so a debugger can inspect SRAM
 (including the reserved crash-dump region).
 

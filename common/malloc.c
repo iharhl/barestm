@@ -465,16 +465,14 @@ void free(void *ptr)
 
     block_t *b = block_from_data(ptr);
 
-    /*
-     * Silently ignore pointers that don't belong to our heap
-     * and pointers already freed.
-     */
-    if (!is_within_heap(b) || block_free(b)) {
+    /* Silently ignore pointers that don't belong to our heap. */
+    if (!is_within_heap(b)) {
         irq_enable();
         return;
     }
 
-    if (!block_magic_ok(b)) {
+    /* Halt on corrupt header or double-free. */
+    if (!block_magic_ok(b) || !block_size_sane(b) || block_free(b)) {
         heap_corruption();
         irq_enable();
         return;
@@ -507,16 +505,14 @@ void *realloc(void *ptr, uint32_t size)
 
     const block_t *b = block_from_data(ptr);
 
-    /*
-     * Silently return NULL for pointers that don't belong to our heap
-     * or were already freed.
-     */
-    if (!is_within_heap(b) || block_free(b)) {
+    /* Silently return NULL for pointers that don't belong to our heap. */
+    if (!is_within_heap(b)) {
         irq_enable();
         return NULL;
     }
 
-    if (!block_magic_ok(b)) {
+    /* Halt on corrupt header or double-free. */
+    if (!block_magic_ok(b) || !block_size_sane(b) || block_free(b)) {
         heap_corruption();
         irq_enable();
         return NULL;

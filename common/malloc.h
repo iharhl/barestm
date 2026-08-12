@@ -19,6 +19,9 @@
  *     No hardware collision detection.
  *   - IRQs are disabled around every heap mutation so thread-mode callers
  *     are safe against preemption.
+ *   - In-heap double-free / realloc of an already-freed block, and
+ *     corrupt headers, half the system. Pointers outside the heap
+ *     are ignored.
  *
  * Limitations:
  *   - 4-byte alignment only. Not suitable for uint64_t / double on

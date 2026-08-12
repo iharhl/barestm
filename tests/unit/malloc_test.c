@@ -271,14 +271,25 @@ void test_oom_returns_null(void)
     }
 }
 
-void test_double_free_is_silent(void)
+void test_double_free_halts(void)
 {
     void *p = malloc(16);
 
     TEST_ASSERT_NOT_NULL(p);
     free(p);
-    free(p);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
+    free(p);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+}
+
+void test_realloc_already_freed_halts(void)
+{
+    void *p = malloc(16);
+
+    TEST_ASSERT_NOT_NULL(p);
+    free(p);
+    TEST_ASSERT_NULL(realloc(p, 32));
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
 }
 
 void test_corrupted_magic_halts(void)
@@ -329,7 +340,8 @@ int main(void)
     RUN_TEST(test_malloc_overflow_returns_null);
     RUN_TEST(test_realloc_overflow_returns_null_not_old_ptr);
     RUN_TEST(test_oom_returns_null);
-    RUN_TEST(test_double_free_is_silent);
+    RUN_TEST(test_double_free_halts);
+    RUN_TEST(test_realloc_already_freed_halts);
     RUN_TEST(test_corrupted_magic_halts);
     RUN_TEST(test_corrupted_size_halts);
     return UNITY_END();
