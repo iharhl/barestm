@@ -3,16 +3,18 @@ cmake_minimum_required(VERSION 3.20)
 # ------------------------------------------------------------------------------
 # Host-side unit tests for the bootloader.
 #
-# This is a separate CMake project from the root one on purpose: the root
-# project is cross-compiled with cmake/toolchain.cmake (arm-none-eabi-gcc),
-# while the test runners are built by the host compiler.
-#
-# Configure + run from the repository root:
-#     cmake --preset host-tests -S tests
-#     cmake --build --preset host-tests
+# Built via the root host-tests preset (HOST_TESTS=ON), not the ARM tree:
+#     cmake --preset host-tests && cmake --build --preset host-tests
 #     ctest --preset host-tests
+#
+# Firmware presets cross-compile with cmake/toolchain.cmake; these runners use
+# the host compiler.
 # ------------------------------------------------------------------------------
-project(stm32-baremetal-host-tests C)
+# Keep executables at build/host-tests/ (not build/host-tests/tests/) for
+# stable VS Code launch.json paths under the root host-tests preset.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}")
 
 # Default to a Debug build
 if(NOT CMAKE_BUILD_TYPE)
@@ -125,7 +127,14 @@ target_compile_definitions(malloc_test PRIVATE
     MALLOC_HOST_TEST=1
     MALLOC_STACK_MARGIN=64U
 )
-target_compile_options(malloc_test PRIVATE ${TEST_WARNINGS})
+target_compile_options(malloc_test PRIVATE
+    ${TEST_WARNINGS}
+    # Our API uses uint32_t sizes; disable libc builtins that expect size_t.
+    -fno-builtin-malloc
+    -fno-builtin-calloc
+    -fno-builtin-realloc
+    -fno-builtin-free
+)
 target_link_libraries(malloc_test PRIVATE unity)
 
 add_test(NAME malloc COMMAND malloc_test)

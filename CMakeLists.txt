@@ -1,5 +1,16 @@
 cmake_minimum_required(VERSION 3.20)
 
+# Host Unity tests from the repo root: cmake --preset host-tests
+# (sets HOST_TESTS=ON). Single supported entry point so workflows work.
+option(HOST_TESTS
+       "Configure host Unity unit tests instead of the ARM firmware tree" OFF)
+if(HOST_TESTS)
+    project(stm32-baremetal-host-tests C)
+    enable_testing()
+    add_subdirectory(tests)
+    return()
+endif()
+
 project(stm32-baremetal C ASM)
 
 set(CMAKE_C_STANDARD 11)

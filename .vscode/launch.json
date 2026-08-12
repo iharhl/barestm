@@ -26,6 +26,22 @@
             "preLaunchTask": "Host: Build (unit tests)"
         },
         {
+            "name": "Debug malloc_test",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/host-tests/malloc_test",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Host: Build (unit tests)"
+        },
+        {
+            "name": "Debug crc_contract_test",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/host-tests/crc_contract_test",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Host: Build (unit tests)"
+        },
+        {
             "name": "Debug bootloader (J-Link)",
             "type": "cortex-debug",
             "request": "launch",

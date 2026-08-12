@@ -11,6 +11,5 @@ add_executable(stub_fw
 target_link_libraries(stub_fw PRIVATE stm32c011::firmware)
 
 add_flash_target(stub_fw
-    LINKER_SCRIPT ${CMAKE_SOURCE_DIR}/common/linker/firmware_handoff.ld
     FOOTER
 )

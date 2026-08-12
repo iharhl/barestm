@@ -5,18 +5,20 @@
 # CMakeLists.txt calls:
 #
 #   add_flash_target(<target>
-#       LINKER_SCRIPT <path.ld>
+#       [LINKER_SCRIPT <path.ld>]  # optional if a package INTERFACE already -T
 #       [PAD_TO <bytes>]     # objcopy --pad-to -> <target>_packaged.bin
 #       [FOOTER]             # uv run append-footer -> <target>_packaged.bin
 #       [DISASM]             # objdump -S -d -> <target>.dis
 #       [SIZE_REPORT <flash_partition_bytes>]  # cmake/size_report.sh after link
 #   )
 #
-# Sets linker options (script, map, --gc-sections, --print-memory-usage,
-# -nostdlib) and a POST_BUILD step for .hex/.bin (and optional packaging).
+# Sets linker options (map, --gc-sections, --print-memory-usage, -nostdlib,
+# optional -T) and a POST_BUILD step for .hex/.bin (and optional packaging).
+# PAD_TO and FOOTER are mutually exclusive packaging modes.
 # ------------------------------------------------------------------------------
 
-set(STM32_LINKER_DIR "${CMAKE_SOURCE_DIR}/common/linker")
+get_filename_component(STM32_PACKAGE_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+set(STM32_LINKER_DIR "${STM32_PACKAGE_ROOT}/common/linker")
 
 # Layout limits for size_report.sh (must match common/layout.h).
 set(MCU_FLASH_MAX 32768)
@@ -28,8 +30,19 @@ function(add_flash_target target)
     set(oneValueArgs LINKER_SCRIPT PAD_TO SIZE_REPORT)
     cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "" ${ARGN})
 
-    if(NOT ARG_LINKER_SCRIPT)
-        message(FATAL_ERROR "add_flash_target: LINKER_SCRIPT required")
+    if(ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR
+            "add_flash_target(${target}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
+    endif()
+
+    if(ARG_KEYWORDS_MISSING_VALUES)
+        message(FATAL_ERROR
+            "add_flash_target(${target}): missing values for: ${ARG_KEYWORDS_MISSING_VALUES}")
+    endif()
+
+    if(ARG_PAD_TO AND ARG_FOOTER)
+        message(FATAL_ERROR
+            "add_flash_target(${target}): PAD_TO and FOOTER are mutually exclusive")
     endif()
 
     set_target_properties(${target} PROPERTIES
@@ -38,8 +51,8 @@ function(add_flash_target target)
     )
 
     # Linker script search path so INCLUDE sections.ld resolves.
+    # -T comes from LINKER_SCRIPT and/or a package INTERFACE (firmware*).
     target_link_options(${target} PRIVATE
-        -T ${ARG_LINKER_SCRIPT}
         -L ${STM32_LINKER_DIR}
         -Wl,-Map=$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.map
         -Wl,--gc-sections
@@ -47,10 +60,19 @@ function(add_flash_target target)
         -nostdlib
     )
 
-    # Relink when the shared sections body or the per-image script changes.
-    set_property(TARGET ${target} APPEND PROPERTY
-        LINK_DEPENDS "${ARG_LINKER_SCRIPT}" "${STM32_LINKER_DIR}/sections.ld"
+    # Always depend on sections.ld + package MEMORY maps so edits relink even
+    # when -T comes only from stm32c011::firmware{,_direct} INTERFACE options.
+    set(_link_depends
+        "${STM32_LINKER_DIR}/sections.ld"
+        "${STM32_LINKER_DIR}/firmware_handoff.ld"
+        "${STM32_LINKER_DIR}/firmware_direct.ld"
     )
+    if(ARG_LINKER_SCRIPT)
+        target_link_options(${target} PRIVATE -T ${ARG_LINKER_SCRIPT})
+        list(APPEND _link_depends "${ARG_LINKER_SCRIPT}")
+    endif()
+
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${_link_depends})
 
     find_program(ARM_OBJCOPY arm-none-eabi-objcopy REQUIRED)
     find_program(ARM_OBJDUMP arm-none-eabi-objdump)
@@ -63,7 +85,7 @@ function(add_flash_target target)
 
     if(ARG_SIZE_REPORT)
         list(APPEND _post_cmds
-            COMMAND ${CMAKE_SOURCE_DIR}/cmake/size_report.sh ${_elf}
+            COMMAND ${STM32_PACKAGE_ROOT}/cmake/size_report.sh ${_elf}
                     ${ARG_SIZE_REPORT}
                     ${MCU_RAM_MAX}
                     ${MCU_FLASH_MAX}
@@ -89,7 +111,7 @@ function(add_flash_target target)
     if(ARG_FOOTER)
         find_program(UV uv REQUIRED)
         list(APPEND _post_cmds
-            COMMAND ${UV} run --frozen --quiet --project ${CMAKE_SOURCE_DIR}
+            COMMAND ${UV} run --frozen --quiet --project ${STM32_PACKAGE_ROOT}
                     append-footer
                     ${_dir}/${_base}.bin
                     ${_dir}/${_base}_packaged.bin

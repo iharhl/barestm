@@ -11,6 +11,4 @@ target_link_libraries(direct_fw PRIVATE
     stm32c011::malloc
 )
 
-add_flash_target(direct_fw
-    LINKER_SCRIPT ${CMAKE_SOURCE_DIR}/common/linker/firmware_direct.ld
-)
+add_flash_target(direct_fw)

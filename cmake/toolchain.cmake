@@ -19,3 +19,21 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 # Do not link against libc.
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-nostdlib")
+
+# Debug / Release defaults.
+# Presets set DEBUG_OPTIMIZATION (-Og or -O0). Release flags allow cache override.
+# Debug flags are recomputed from DEBUG_OPTIMIZATION on each configure.
+set(DEBUG_OPTIMIZATION "-Og" CACHE STRING
+    "Debug-build optimization flag (-Og default, or -O0)")
+set_property(CACHE DEBUG_OPTIMIZATION PROPERTY STRINGS -Og -O0)
+
+# FORCE keeps this in sync with DEBUG_OPTIMIZATION (presets set -Og / -O0).
+set(CMAKE_C_FLAGS_DEBUG "-g ${DEBUG_OPTIMIZATION} -DDEBUG" CACHE STRING
+    "Flags used by the C compiler during DEBUG builds." FORCE)
+set(CMAKE_ASM_FLAGS_DEBUG "-g" CACHE STRING
+    "Flags used by the assembler during DEBUG builds." FORCE)
+
+set(CMAKE_C_FLAGS_RELEASE "-Os -DRELEASE" CACHE STRING
+    "Flags used by the C compiler during RELEASE builds.")
+set(CMAKE_ASM_FLAGS_RELEASE "-Os" CACHE STRING
+    "Flags used by the assembler during RELEASE builds.")
