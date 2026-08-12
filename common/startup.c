@@ -83,12 +83,16 @@ const ivt_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
     { .handler = isr_reset },
     { .handler = isr_nmi },
     { .handler = isr_hardfault },
-    { .reserved = 0U }, { .reserved = 0U },
-    { .reserved = 0U }, { .reserved = 0U },
-    { .reserved = 0U }, { .reserved = 0U },
+    { .reserved = 0U },
+    { .reserved = 0U },
+    { .reserved = 0U },
+    { .reserved = 0U },
+    { .reserved = 0U },
+    { .reserved = 0U },
     { .reserved = 0U },
     { .handler = isr_svcall },
-    { .reserved = 0U }, { .reserved = 0U },
+    { .reserved = 0U },
+    { .reserved = 0U },
     { .handler = isr_pendsv },
     { .handler = isr_systick },
 
@@ -110,7 +114,8 @@ const ivt_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
     { .handler = isr_tim1_cc },
     { .reserved = 0U }, /* IRQ15: TIM2 - NA for STM32C011xx */
     { .handler = isr_tim3 },
-    { .reserved = 0U }, { .reserved = 0U },
+    { .reserved = 0U },
+    { .reserved = 0U },
     { .handler = isr_tim14 },
     { .reserved = 0U }, /* IRQ20: TIM15 - NA for STM32C011xx */
     { .handler = isr_tim16 },
@@ -126,10 +131,9 @@ const ivt_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
     { .reserved = 0U }, /* IRQ31: FDCAN_IT1 - NA for STM32C011xx */
 };
 
-_Static_assert(
-    sizeof(__isr_vector) / sizeof(__isr_vector[0]) ==
-        STM32C011_VECTOR_COUNT,
-    "vector table must contain exactly 48 entries");
+_Static_assert(sizeof(__isr_vector) / sizeof(__isr_vector[0]) ==
+                   STM32C011_VECTOR_COUNT,
+               "vector table must contain exactly 48 entries");
 
 /* ------------------------------------------------------------------ */
 /*  C runtime                                                         */
@@ -138,7 +142,7 @@ _Static_assert(
 void runtime_init(void)
 {
     const uint32_t *src = &_sidata;
-    uint32_t *dst = &_sdata;
+    uint32_t *dst       = &_sdata;
 
     while (dst != &_edata) {
         *dst++ = *src++;

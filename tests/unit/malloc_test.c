@@ -55,9 +55,7 @@ void setUp(void)
     memset(host_ram, 0xA5, sizeof(host_ram));
 }
 
-void tearDown(void)
-{
-}
+void tearDown(void) {}
 
 void test_malloc_zero_returns_null(void)
 {
@@ -76,7 +74,7 @@ void test_malloc_free_roundtrip(void)
     uint8_t *p = malloc(16);
 
     TEST_ASSERT_NOT_NULL(p);
-    p[0] = 0x11U;
+    p[0]  = 0x11U;
     p[15] = 0x22U;
     free(p);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
@@ -159,7 +157,7 @@ void test_realloc_corrupted_magic_halts(void)
     block_t *b;
 
     TEST_ASSERT_NOT_NULL(p);
-    b = block_from_data(p);
+    b      = block_from_data(p);
     b->hdr = (b->hdr & ~MAGIC_MASK) | 0xDEAD0000U;
 
     TEST_ASSERT_NULL(realloc(p, 64));
@@ -289,7 +287,7 @@ void test_corrupted_magic_halts(void)
     block_t *b;
 
     TEST_ASSERT_NOT_NULL(p);
-    b = block_from_data(p);
+    b      = block_from_data(p);
     b->hdr = (b->hdr & ~MAGIC_MASK) | 0xDEAD0000U;
 
     free(p);

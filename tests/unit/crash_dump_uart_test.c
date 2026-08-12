@@ -26,7 +26,7 @@ static int append_text(const char *text)
             return 0;
         }
         output[output_length++] = text[i];
-        output[output_length] = '\0';
+        output[output_length]   = '\0';
     }
 
     return 1;
@@ -63,9 +63,9 @@ int usart_flush(uint32_t poll_limit)
 static void reset_output(void)
 {
     output_length = 0U;
-    output[0] = '\0';
-    fail_after = -1;
-    flush_ok = 1;
+    output[0]     = '\0';
+    fail_after    = -1;
+    flush_ok      = 1;
 }
 
 void setUp(void)
@@ -73,9 +73,7 @@ void setUp(void)
     reset_output();
 }
 
-void tearDown(void)
-{
-}
+void tearDown(void) {}
 
 void test_complete_dump_is_labeled_hex(void)
 {
@@ -83,10 +81,10 @@ void test_complete_dump_is_labeled_hex(void)
     unsigned int i;
 
     memset(&dump, 0, sizeof(dump));
-    dump.fault_type = CRASH_FAULT_HARDFAULT;
+    dump.fault_type   = CRASH_FAULT_HARDFAULT;
     dump.frame_status = CRASH_DUMP_FRAME_VALID;
-    dump.exc_return = 0xFFFFFFF9U;
-    dump.fault_sp = 0x20000080U;
+    dump.exc_return   = 0xFFFFFFF9U;
+    dump.fault_sp     = 0x20000080U;
     for (i = 0U; i < 8U; i++) {
         dump.frame[i] = 0x1000U + i;
     }
@@ -126,7 +124,7 @@ void test_flush_failure_is_reported(void)
 
     memset(&dump, 0, sizeof(dump));
     dump.magic = CRASH_DUMP_MAGIC;
-    flush_ok = 0;
+    flush_ok   = 0;
 
     TEST_ASSERT_FALSE(
         crash_dump_uart_report((const volatile crash_dump_t *)&dump));

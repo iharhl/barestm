@@ -51,9 +51,9 @@ static void install_footer(uint32_t magic, uint32_t size, uint32_t crc)
 {
     fw_footer_t *footer = footer_ptr();
 
-    footer->magic = magic;
+    footer->magic      = magic;
     footer->image_size = size;
-    footer->image_crc = crc;
+    footer->image_crc  = crc;
     memcpy(footer->version, FW_VERSION, sizeof FW_VERSION);
 }
 
@@ -80,7 +80,8 @@ static void install_valid_image(size_t size)
 {
     fill_payload(size);
     install_isr_vector();
-    install_footer(FW_MAGIC, (uint32_t)size, crc_reference_stm32(test_flash, size));
+    install_footer(FW_MAGIC, (uint32_t)size,
+                   crc_reference_stm32(test_flash, size));
 }
 
 static int verify_image(void)
@@ -106,9 +107,7 @@ void setUp(void)
     memset(test_flash, 0xFF, sizeof(test_flash));
 }
 
-void tearDown(void)
-{
-}
+void tearDown(void) {}
 
 /* ------------------------------------------------------------------ */
 /*  Tests                                                             */
@@ -266,16 +265,16 @@ void test_reset_at_last_payload_byte_rejected(void)
     size_t image_size = FW_MIN_IMAGE_SIZE + 1U;
 
     install_valid_image(image_size);
-    set_vector_word(1, (uint32_t)(uintptr_t)
-                         (test_flash + image_size - 1U) | 1U);
+    set_vector_word(1,
+                    (uint32_t)(uintptr_t)(test_flash + image_size - 1U) | 1U);
     TEST_ASSERT_FALSE(verify_image());
 }
 
 void test_non_thumb_handler_rejected(void)
 {
     install_valid_image(256);
-    set_vector_word(16, (uint32_t)(uintptr_t)
-                         (test_flash + FW_VECTOR_TABLE_SIZE));
+    set_vector_word(16,
+                    (uint32_t)(uintptr_t)(test_flash + FW_VECTOR_TABLE_SIZE));
     TEST_ASSERT_FALSE(verify_image());
 }
 

@@ -23,8 +23,8 @@
  *        bit 1 -> .data was not copied from flash by startup
  */
 
-#define SELFTEST_MAGIC    0x303143C0U
-#define SELFTEST_BSS_FAIL (1U << 0)
+#define SELFTEST_MAGIC     0x303143C0U
+#define SELFTEST_BSS_FAIL  (1U << 0)
 #define SELFTEST_DATA_FAIL (1U << 1)
 
 /* .bss: must be zeroed by package startup. */
@@ -59,7 +59,7 @@ int main(void)
     }
 
     selftest_signature = SELFTEST_MAGIC;
-    selftest_status = status;
+    selftest_status    = status;
 
     /* Manual crash-dump trigger: raises HardFault via an undefined
        instruction, letting the crash-dump capture run and halt. */

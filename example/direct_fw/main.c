@@ -10,8 +10,7 @@
 #include "malloc.h"
 #include "system.h"
 
-__attribute__((section(".noinit")))
-static uint32_t observed;
+__attribute__((section(".noinit"))) static uint32_t observed;
 
 int main(void)
 {

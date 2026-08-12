@@ -2,10 +2,10 @@
 #include "rcc.h"
 #include "usart.h"
 
-#define USART_RX_ERROR_MASK (USART_ISR_PE | USART_ISR_FE | \
-                             USART_ISR_NE | USART_ISR_ORE)
-#define USART_ERROR_CLEAR_MASK (USART_ICR_PECF | USART_ICR_FECF | \
-                                USART_ICR_NECF | USART_ICR_ORECF)
+#define USART_RX_ERROR_MASK \
+    (USART_ISR_PE | USART_ISR_FE | USART_ISR_NE | USART_ISR_ORE)
+#define USART_ERROR_CLEAR_MASK \
+    (USART_ICR_PECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF)
 
 static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
 {
@@ -29,10 +29,8 @@ int usart_init(uint32_t brr)
     rcc_enable_usart1_clock();
 
     /* PA0/PA1: AF4, push-pull, no pull. */
-    GPIOA_MODER = (GPIOA_MODER &
-                   ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
-                  (GPIO_MODER_ALTERNATE << 0) |
-                  (GPIO_MODER_ALTERNATE << 2);
+    GPIOA_MODER = (GPIOA_MODER & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
+                  (GPIO_MODER_ALTERNATE << 0) | (GPIO_MODER_ALTERNATE << 2);
     GPIOA_OTYPER &= ~(GPIOA_PA0_PIN | GPIOA_PA1_PIN);
     GPIOA_PUPDR &= ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK);
     GPIOA_AFRL = (GPIOA_AFRL & ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK)) |
@@ -61,8 +59,9 @@ int usart_write_byte(uint8_t byte, uint32_t poll_limit)
     return 1;
 }
 
-int __attribute__((unused))
-usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit)
+__attribute__((unused)) int usart_write(const uint8_t *data,
+                                        size_t byte_count,
+                                        uint32_t poll_limit)
 {
     size_t i;
 

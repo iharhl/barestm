@@ -9,13 +9,12 @@ extern uint32_t _estack;
 
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
-                        uint32_t fault_type)
-    __attribute__((noreturn, used));
+                        uint32_t fault_type) __attribute__((noreturn, used));
 
-__attribute__((naked, noinline, noreturn))
-void crash_dump_save(const uint32_t *frame __attribute__((unused)),
-                     uint32_t exc_return __attribute__((unused)),
-                     uint32_t fault_type __attribute__((unused)))
+__attribute__((naked, noinline, noreturn)) void crash_dump_save(
+    const uint32_t *frame __attribute__((unused)),
+    uint32_t exc_return __attribute__((unused)),
+    uint32_t fault_type __attribute__((unused)))
 {
     __asm__ __volatile__(
         /* C needs a valid stack before it can validate or read r0. */
@@ -25,10 +24,10 @@ void crash_dump_save(const uint32_t *frame __attribute__((unused)),
     );
 }
 
-#define CRASH_FAULT_HANDLER(name, fault_code) \
-    __attribute__((naked)) void name(void) \
-    { \
-        __asm__ __volatile__( \
+#define CRASH_FAULT_HANDLER(name, fault_code)                                            \
+    __attribute__((naked)) void name(void)                                               \
+    {                                                                                    \
+        __asm__ __volatile__(                                                            \
             "mov   r1, lr              \n" /* Copy EXC_RETURN before reusing lr. */      \
             "movs  r3, #4              \n" /* Build the EXC_RETURN bit-2 mask. */        \
             "tst   r3, r1              \n" /* Test whether PSP was active. */            \
@@ -38,9 +37,10 @@ void crash_dump_save(const uint32_t *frame __attribute__((unused)),
             "1:                        \n" /* PSP-active path. */                        \
             "mrs   r0, psp             \n" /* Select the stacked frame on PSP. */        \
             "2:                        \n" /* Common call path. */                       \
-            "movs  r2, #" #fault_code "\n" /* Pass CRASH_FAULT_HARDFAULT/NMI. */         \
+            "movs  r2, #" #fault_code                                                    \
+            "\n" /* Pass CRASH_FAULT_HARDFAULT/NMI. */                                   \
             "b     crash_dump_save     \n" /* Enter the safe-stack C bridge. */          \
-        ); \
+        );                                                                               \
     }
 
 CRASH_FAULT_HANDLER(isr_hardfault, 1)

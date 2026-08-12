@@ -2,7 +2,7 @@
 
 void *memcpy(void *dest, const void *src, size_t n)
 {
-    unsigned char *d = (unsigned char *)dest;
+    unsigned char *d       = (unsigned char *)dest;
     const unsigned char *s = (const unsigned char *)src;
 
     /*
@@ -19,7 +19,7 @@ void *memcpy(void *dest, const void *src, size_t n)
     //     d = (unsigned char *)dw;
     //     s = (const unsigned char *)sw;
     // }
-     
+
     while (n != 0U) {
         *d++ = *s++;
         n--;
@@ -30,7 +30,7 @@ void *memcpy(void *dest, const void *src, size_t n)
 
 void *memset(void *s, int c, size_t n)
 {
-    unsigned char *p = (unsigned char *)s;
+    unsigned char *p         = (unsigned char *)s;
     const unsigned char byte = (unsigned char)c;
 
     /*
@@ -46,7 +46,7 @@ void *memset(void *s, int c, size_t n)
     //     }
     //     p = (unsigned char *)pw;
     // }
-     
+
     while (n != 0U) {
         *p++ = byte;
         n--;

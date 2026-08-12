@@ -16,8 +16,8 @@ void crash_dump_capture(const uint32_t *frame,
                         uint32_t fault_type)
 {
     volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
-    const uintptr_t fault_sp = (uintptr_t)frame;
-    uint32_t frame_status = CRASH_DUMP_FRAME_INVALID;
+    const uintptr_t fault_sp    = (uintptr_t)frame;
+    uint32_t frame_status       = CRASH_DUMP_FRAME_INVALID;
 
     /* Invalidate first; the old payload is not trusted during a recapture. */
     dump->magic = 0U;
@@ -36,18 +36,18 @@ void crash_dump_capture(const uint32_t *frame,
         }
     }
 
-    dump->timestamp = 0U; /* TODO: no time source is configured yet */
-    dump->fault_type = fault_type;
-    dump->exc_return = exc_return;
-    dump->fault_sp = (uint32_t)fault_sp;
+    dump->timestamp    = 0U; /* TODO: no time source is configured yet */
+    dump->fault_type   = fault_type;
+    dump->exc_return   = exc_return;
+    dump->fault_sp     = (uint32_t)fault_sp;
     dump->frame_status = frame_status;
-    dump->reserved[0] = 0U;
-    dump->reserved[1] = 0U;
+    dump->reserved[0]  = 0U;
+    dump->reserved[1]  = 0U;
 
     /* Publish the complete payload before exposing the magic. */
-    CRASH_DUMP_DMB(); // Order payload writes before magic.
+    CRASH_DUMP_DMB();  // Order payload writes before magic.
     dump->magic = CRASH_DUMP_MAGIC;
-    CRASH_DUMP_DSB(); // Ensure magic reaches SRAM before halt.
+    CRASH_DUMP_DSB();  // Ensure magic reaches SRAM before halt.
 
 #if CRASH_DUMP_UART_ENABLE
     if (crash_dump_uart_report(dump)) {
@@ -72,5 +72,5 @@ void crash_dump_clear(void)
 
     /* Invalidate first; leave the captured payload available to a debugger. */
     v[0] = 0U;
-    CRASH_DUMP_DSB(); // Ensure invalidation reaches SRAM.
+    CRASH_DUMP_DSB();  // Ensure invalidation reaches SRAM.
 }

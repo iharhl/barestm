@@ -13,18 +13,12 @@ static const struct {
     const char *label;
     uint8_t word;
 } crash_fields[] = {
-    { "type=",   DUMP_WORD(fault_type)   },
-    { "status=", DUMP_WORD(frame_status) },
-    { "pc=",     DUMP_WORD(frame) + 6U   },
-    { "lr=",     DUMP_WORD(frame) + 5U   },
-    { "sp=",     DUMP_WORD(fault_sp)     },
-    { "eret=",   DUMP_WORD(exc_return)   },
-    { "r0=",     DUMP_WORD(frame) + 0U   },
-    { "r1=",     DUMP_WORD(frame) + 1U   },
-    { "r2=",     DUMP_WORD(frame) + 2U   },
-    { "r3=",     DUMP_WORD(frame) + 3U   },
-    { "r12=",    DUMP_WORD(frame) + 4U   },
-    { "xpsr=",   DUMP_WORD(frame) + 7U   },
+    { "type=", DUMP_WORD(fault_type) }, { "status=", DUMP_WORD(frame_status) },
+    { "pc=", DUMP_WORD(frame) + 6U },   { "lr=", DUMP_WORD(frame) + 5U },
+    { "sp=", DUMP_WORD(fault_sp) },     { "eret=", DUMP_WORD(exc_return) },
+    { "r0=", DUMP_WORD(frame) + 0U },   { "r1=", DUMP_WORD(frame) + 1U },
+    { "r2=", DUMP_WORD(frame) + 2U },   { "r3=", DUMP_WORD(frame) + 3U },
+    { "r12=", DUMP_WORD(frame) + 4U },  { "xpsr=", DUMP_WORD(frame) + 7U },
 };
 
 int crash_dump_uart_report(const volatile crash_dump_t *dump)
@@ -41,13 +35,12 @@ int crash_dump_uart_report(const volatile crash_dump_t *dump)
         return 0;
     }
 
-    for (i = 0; i < sizeof(crash_fields) / sizeof(crash_fields[0]); i++)
-    {
+    for (i = 0; i < sizeof(crash_fields) / sizeof(crash_fields[0]); i++) {
         if (!usart_write_str(crash_fields[i].label, STARTUP_USART_POLL_LIMIT) ||
-            !usart_write_hex32(words[crash_fields[i].word], STARTUP_USART_POLL_LIMIT) ||
-            !usart_write_str("\r\n", STARTUP_USART_POLL_LIMIT))
-        {
-            return 0; // Abort if any UART transfer times out
+            !usart_write_hex32(words[crash_fields[i].word],
+                               STARTUP_USART_POLL_LIMIT) ||
+            !usart_write_str("\r\n", STARTUP_USART_POLL_LIMIT)) {
+            return 0;  // Abort if any UART transfer times out
         }
     }
 

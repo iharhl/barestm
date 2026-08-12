@@ -3,7 +3,6 @@
 #include "fw_jump.h"
 #include "interrupts.h"
 
-
 void fw_jump(const fw_handoff_t *handoff)
 {
     if (handoff == 0) {
@@ -14,7 +13,7 @@ void fw_jump(const fw_handoff_t *handoff)
        dismantled and the firmware vector table is installed. */
     irq_disable();
 
-    const uint32_t msp = handoff->initial_msp;
+    const uint32_t msp  = handoff->initial_msp;
     const uint32_t addr = handoff->reset_handler;
 
     /* Disable SysTick timer and interrupt, clear the register and COUNTFLAG. */
@@ -39,17 +38,17 @@ void fw_jump(const fw_handoff_t *handoff)
     const uint32_t control = 0U;
 
     __asm__ volatile(
-        "dsb\n\t"                  /* Commit VTOR and peripheral writes. */
-        "isb\n\t"                  /* Flush the prefetch pipeline. */
-        "msr msp, %0\n\t"          /* Install the validated stack. */
-        "msr control, %2\n\t"      /* Privileged Thread mode, use MSP. */
-        "isb\n\t"                  /* Apply the CONTROL stack-mode change. */
-        "bx  %1\n\t"               /* Enter the firmware reset handler. 
+        "dsb\n\t"             /* Commit VTOR and peripheral writes. */
+        "isb\n\t"             /* Flush the prefetch pipeline. */
+        "msr msp, %0\n\t"     /* Install the validated stack. */
+        "msr control, %2\n\t" /* Privileged Thread mode, use MSP. */
+        "isb\n\t"             /* Apply the CONTROL stack-mode change. */
+        "bx  %1\n\t"          /* Enter the firmware reset handler.
                                       Can use "mov pc, %1" alternative here. */
-        :                          /* Output operands - empty as no return expected. */
-        : "r" (msp), "r" (addr), "r" (control) /* Input operands - ('msp' in '%0', etc.). */
-        : "memory"
-    );
+        : /* Output operands - empty as no return expected. */
+        : "r"(msp), "r"(addr),
+          "r"(control) /* Input operands - ('msp' in '%0', etc.). */
+        : "memory");
 
     /* Should never reach here - the branch above does not return. */
     system_halt();

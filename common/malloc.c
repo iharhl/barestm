@@ -34,7 +34,7 @@ extern uint8_t _estack[];
 #define LINK_NONE      0xFFFFFFFFU
 
 typedef struct {
-    uint32_t hdr;   /* packed word: magic | block-size | used-flag */
+    uint32_t hdr; /* packed word: magic | block-size | used-flag */
 } block_t;
 
 /*
@@ -52,11 +52,11 @@ typedef struct {
  *
  *   free_list -> [free A] -> [free B] -> [free C] -> LINK_NONE
  */
-#define SIZE_MASK    0x0000FFFEU   /* bits 15:1  - block size */
-#define USED_FLAG    0x00000001U   /* bit 0      - used / free  */
-#define HEAP_MAGIC   0xCAFEU       /* 16-bit signature */
-#define MAGIC_MASK   0xFFFF0000U   /* bits 31:16 */
-#define MAGIC_VALUE  0xCAFE0000U   /* HEAP_MAGIC in position */
+#define SIZE_MASK         0x0000FFFEU /* bits 15:1  - block size */
+#define USED_FLAG         0x00000001U /* bit 0      - used / free  */
+#define HEAP_MAGIC        0xCAFEU     /* 16-bit signature */
+#define MAGIC_MASK        0xFFFF0000U /* bits 31:16 */
+#define MAGIC_VALUE       0xCAFE0000U /* HEAP_MAGIC in position */
 
 /* Extract fields from packed hdr field. */
 #define block_size(b)     ((b)->hdr & SIZE_MASK)
@@ -67,19 +67,17 @@ typedef struct {
 /* Encode a new header value. */
 static uint32_t block_encode(uint32_t size, int used)
 {
-    return MAGIC_VALUE
-         | (size & SIZE_MASK)
-         | (used ? USED_FLAG : 0U);
+    return MAGIC_VALUE | (size & SIZE_MASK) | (used ? USED_FLAG : 0U);
 }
 
 /* ------------------------------------------------------------------ */
 /*  Heap state                                                        */
 /* ------------------------------------------------------------------ */
 
-static block_t *free_list;       /* sorted by address                        */
-static uint8_t *heap_start_ptr;  /* first usable byte after static data      */
-static uint8_t *heap_end_ptr;    /* one past last usable byte (stack margin) */
-static int heap_ready;           /* set after first heap_init                */
+static block_t *free_list;      /* sorted by address                        */
+static uint8_t *heap_start_ptr; /* first usable byte after static data      */
+static uint8_t *heap_end_ptr;   /* one past last usable byte (stack margin) */
+static int heap_ready;          /* set after first heap_init                */
 
 #if defined(MALLOC_HOST_TEST)
 /* Clear state between test cases. */
@@ -148,8 +146,8 @@ static block_t *next_phys(const block_t *b)
 
 static int is_within_heap(const void *p)
 {
-    return (const uint8_t *)p >= heap_start_ptr
-        && (const uint8_t *)p < heap_end_ptr;
+    return (const uint8_t *)p >= heap_start_ptr &&
+           (const uint8_t *)p < heap_end_ptr;
 }
 
 /*
@@ -188,7 +186,7 @@ static int block_size_sane(const block_t *b)
 static block_t *prev_phys(block_t *b)
 {
     block_t *prev = NULL;
-    block_t *cur = (block_t *)heap_start_ptr;
+    block_t *cur  = (block_t *)heap_start_ptr;
 
     while ((uint8_t *)cur < (uint8_t *)b && is_within_heap(cur)) {
         if (!block_magic_ok(cur) || !block_size_sane(cur)) {
@@ -196,7 +194,7 @@ static block_t *prev_phys(block_t *b)
             return NULL;
         }
         prev = cur;
-        cur = next_phys(cur);
+        cur  = next_phys(cur);
     }
 
     return prev;
@@ -213,7 +211,7 @@ static void free_list_insert(block_t *b)
     /* cppcheck does not trace writes through data_from_block casts. */
     // cppcheck-suppress constVariablePointer
     block_t *prev = NULL;
-    block_t *cur = free_list;
+    block_t *cur  = free_list;
 
     while (cur != NULL && (uint8_t *)cur < (uint8_t *)b) {
         if (!block_magic_ok(cur)) {
@@ -221,15 +219,15 @@ static void free_list_insert(block_t *b)
             return;
         }
         prev = cur;
-        cur = free_list_get_next(cur);  /* advance: follow next */
+        cur  = free_list_get_next(cur); /* advance: follow next */
     }
 
     if (prev == NULL) {
         free_list = b;
     } else {
-        free_list_set_next(prev, b);   /* prev -> b */
+        free_list_set_next(prev, b); /* prev -> b */
     }
-    free_list_set_next(b, cur);        /* b -> old cur (or NULL) */
+    free_list_set_next(b, cur); /* b -> old cur (or NULL) */
 }
 
 /* Remove block from the free list. */
@@ -238,7 +236,7 @@ static void free_list_remove(block_t *b)
 {
     // cppcheck-suppress constVariablePointer
     block_t *prev = NULL;
-    block_t *cur = free_list;
+    block_t *cur  = free_list;
 
     while (cur != NULL && cur != b) {
         if (!block_magic_ok(cur)) {
@@ -246,7 +244,7 @@ static void free_list_remove(block_t *b)
             return;
         }
         prev = cur;
-        cur = free_list_get_next(cur);  /* advance: follow next */
+        cur  = free_list_get_next(cur); /* advance: follow next */
     }
 
     if (cur == NULL) {
@@ -302,7 +300,7 @@ static void coalesce(block_t *b)
     if (prev != NULL && block_free(prev)) {
         free_list_remove(prev);
         prev->hdr = block_encode(block_size(prev) + block_size(b), 0);
-        b = prev;  /* merged block is now at prev */
+        b         = prev; /* merged block is now at prev */
     }
 
     free_list_insert(b);
@@ -334,7 +332,7 @@ static void heap_init(void)
     if (end > start + MALLOC_STACK_MARGIN) {
         end -= MALLOC_STACK_MARGIN;
     } else {
-        end = start;   /* RAM too small for both heap and stack margin */
+        end = start; /* RAM too small for both heap and stack margin */
     }
 
     heap_start_ptr = (uint8_t *)start;
@@ -344,7 +342,7 @@ static void heap_init(void)
     /* Carve a single free block spanning the entire heap. */
     if (total >= MIN_BLOCK_SIZE) {
         block_t *initial = (block_t *)heap_start_ptr;
-        initial->hdr = block_encode(total, 0);   /* 0 = free */
+        initial->hdr     = block_encode(total, 0); /* 0 = free */
         free_list_set_next(initial, NULL);
         free_list = initial;
     }
@@ -402,7 +400,7 @@ void *malloc(uint32_t size)
                  *            |<-- needed -->|<-- remaining ---->|
                  */
                 block_t *split = (block_t *)((uint8_t *)cur + needed);
-                split->hdr = block_encode(remaining, 0);
+                split->hdr     = block_encode(remaining, 0);
                 /* Hand free-list successor of cur to split; cur's
                    payload becomes user data. */
                 free_list_set_next(split, free_list_get_next(cur));

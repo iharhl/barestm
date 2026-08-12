@@ -23,8 +23,8 @@ static int fw_handler_address_valid(uint32_t handler,
 }
 
 int fw_validate_ivt(const uint32_t *isr_vector,
-                             uint32_t image_base,
-                             uint32_t image_size)
+                    uint32_t image_base,
+                    uint32_t image_size)
 {
     if (isr_vector == 0) {
         return 0;
@@ -35,13 +35,12 @@ int fw_validate_ivt(const uint32_t *isr_vector,
         return 0;
     }
 
-    const uint32_t msp = isr_vector[0];
+    const uint32_t msp   = isr_vector[0];
     const uint32_t reset = isr_vector[1];
 
     /* Application stack starts after dump + minimum exception headroom. */
     if (msp < (CRASH_DUMP_END + FW_MIN_STACK_BYTES) ||
-        msp > SRAM_BASE + SRAM_SIZE ||
-        (msp & 0x07U) != 0U) {
+        msp > SRAM_BASE + SRAM_SIZE || (msp & 0x07U) != 0U) {
         return 0;
     }
 
@@ -69,7 +68,7 @@ int fw_verify(fw_handoff_t *handoff)
     if (handoff == 0) {
         return 0;
     }
-    handoff->initial_msp = 0U;
+    handoff->initial_msp   = 0U;
     handoff->reset_handler = 0U;
 
     /* Read the firmware footer from flash. */
@@ -89,20 +88,17 @@ int fw_verify(fw_handoff_t *handoff)
 
     const uint32_t *isr_vector = (const uint32_t *)FW_BASE;
 
-    if (!fw_validate_ivt(isr_vector,
-        (uint32_t)(uintptr_t)FW_BASE,
-        footer->image_size))
-    {
+    if (!fw_validate_ivt(isr_vector, (uint32_t)(uintptr_t)FW_BASE,
+                         footer->image_size)) {
         return 0;
     }
 
-    const uint32_t initial_msp = isr_vector[0];
+    const uint32_t initial_msp   = isr_vector[0];
     const uint32_t reset_handler = isr_vector[1];
 
     /* Compute CRC-32 over the firmware image payload (vector table + code). */
-    const uint8_t *payload = (const uint8_t *)FW_BASE;
-    const uint32_t computed =
-        crc_calculate(payload, footer->image_size);
+    const uint8_t *payload  = (const uint8_t *)FW_BASE;
+    const uint32_t computed = crc_calculate(payload, footer->image_size);
 
     /* Validate CRC. A mismatch means the image has been corrupted
        or was not linked correctly. */
@@ -111,7 +107,7 @@ int fw_verify(fw_handoff_t *handoff)
     }
 
     /* Publish the handoff only after every validation step succeeds. */
-    handoff->initial_msp = initial_msp;
+    handoff->initial_msp   = initial_msp;
     handoff->reset_handler = reset_handler;
     return 1;
 }

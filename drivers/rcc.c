@@ -1,7 +1,6 @@
 #include "stm32c011xx.h"
 #include "rcc.h"
 
-
 static void rcc_enable(volatile uint32_t *reg, uint32_t mask)
 {
     *reg |= mask;

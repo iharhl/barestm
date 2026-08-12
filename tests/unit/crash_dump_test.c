@@ -23,7 +23,7 @@ static volatile int halt_count;
 
 #undef CRASH_DUMP_BASE
 #undef CRASH_DUMP_RAM_END
-#define CRASH_DUMP_BASE ((uintptr_t)(void *)host_sram)
+#define CRASH_DUMP_BASE    ((uintptr_t)(void *)host_sram)
 #define CRASH_DUMP_RAM_END (CRASH_DUMP_BASE + SRAM_SIZE)
 
 #define CRASH_DUMP_DMB()
@@ -53,14 +53,12 @@ void setUp(void)
     halt_count = 0;
 }
 
-void tearDown(void)
-{
-}
+void tearDown(void) {}
 
 void test_frame_address_boundaries(void)
 {
     const uintptr_t first = CRASH_DUMP_END;
-    const uintptr_t last = CRASH_DUMP_RAM_END - CRASH_DUMP_FRAME_SIZE;
+    const uintptr_t last  = CRASH_DUMP_RAM_END - CRASH_DUMP_FRAME_SIZE;
 
     TEST_ASSERT_TRUE(crash_dump_frame_address_valid(first));
     TEST_ASSERT_TRUE(crash_dump_frame_address_valid(last));
@@ -85,9 +83,9 @@ void test_clear_only_wipes_magic(void)
 {
     volatile crash_dump_t *dump = dump_region();
 
-    dump->magic = CRASH_DUMP_MAGIC;
+    dump->magic      = CRASH_DUMP_MAGIC;
     dump->fault_type = CRASH_FAULT_HARDFAULT;
-    dump->frame[6] = 0x08001234U;
+    dump->frame[6]   = 0x08001234U;
 
     crash_dump_clear();
 
@@ -100,7 +98,7 @@ void test_clear_only_wipes_magic(void)
 void test_capture_valid_frame(void)
 {
     volatile crash_dump_t *dump = dump_region();
-    uint32_t *frame = valid_frame_slot();
+    uint32_t *frame             = valid_frame_slot();
     unsigned int i;
 
     for (i = 0; i < 8U; i++) {

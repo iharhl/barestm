@@ -31,16 +31,15 @@ uint32_t crc_reference_stm32(const uint8_t *data, size_t byte_count)
 
     /* Complete 32-bit words. */
     for (i = 0; i + 4 <= byte_count; i += 4) {
-        uint32_t word = ((uint32_t)data[i])       |
-                        (((uint32_t)data[i + 1]) << 8)  |
+        uint32_t word = ((uint32_t)data[i]) | (((uint32_t)data[i + 1]) << 8) |
                         (((uint32_t)data[i + 2]) << 16) |
                         (((uint32_t)data[i + 3]) << 24);
-        crc = crc_fold_word(crc, word);
+        crc           = crc_fold_word(crc, word);
     }
 
     /* Trailing 1-3 bytes, placed LSB-first into a zero-padded word. */
     if (i < byte_count) {
-        uint32_t word = 0;
+        uint32_t word  = 0;
         uint32_t shift = 0;
         while (i < byte_count) {
             word |= (uint32_t)data[i] << shift;
