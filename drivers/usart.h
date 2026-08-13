@@ -19,6 +19,10 @@ typedef enum {
  */
 int usart_init(uint32_t brr);
 
+/* Disable USART1, restore PA0/PA1 to analog, and gate USART1/GPIOA clocks.
+   No-op if the USART1 clock is already off. */
+void usart_deinit(void);
+
 int usart_write_byte(uint8_t byte, uint32_t poll_limit);
 /* Buffered TX for the future use; unused by current callers. */
 int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit);

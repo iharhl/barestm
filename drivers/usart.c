@@ -49,6 +49,26 @@ int usart_init(uint32_t brr)
     return 1;
 }
 
+void usart_deinit(void)
+{
+    if ((RCC_APBENR2 & RCC_APBENR2_USART1EN) == 0U) {
+        return;
+    }
+
+    (void)usart_flush(0U);
+    USART1_CR1 = 0U;
+
+    if ((RCC_IOPENR & RCC_IOPENR_GPIOAEN) != 0U) {
+        GPIOA_MODER =
+            (GPIOA_MODER & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
+            (GPIO_MODER_ANALOG << 0) | (GPIO_MODER_ANALOG << 2);
+        GPIOA_AFRL &= ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK);
+        rcc_disable_gpioa_clock();
+    }
+
+    rcc_disable_usart1_clock();
+}
+
 int usart_write_byte(uint8_t byte, uint32_t poll_limit)
 {
     if (!usart_wait_for(USART_ISR_TXE, poll_limit)) {

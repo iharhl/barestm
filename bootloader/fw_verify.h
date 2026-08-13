@@ -20,20 +20,30 @@ typedef struct {
     uint32_t reset_handler;
 } fw_handoff_t;
 
+typedef enum {
+    FW_OK = 0,
+    FW_ERR_MAGIC,
+    FW_ERR_VERSION,
+    FW_ERR_SIZE,
+    FW_ERR_IVT,
+    FW_ERR_CRC,
+    FW_ERR_ARG
+} fw_status_t;
+
 /*
  * Validate a vector table without touching hardware registers. The image
  * base is supplied explicitly so this function can be host-tested.
  */
-int fw_validate_ivt(const uint32_t *isr_vector,
-                    uint32_t image_base,
-                    uint32_t image_size);
+fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
+                            uint32_t image_base,
+                            uint32_t image_size);
 
 /*
  * Firmware image verification.
  *
- * Returns 1 (valid) or 0 (invalid / not present).
- * On success fills the handoff record consumed by fw_jump().
+ * Returns FW_OK on success and fills the handoff record consumed by
+ * fw_jump(). Otherwise returns a fw_status_t error code.
  */
-int fw_verify(fw_handoff_t *handoff);
+fw_status_t fw_verify(fw_handoff_t *handoff);
 
 #endif

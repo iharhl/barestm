@@ -47,7 +47,9 @@ int main(void)
     /* Validate the firmware image.
        If the image passes all checks, transfer control to the
        firmware and never return. */
-    if (fw_verify(&handoff)) {
+    const fw_status_t status = fw_verify(&handoff);
+
+    if (status == FW_OK) {
         DEBUG_LOG_TEXT("BL: fw ok ");
         DEBUG_LOG_HEX32(handoff.initial_msp);
         DEBUG_LOG_TEXT(" ");
@@ -62,7 +64,9 @@ int main(void)
 
     /* Recovery mode - stay here until a debugger re-flashes the
        firmware and resets the device. */
-    DEBUG_LOG_TEXT("BL: fail\r\n");
+    DEBUG_LOG_TEXT("BL: fail ");
+    DEBUG_LOG_HEX32((uint32_t)status);
+    DEBUG_LOG_TEXT("\r\n");
     DEBUG_LOG_FLUSH();
     system_halt();
 }

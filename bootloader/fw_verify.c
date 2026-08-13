@@ -22,17 +22,16 @@ static int fw_handler_address_valid(uint32_t handler,
     return image_end - target >= 2U;
 }
 
-int fw_validate_ivt(const uint32_t *isr_vector,
-                    uint32_t image_base,
-                    uint32_t image_size)
+fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
+                            uint32_t image_base,
+                            uint32_t image_size)
 {
     if (isr_vector == 0) {
-        return 0;
+        return FW_ERR_ARG;
     }
 
-    /* Reject if size is out of bounds. */
     if (image_size < FW_MIN_IMAGE_SIZE || image_size > FW_IMAGE_MAX) {
-        return 0;
+        return FW_ERR_SIZE;
     }
 
     const uint32_t msp   = isr_vector[0];
@@ -41,7 +40,7 @@ int fw_validate_ivt(const uint32_t *isr_vector,
     /* Application stack starts after dump + minimum exception headroom. */
     if (msp < (CRASH_DUMP_END + FW_MIN_STACK_BYTES) ||
         msp > SRAM_BASE + SRAM_SIZE || (msp & 0x07U) != 0U) {
-        return 0;
+        return FW_ERR_IVT;
     }
 
     const uint32_t image_end = image_base + image_size;
@@ -49,24 +48,24 @@ int fw_validate_ivt(const uint32_t *isr_vector,
 
     /* The reset vector must enter Thumb code after the complete vector table. */
     if (!fw_handler_address_valid(reset, code_base, image_end)) {
-        return 0;
+        return FW_ERR_IVT;
     }
 
     /* Every populated exception/IRQ vector must point into this image. */
     for (uint32_t i = 2U; i < STM32C011_VECTOR_COUNT; i++) {
         if (isr_vector[i] != 0U &&
             !fw_handler_address_valid(isr_vector[i], code_base, image_end)) {
-            return 0;
+            return FW_ERR_IVT;
         }
     }
 
-    return 1;
+    return FW_OK;
 }
 
-int fw_verify(fw_handoff_t *handoff)
+fw_status_t fw_verify(fw_handoff_t *handoff)
 {
     if (handoff == 0) {
-        return 0;
+        return FW_ERR_ARG;
     }
     handoff->initial_msp   = 0U;
     handoff->reset_handler = 0U;
@@ -77,20 +76,21 @@ int fw_verify(fw_handoff_t *handoff)
     /* Reject if magic number is missing (no image present or
        flash is erased). */
     if (footer->magic != FW_MAGIC) {
-        return 0;
+        return FW_ERR_MAGIC;
     }
 
     /* Reject if the footer version is not one the bootloader accepts.
        Placeholder policy: currently accepts every version. */
     if (!FW_VERSION_ACCEPT(footer->version)) {
-        return 0;
+        return FW_ERR_VERSION;
     }
 
     const uint32_t *isr_vector = (const uint32_t *)FW_BASE;
+    const fw_status_t ivt      = fw_validate_ivt(
+        isr_vector, (uint32_t)(uintptr_t)FW_BASE, footer->image_size);
 
-    if (!fw_validate_ivt(isr_vector, (uint32_t)(uintptr_t)FW_BASE,
-                         footer->image_size)) {
-        return 0;
+    if (ivt != FW_OK) {
+        return ivt;
     }
 
     const uint32_t initial_msp   = isr_vector[0];
@@ -103,11 +103,11 @@ int fw_verify(fw_handoff_t *handoff)
     /* Validate CRC. A mismatch means the image has been corrupted
        or was not linked correctly. */
     if (computed != footer->image_crc) {
-        return 0;
+        return FW_ERR_CRC;
     }
 
     /* Publish the handoff only after every validation step succeeds. */
     handoff->initial_msp   = initial_msp;
     handoff->reset_handler = reset_handler;
-    return 1;
+    return FW_OK;
 }

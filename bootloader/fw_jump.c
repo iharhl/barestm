@@ -1,7 +1,13 @@
 #include "stm32c011xx.h"
 #include "system.h"
+#include "rcc.h"
 #include "fw_jump.h"
 #include "interrupts.h"
+
+#if CRASH_DUMP_UART_ENABLE || \
+    (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
+#include "usart.h"
+#endif
 
 void fw_jump(const fw_handoff_t *handoff)
 {
@@ -27,6 +33,14 @@ void fw_jump(const fw_handoff_t *handoff)
        state. On Cortex-M0+ a single 32-bit register covers IRQ 0-31. */
     NVIC_ICER[0] = 0xFFFFFFFFU;
     NVIC_ICPR[0] = 0xFFFFFFFFU;
+
+    /* Gate clocks for CRC (and USART, if it was started).
+       Firmware re-inits anything it needs. */
+    rcc_disable_crc_clock();
+#if CRASH_DUMP_UART_ENABLE || \
+    (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
+    usart_deinit();
+#endif
 
     /* Remap vector table to the firmware image. */
     SCB_VTOR = FW_BASE;

@@ -84,7 +84,7 @@ static void install_valid_image(size_t size)
                    crc_reference_stm32(test_flash, size));
 }
 
-static int verify_image(void)
+static fw_status_t verify_image(void)
 {
     fw_handoff_t handoff;
 
@@ -113,15 +113,20 @@ void tearDown(void) {}
 /*  Tests                                                             */
 /* ------------------------------------------------------------------ */
 
+void test_null_handoff_rejected(void)
+{
+    TEST_ASSERT_EQUAL_INT(FW_ERR_ARG, fw_verify(0));
+}
+
 void test_erased_flash_rejected(void)
 {
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_MAGIC, verify_image());
 }
 
 void test_valid_image_accepted(void)
 {
     install_valid_image(256);
-    TEST_ASSERT_TRUE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
 void test_valid_image_populates_handoff(void)
@@ -129,7 +134,7 @@ void test_valid_image_populates_handoff(void)
     fw_handoff_t handoff;
 
     install_valid_image(256);
-    TEST_ASSERT_TRUE(fw_verify(&handoff));
+    TEST_ASSERT_EQUAL_INT(FW_OK, fw_verify(&handoff));
     TEST_ASSERT_EQUAL_UINT32(SRAM_BASE + SRAM_SIZE, handoff.initial_msp);
     TEST_ASSERT_EQUAL_UINT32(
         (uint32_t)(uintptr_t)(test_flash + FW_VECTOR_TABLE_SIZE) | 1U,
@@ -139,13 +144,13 @@ void test_valid_image_populates_handoff(void)
 void test_valid_image_minimum_size_accepted(void)
 {
     install_valid_image(FW_MIN_IMAGE_SIZE);
-    TEST_ASSERT_TRUE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
 void test_valid_image_maximum_size_accepted(void)
 {
     install_valid_image(FW_IMAGE_MAX);
-    TEST_ASSERT_TRUE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
 /* Exercise trailing image lengths just beyond the minimum vector/code size. */
@@ -155,7 +160,8 @@ void test_valid_image_all_trailing_word_sizes_accepted(void)
 
     for (size = FW_MIN_IMAGE_SIZE; size <= FW_MIN_IMAGE_SIZE + 55U; size++) {
         install_valid_image(size);
-        TEST_ASSERT_TRUE_MESSAGE(verify_image(), "size not accepted");
+        TEST_ASSERT_EQUAL_INT_MESSAGE(FW_OK, verify_image(),
+                                      "size not accepted");
     }
 }
 
@@ -163,33 +169,35 @@ void test_wrong_magic_rejected(void)
 {
     install_valid_image(256);
     footer_ptr()->magic ^= 1u;
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_MAGIC, verify_image());
 }
 
 void test_zero_size_rejected(void)
 {
     install_footer(FW_MAGIC, 0, 0);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
 }
 
 void test_oversized_image_rejected(void)
 {
     install_footer(FW_MAGIC, FW_IMAGE_MAX + 1, 0);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
 }
 
 void test_crc_mismatch_rejected(void)
 {
     install_valid_image(256);
     footer_ptr()->image_crc ^= 1u;
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_CRC, verify_image());
 }
 
 void test_corrupted_payload_rejected(void)
 {
     install_valid_image(256);
-    test_flash[128] ^= 0xFF;
-    TEST_ASSERT_FALSE(verify_image());
+    /* Flip a payload byte after the vector table so IVT still passes and
+       CRC is the check that fails. */
+    test_flash[FW_VECTOR_TABLE_SIZE] ^= 0xFF;
+    TEST_ASSERT_EQUAL_INT(FW_ERR_CRC, verify_image());
 }
 
 /* Bytes past image_size (the 0xFF padding) must not affect the CRC. */
@@ -197,7 +205,7 @@ void test_padding_after_image_ignored(void)
 {
     install_valid_image(256);
     memset(test_flash + 256, 0x00, 64);
-    TEST_ASSERT_TRUE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
 /* --- Vector table validation ---------------------------------------- */
@@ -208,56 +216,56 @@ void test_image_smaller_than_vector_table_rejected(void)
     footer_ptr()->image_size = FW_VECTOR_TABLE_SIZE - 1U;
     footer_ptr()->image_crc =
         crc_reference_stm32(test_flash, footer_ptr()->image_size);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
 }
 
 void test_msp_below_sram_rejected(void)
 {
     install_valid_image(256);
     set_vector_word(0, CRASH_DUMP_END - 4U);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_above_sram_rejected(void)
 {
     install_valid_image(256);
     set_vector_word(0, SRAM_BASE + SRAM_SIZE + 4);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_unaligned_rejected(void)
 {
     install_valid_image(256);
     set_vector_word(0, SRAM_BASE + SRAM_SIZE - 4U);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_at_dump_end_rejected(void)
 {
     install_valid_image(256);
     set_vector_word(0, CRASH_DUMP_END);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_at_min_stack_accepted(void)
 {
     install_valid_image(256);
     set_vector_word(0, CRASH_DUMP_END + FW_MIN_STACK_BYTES);
-    TEST_ASSERT_TRUE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
 void test_reset_not_thumb_rejected(void)
 {
     install_valid_image(256);
     set_vector_word(1, (uint32_t)(uintptr_t)(test_flash + 8));
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_reset_outside_image_rejected(void)
 {
     install_valid_image(256);
     set_vector_word(1, (uint32_t)(uintptr_t)(test_flash + FW_SIZE + 4) | 1u);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_reset_at_last_payload_byte_rejected(void)
@@ -267,7 +275,7 @@ void test_reset_at_last_payload_byte_rejected(void)
     install_valid_image(image_size);
     set_vector_word(1,
                     (uint32_t)(uintptr_t)(test_flash + image_size - 1U) | 1U);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_non_thumb_handler_rejected(void)
@@ -275,14 +283,14 @@ void test_non_thumb_handler_rejected(void)
     install_valid_image(256);
     set_vector_word(16,
                     (uint32_t)(uintptr_t)(test_flash + FW_VECTOR_TABLE_SIZE));
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_handler_outside_image_rejected(void)
 {
     install_valid_image(256);
     set_vector_word(16, (uint32_t)(uintptr_t)(test_flash + FW_SIZE + 4) | 1u);
-    TEST_ASSERT_FALSE(verify_image());
+    TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 /* --- Footer version -------------------------------------------------- */
@@ -293,12 +301,13 @@ void test_handler_outside_image_rejected(void)
 // {
 //     install_valid_image(256);
 //     memcpy(footer_ptr()->version, "4.2.1", sizeof "4.2.1");
-//     TEST_ASSERT_TRUE(verify_image());
+//     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 // }
 
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_null_handoff_rejected);
     RUN_TEST(test_erased_flash_rejected);
     RUN_TEST(test_valid_image_accepted);
     RUN_TEST(test_valid_image_populates_handoff);
