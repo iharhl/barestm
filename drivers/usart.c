@@ -6,6 +6,7 @@
     (USART_ISR_PE | USART_ISR_FE | USART_ISR_NE | USART_ISR_ORE)
 #define USART_ERROR_CLEAR_MASK \
     (USART_ICR_PECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF)
+#define USART_DEINIT_POLL_LIMIT 100000U
 
 static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
 {
@@ -28,23 +29,35 @@ int usart_init(uint32_t brr)
     rcc_enable_gpioa_clock();
     rcc_enable_usart1_clock();
 
-    /* PA0/PA1: AF4, push-pull, no pull. */
+    /* PA0 TX: AF4 push-pull, no pull. PA1 RX: AF4 with a pull-up. */
     GPIOA_MODER = (GPIOA_MODER & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
                   (GPIO_MODER_ALTERNATE << 0) | (GPIO_MODER_ALTERNATE << 2);
     GPIOA_OTYPER &= ~(GPIOA_PA0_PIN | GPIOA_PA1_PIN);
-    GPIOA_PUPDR &= ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK);
-    GPIOA_AFRL = (GPIOA_AFRL & ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK)) |
-                 GPIOA_PA0_AF4 | GPIOA_PA1_AF4;
+    GPIOA_PUPDR = (GPIOA_PUPDR & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
+                  (GPIO_PUPDR_PULLUP << 2);
+    GPIOA_AFRL  = (GPIOA_AFRL & ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK)) |
+                  GPIOA_PA0_AF4 | GPIOA_PA1_AF4;
 
-    /* Disable before changing BRR and frame configuration. */
+    /* Disable before changing BRR, FIFO, and frame configuration. */
     USART1_CR1 = 0U; /* 8 data bits, no parity, 16x oversampling. */
     USART1_CR2 = 0U; /* 1 stop bit. */
-    USART1_CR3 = 0U; /* No flow control, DMA, or FIFO. */
+    USART1_CR3 = 0U; /* No flow control or DMA. */
     USART1_BRR = brr;
-    USART1_ICR = USART_ERROR_CLEAR_MASK | USART_ICR_TCCF;
+    /* Discard receive errors left over from any earlier use. */
+    USART1_ICR = USART_ERROR_CLEAR_MASK;
 
-    /* Enable USART transmitter & receiver. */
-    USART1_CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE;
+    /*
+     * Enable the 8-entry FIFOs so a polling reader can afford slow work
+     * between reads. The bootloader needs this as programming one 64-bit
+     * flash word takes up to 125 us (see DS13866 tprog) while the host keeps
+     * sending a byte every 86.8 us at 115200 baud, which would overrun
+     * the single-byte RDR.
+     *
+     * FIFOEN is only writable while the USART is disabled, so it is set
+     * before UE.
+     */
+    USART1_CR1 = USART_CR1_FIFOEN;
+    USART1_CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE | USART_CR1_FIFOEN;
 
     return 1;
 }
@@ -55,7 +68,7 @@ void usart_deinit(void)
         return;
     }
 
-    (void)usart_flush(0U);
+    (void)usart_flush(USART_DEINIT_POLL_LIMIT);
     USART1_CR1 = 0U;
 
     if ((RCC_IOPENR & RCC_IOPENR_GPIOAEN) != 0U) {
@@ -119,28 +132,24 @@ usart_rx_status_t usart_read_byte(uint8_t *byte)
     return USART_RX_DATA;
 }
 
-uint8_t usart_read_byte_blocking(void)
-{
-    uint8_t byte = 0U;
-
-    for (;;) {
-        if (usart_read_byte(&byte) == USART_RX_DATA) {
-            return byte;
-        }
-    }
-}
-
 int usart_write_str(const char *text, uint32_t poll_limit)
 {
+    /* ~(size_t)0 == SIZE_MAX */
+    return usart_write_strn(text, ~(size_t)0, poll_limit);
+}
+
+int usart_write_strn(const char *text, size_t max_len, uint32_t poll_limit)
+{
+    size_t i;
+
     if (text == 0) {
         return 0;
     }
 
-    while (*text != '\0') {
-        if (!usart_write_byte((uint8_t)*text, poll_limit)) {
+    for (i = 0U; i < max_len && text[i] != '\0'; i++) {
+        if (!usart_write_byte((uint8_t)text[i], poll_limit)) {
             return 0;
         }
-        text++;
     }
 
     return 1;
@@ -149,7 +158,7 @@ int usart_write_str(const char *text, uint32_t poll_limit)
 int usart_write_hex32(uint32_t value, uint32_t poll_limit)
 {
     static const char hex[] = "0123456789ABCDEF";
-    unsigned int shift;
+    unsigned shift;
 
     if (!usart_write_str("0x", poll_limit)) {
         return 0;

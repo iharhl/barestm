@@ -28,9 +28,9 @@ int usart_write_byte(uint8_t byte, uint32_t poll_limit);
 int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit);
 
 usart_rx_status_t usart_read_byte(uint8_t *byte);
-uint8_t usart_read_byte_blocking(void);
 
 int usart_write_str(const char *text, uint32_t poll_limit);
+int usart_write_strn(const char *text, size_t max_len, uint32_t poll_limit);
 int usart_write_hex32(uint32_t value, uint32_t poll_limit);
 
 /* Flush the complete transmit shift register. */

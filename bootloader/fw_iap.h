@@ -1,0 +1,30 @@
+#ifndef FW_IAP_H
+#define FW_IAP_H
+
+#include "fw_verify.h"
+
+#define IAP_ACK         0x4BU /* 'K' */
+#define IAP_NAK         0x4EU /* 'N' */
+#define IAP_LISTEN_MS   200U
+#define IAP_VERSION_LEN 8U
+
+/*
+ * Poll USART1 for the 4-byte enter magic.
+ * timeout_ms == 0 waits forever (recovery).
+ * Returns 1 if the magic matched.
+ */
+int iap_listen(uint32_t timeout_ms);
+
+/*
+ * Run one IAP transfer: version check, erase, receive, program.
+ * slot_ok skips the check when the installed image is not trusted.
+ * Returns FW_OK after succesfull programming.
+ * Note: caller should still verify the complete image and send another ACK
+ * to the host.
+ */
+fw_status_t iap_update(int slot_ok);
+
+/* Tell the host the post-program verify result (ACK or NAK + status). */
+void iap_report(fw_status_t status);
+
+#endif /* FW_IAP_H */

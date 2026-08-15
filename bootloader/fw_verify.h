@@ -27,16 +27,10 @@ typedef enum {
     FW_ERR_SIZE,
     FW_ERR_IVT,
     FW_ERR_CRC,
-    FW_ERR_ARG
+    FW_ERR_ARG,
+    FW_ERR_FLASH,
+    FW_ERR_TIMEOUT
 } fw_status_t;
-
-/*
- * Validate a vector table without touching hardware registers. The image
- * base is supplied explicitly so this function can be host-tested.
- */
-fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
-                            uint32_t image_base,
-                            uint32_t image_size);
 
 /*
  * Firmware image verification.

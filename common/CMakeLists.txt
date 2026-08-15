@@ -75,8 +75,7 @@ target_compile_definitions(stm32c011_startup INTERFACE
     STARTUP_USART_POLL_LIMIT=${STARTUP_USART_POLL_LIMIT}U
 )
 
-# Crash-dump UART pulls the USART driver into every startup consumer. Bootloader
-# debug logging alone does not: the bootloader already links ll_drivers for CRC.
+# Crash-dump UART pulls the USART driver into every startup consumer.
 if(CRASH_DUMP_UART_ENABLE)
     target_link_libraries(stm32c011_startup INTERFACE ll_drivers)
 endif()

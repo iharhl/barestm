@@ -8,7 +8,7 @@
  *
  * This function never returns. It:
  *   1. Globally masks interrupts and cleans up system exceptions/NVIC state.
- *   2. Gates the CRC clock, and USART if the bootloader started it.
+ *   2. Gates the CRC and USART clocks.
  *   3. Remaps the vector table to the firmware's table.
  *   4. Selects privileged Thread mode, loads MSP, and branches to the
  *      firmware's reset handler.

@@ -15,7 +15,6 @@ compile_commands.json
 !README.md
 !tools/README.md
 !example/README.md
-!docs/malloc.md
-!docs/vscode.md
+!docs/*.md
 
 docs/*.pdf

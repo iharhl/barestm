@@ -2,6 +2,7 @@
 #include "crash_dump.h"
 #include "crc.h"
 #include "fw_verify.h"
+#include "debug_log.h"
 
 static int fw_handler_address_valid(uint32_t handler,
                                     uint32_t code_base,
@@ -22,9 +23,9 @@ static int fw_handler_address_valid(uint32_t handler,
     return image_end - target >= 2U;
 }
 
-fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
-                            uint32_t image_base,
-                            uint32_t image_size)
+static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
+                                   uint32_t image_base,
+                                   uint32_t image_size)
 {
     if (isr_vector == 0) {
         return FW_ERR_ARG;
@@ -79,11 +80,9 @@ fw_status_t fw_verify(fw_handoff_t *handoff)
         return FW_ERR_MAGIC;
     }
 
-    /* Reject if the footer version is not one the bootloader accepts.
-       Placeholder policy: currently accepts every version. */
-    if (!FW_VERSION_ACCEPT(footer->version)) {
-        return FW_ERR_VERSION;
-    }
+    DEBUG_LOG_TEXT("BL: fw ver ");
+    DEBUG_LOG_TEXT_N(footer->version, sizeof footer->version);
+    DEBUG_LOG_TEXT("\r\n");
 
     const uint32_t *isr_vector = (const uint32_t *)FW_BASE;
     const fw_status_t ivt      = fw_validate_ivt(

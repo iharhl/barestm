@@ -47,9 +47,8 @@ __attribute__((section(".noinit"))) uint32_t selftest_crash;
 int main(void)
 {
     uint32_t status = 0;
-    unsigned int i;
 
-    for (i = 0; i < 8; i++) {
+    for (unsigned i = 0; i < 8; i++) {
         if (bss_vars[i] != 0) {
             status |= SELFTEST_BSS_FAIL;
         }

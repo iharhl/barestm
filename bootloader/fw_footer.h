@@ -15,16 +15,13 @@
  * Value 0x31313043 = ASCII "C011" as a little-endian 32-bit integer.
  * The bootloader rejects any image whose footer magic does not match.
  */
-#define FW_MAGIC             0x31313043U
+#define FW_MAGIC   0x31313043U
 
 /*
  * Firmware/footer version, stored as ASCII SemVer in the 8-byte field
  * (fits up to "99.99.99").
  */
-#define FW_VERSION           "1.0.0"
-
-/* Placeholder: accept any version until a minimum/exact policy is chosen. */
-#define FW_VERSION_ACCEPT(v) (1)
+#define FW_VERSION "1.0.0"
 
 /* Firmware image footer structure. */
 typedef struct {

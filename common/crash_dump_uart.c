@@ -25,7 +25,6 @@ int crash_dump_uart_report(const volatile crash_dump_t *dump)
 {
     /* Treat the struct as an array of words for indexed access. */
     const volatile uint32_t *words = (const volatile uint32_t *)dump;
-    unsigned int i;
 
     if (dump == 0) {
         return 0;
@@ -35,7 +34,8 @@ int crash_dump_uart_report(const volatile crash_dump_t *dump)
         return 0;
     }
 
-    for (i = 0; i < sizeof(crash_fields) / sizeof(crash_fields[0]); i++) {
+    for (unsigned i = 0; i < sizeof(crash_fields) / sizeof(crash_fields[0]);
+         i++) {
         if (!usart_write_str(crash_fields[i].label, STARTUP_USART_POLL_LIMIT) ||
             !usart_write_hex32(words[crash_fields[i].word],
                                STARTUP_USART_POLL_LIMIT) ||

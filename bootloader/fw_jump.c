@@ -1,13 +1,9 @@
 #include "stm32c011xx.h"
 #include "system.h"
 #include "rcc.h"
+#include "usart.h"
 #include "fw_jump.h"
 #include "interrupts.h"
-
-#if CRASH_DUMP_UART_ENABLE || \
-    (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
-#include "usart.h"
-#endif
 
 void fw_jump(const fw_handoff_t *handoff)
 {
@@ -37,10 +33,7 @@ void fw_jump(const fw_handoff_t *handoff)
     /* Gate clocks for CRC (and USART, if it was started).
        Firmware re-inits anything it needs. */
     rcc_disable_crc_clock();
-#if CRASH_DUMP_UART_ENABLE || \
-    (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
     usart_deinit();
-#endif
 
     /* Remap vector table to the firmware image. */
     SCB_VTOR = FW_BASE;

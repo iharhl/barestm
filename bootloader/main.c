@@ -5,20 +5,19 @@
 #include "crc.h"
 #include "fw_verify.h"
 #include "fw_jump.h"
+#include "fw_iap.h"
 #include "debug_log.h"
 
 /*
- * Bootloader main - firmware verification + jump.
- *
- * CLOCK CONFIGURATION:
- *   After reset, STM32C011 runs from HSI48 through HSISYS with HSIDIV=/4,
- *   giving a 12 MHz core clock. Flash latency is 0 (correct for ≤24 MHz).
- *   The bootloader does not change this clock configuration. Firmware that
- *   needs a different clock must configure it after taking over.
+ * Bootloader main - firmware verify + jump, with optional UART update.
  */
 int main(void)
 {
     fw_handoff_t handoff = { 0U, 0U };
+    fw_status_t status;
+#if BOOTLOADER_IAP_ENABLE
+    int report_to_host = 0;
+#endif
 
     DEBUG_LOG_TEXT("BL: boot\r\n");
 
@@ -37,36 +36,56 @@ int main(void)
         system_halt();
     }
 
-    /* Enable the CRC peripheral clock gate. */
+    /* Init the CRC peripheral. */
     rcc_enable_crc_clock();
-
-    /* Initialise the CRC unit. */
     crc_init();
-    DEBUG_LOG_TEXT("BL: verify fw\r\n");
 
-    /* Validate the firmware image.
-       If the image passes all checks, transfer control to the
-       firmware and never return. */
-    const fw_status_t status = fw_verify(&handoff);
-
-    if (status == FW_OK) {
-        DEBUG_LOG_TEXT("BL: fw ok ");
-        DEBUG_LOG_HEX32(handoff.initial_msp);
-        DEBUG_LOG_TEXT(" ");
-        DEBUG_LOG_HEX32(handoff.reset_handler);
-        DEBUG_LOG_TEXT("\r\n");
-
-        /* Firmware startup reinitialises USART1, so do not leave the final
-           diagnostic bytes in the transmit shift register. */
-        DEBUG_LOG_FLUSH();
-        fw_jump(&handoff);
+#if BOOTLOADER_IAP_ENABLE
+    /* Short window so a host can catch a still-valid image. */
+    if (iap_listen(IAP_LISTEN_MS)) {
+        /* Check validity of existing firmware. */
+        status         = fw_verify(&handoff);
+        report_to_host = (iap_update(status == FW_OK) == FW_OK);
     }
+#endif
 
-    /* Recovery mode - stay here until a debugger re-flashes the
-       firmware and resets the device. */
-    DEBUG_LOG_TEXT("BL: fail ");
-    DEBUG_LOG_HEX32((uint32_t)status);
-    DEBUG_LOG_TEXT("\r\n");
-    DEBUG_LOG_FLUSH();
-    system_halt();
+    for (;;) {
+        DEBUG_LOG_TEXT("BL: verify fw\r\n");
+
+        /* Verify newly programmed firmware image. */
+        status = fw_verify(&handoff);
+
+#if BOOTLOADER_IAP_ENABLE
+        /* Second reply with the status of the new firmware. */
+        if (report_to_host) {
+            iap_report(status);
+            report_to_host = 0;
+        }
+#endif
+
+        /* On success - report and jump. Return is not expected. */
+        if (status == FW_OK) {
+            DEBUG_LOG_TEXT("BL: fw ok ");
+            DEBUG_LOG_HEX32(handoff.initial_msp);
+            DEBUG_LOG_TEXT(" ");
+            DEBUG_LOG_HEX32(handoff.reset_handler);
+            DEBUG_LOG_TEXT("\r\n");
+            DEBUG_LOG_FLUSH();
+            fw_jump(&handoff);
+        }
+
+        DEBUG_LOG_TEXT("BL: fail ");
+        DEBUG_LOG_HEX32((uint32_t)status);
+        DEBUG_LOG_TEXT("\r\n");
+        DEBUG_LOG_FLUSH();
+
+        /* No bootable image: wait for another update, or halt. */
+#if BOOTLOADER_IAP_ENABLE
+        if (iap_listen(0U)) {  // listens forever
+            report_to_host = (iap_update(0) == FW_OK);
+        }
+#else
+        system_halt();
+#endif
+    }
 }

@@ -19,8 +19,7 @@
 #include "startup.h"
 #include "system.h"
 
-#if CRASH_DUMP_UART_ENABLE || \
-    (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
+#if STARTUP_USART_EARLY_INIT
 #include "usart.h"
 #endif
 
@@ -162,10 +161,7 @@ void isr_reset(void)
 {
     irq_disable();
 
-#if CRASH_DUMP_UART_ENABLE || \
-    (defined(BOOTLOADER_DEBUG_LOG_ENABLE) && BOOTLOADER_DEBUG_LOG_ENABLE)
-    /* Initialise before C runtime work so crash UART / debug log can use USART1
-       as soon as the peripheral is ready (including faults during C runtime). */
+#if STARTUP_USART_EARLY_INIT
     (void)usart_init(STARTUP_USART_BRR);
 #endif
 
