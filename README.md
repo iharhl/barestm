@@ -71,6 +71,22 @@ cmake --build --preset arm-gcc-debug --target flash_all
 
 Flashes `bootloader.bin` @ `0x08000000` and `stub_fw_packaged.bin` @ `0x08001000`.
 
+## UART firmware update (opt-in)
+
+Off by default. Enable `BOOTLOADER_IAP_ENABLE`, then USART1 PA0/PA1 at 115200 8N1
+listens briefly after reset (and forever if the image is invalid). Incoming
+major must be >= a still-valid installed major; recovery skips that check.
+See [docs/iap.md](docs/iap.md).
+
+```bash
+cmake --preset arm-gcc-debug -DBOOTLOADER_IAP_ENABLE=ON
+cmake --build --preset arm-gcc-debug
+uv run --frozen fw-update --port /dev/cu.usbserial-XXXX \
+    build/debug/tests/stub_fw/stub_fw_packaged.bin
+```
+
+Reset the MCU while the tool waits for `K`. Details: [tools/README.md](tools/README.md).
+
 ## Optional diagnostics
 
 ```bash
@@ -79,6 +95,7 @@ cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag
 
 - `CRASH_DUMP_UART_ENABLE` - labeled hex crash dump on USART1 (PA0 TX).
 - `BOOTLOADER_DEBUG_LOG_ENABLE` - short `BL: …` strings on USART1.
+- `BOOTLOADER_IAP_ENABLE` - UART firmware update (`fw-update`).
 
 With both on, the debug bootloader is ~2 KB / 4 KB flash (`build/debug-diag`);
 release with diagnostics ~2.1 KB. UART success clears dump magic (fresh boot

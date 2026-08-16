@@ -215,7 +215,7 @@ fw_status_t iap_update(int slot_ok)
     irq_disable();
 
     /* Unlock flash and erase installed firmware. */
-    if (!flash_unlock() || !flash_erase_firmware()) {
+    if (!flash_unlock() || !flash_erase_fw()) {
         return iap_fail(FW_ERR_FLASH, 1);
     }
 

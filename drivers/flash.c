@@ -100,7 +100,7 @@ static int flash_erase_page(uint32_t page)
     return 1;
 }
 
-int flash_erase_firmware(void)
+int flash_erase_fw(void)
 {
     for (uint32_t page = FLASH_FW_PAGE0; page < FLASH_PAGE_COUNT; page++) {
         if (!flash_erase_page(page)) {

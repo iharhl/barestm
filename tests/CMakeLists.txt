@@ -49,6 +49,7 @@ enable_testing()
 add_executable(fw_verify_test
     unit/fw_verify_test.c
     unit/helpers/crc_reference.c
+    unit/helpers/fw_image.c
 )
 target_include_directories(fw_verify_test PRIVATE
     ${PROJECT_ROOT}/bootloader
@@ -60,6 +61,44 @@ target_compile_options(fw_verify_test PRIVATE ${TEST_WARNINGS})
 target_link_libraries(fw_verify_test PRIVATE unity)
 
 add_test(NAME fw_verify COMMAND fw_verify_test)
+
+# ------------------------------------------------------------------------------
+# Flash driver tests.
+# ------------------------------------------------------------------------------
+add_executable(flash_test
+    unit/flash_test.c
+)
+target_include_directories(flash_test PRIVATE
+    ${PROJECT_ROOT}/drivers
+    ${PROJECT_ROOT}/common
+)
+target_compile_definitions(flash_test PRIVATE FLASH_HOST_TEST=1)
+target_compile_options(flash_test PRIVATE ${TEST_WARNINGS})
+target_link_libraries(flash_test PRIVATE unity)
+
+add_test(NAME flash COMMAND flash_test)
+
+# ------------------------------------------------------------------------------
+# UART IAP protocol tests.
+# ------------------------------------------------------------------------------
+add_executable(iap_test
+    unit/iap_test.c
+    unit/helpers/crc_reference.c
+    unit/helpers/fw_image.c
+    unit/helpers/iap_host.c
+    unit/helpers/usart_host.c
+)
+target_include_directories(iap_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
+    ${PROJECT_ROOT}/bootloader
+    ${PROJECT_ROOT}/drivers
+    ${PROJECT_ROOT}/common
+    unit/helpers
+)
+target_compile_options(iap_test PRIVATE ${TEST_WARNINGS})
+target_link_libraries(iap_test PRIVATE unity)
+
+add_test(NAME iap COMMAND iap_test)
 
 # ------------------------------------------------------------------------------
 # Crash-dump tests.
@@ -81,11 +120,13 @@ add_test(NAME crash_dump COMMAND crash_dump_test)
 # ------------------------------------------------------------------------------
 add_executable(crash_dump_uart_test
     unit/crash_dump_uart_test.c
+    unit/helpers/usart_host.c
     ${PROJECT_ROOT}/common/crash_dump_uart.c
 )
 target_include_directories(crash_dump_uart_test PRIVATE
     ${PROJECT_ROOT}/common
     ${PROJECT_ROOT}/drivers
+    unit/helpers
 )
 target_compile_definitions(crash_dump_uart_test PRIVATE
     CRASH_DUMP_UART_ENABLE=1

@@ -6,6 +6,7 @@ requires-python = ">=3.10"
 dependencies = [
     "click",
     "intelhex",
+    "pyserial",
 ]
 
 [dependency-groups]
@@ -22,6 +23,7 @@ packages = ["tools"]
 
 [project.scripts]
 append-footer = "tools.append_footer:main"
+fw-update = "tools.fw_update:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

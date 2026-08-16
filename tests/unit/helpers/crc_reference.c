@@ -51,3 +51,8 @@ uint32_t crc_reference_stm32(const uint8_t *data, size_t byte_count)
 
     return crc;
 }
+
+uint32_t crc_calculate(const uint8_t *data, size_t byte_count)
+{
+    return crc_reference_stm32(data, byte_count);
+}

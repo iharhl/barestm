@@ -1,15 +1,14 @@
 """common/layout.h constants must match tools/layout.py."""
 
-import subprocess
 from pathlib import Path
 
+from tests.helpers.c_constants import print_constants
 from tools import layout as py_layout
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HELPER_SRC = (
     Path(__file__).resolve().parent / "helpers" / "print_layout_constants.c"
 )
-COMMON_INC = REPO_ROOT / "common"
 
 PY_VALUES = {
     "FLASH_BASE": py_layout.FLASH_BASE,
@@ -29,37 +28,7 @@ PY_VALUES = {
 }
 
 
-def _c_layout_values() -> dict[str, int]:
-    """
-    Compile and run helpers/print_layout_constants.c;
-    then parse NAME=value lines.
-    """
-    out_dir = REPO_ROOT / "build" / "integration"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    helper_bin = out_dir / "print_layout_constants"
-    subprocess.check_call(
-        [
-            "gcc",
-            "-std=c11",
-            "-Wall",
-            "-Wextra",
-            "-I",
-            str(COMMON_INC),
-            str(HELPER_SRC),
-            "-o",
-            str(helper_bin),
-        ],
-        cwd=REPO_ROOT,
-    )
-    out = subprocess.check_output([str(helper_bin)], text=True, cwd=REPO_ROOT)
-    values: dict[str, int] = {}
-    for line in out.splitlines():
-        name, val = line.strip().split("=", 1)
-        values[name] = int(val)
-    return values
-
-
 def test_layout_h_matches_python() -> None:
-    c_values = _c_layout_values()
+    c_values = print_constants(HELPER_SRC, [REPO_ROOT / "common"])
     for name, py_val in PY_VALUES.items():
         assert c_values[name] == py_val, f"{name}: C={c_values[name]!r} py={py_val!r}"

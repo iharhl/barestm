@@ -15,9 +15,10 @@
  * common/stm32c011xx.h).
  *
  * Same as crc32_stm32() in tools/crc.py but written in C.
- * On the host it only stands in for the hardware driver so the
- * bootloader logic can be unit-tested.
+ * crc_calculate() is the same function under the production driver name
+ * so host-compiled fw_verify.c can link without drivers/crc.c.
  */
 uint32_t crc_reference_stm32(const uint8_t *data, size_t byte_count);
+uint32_t crc_calculate(const uint8_t *data, size_t byte_count);
 
 #endif

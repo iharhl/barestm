@@ -45,7 +45,7 @@ def main(input_path: pathlib.Path, output_path: pathlib.Path, version: str | Non
         version = footer.VERSION
     elif (
         _VERSION_RE.match(version) is None or
-        len(version) > footer._VERSION_LEN - 1
+        len(version) > footer.VERSION_LEN - 1
     ):
         raise click.ClickException(
             f"invalid --version {version!r}; expected MAJOR.MINOR.PATCH "

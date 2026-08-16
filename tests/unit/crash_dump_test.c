@@ -99,9 +99,8 @@ void test_capture_valid_frame(void)
 {
     volatile crash_dump_t *dump = dump_region();
     uint32_t *frame             = valid_frame_slot();
-    unsigned int i;
 
-    for (i = 0; i < 8U; i++) {
+    for (unsigned i = 0; i < 8U; i++) {
         frame[i] = 0x1000U + i;
     }
 
@@ -120,7 +119,7 @@ void test_capture_valid_frame(void)
     TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_VALID, dump->frame_status);
     TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved[0]);
     TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved[1]);
-    for (i = 0; i < 8U; i++) {
+    for (unsigned i = 0; i < 8U; i++) {
         TEST_ASSERT_EQUAL_UINT32(0x1000U + i, dump->frame[i]);
     }
 }

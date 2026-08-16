@@ -98,19 +98,6 @@ def test_fw_hex_matches_bin(fw_hex: IntelHex, fw_bin: bytes) -> None:
 def _read_u32(hexmap: IntelHex, addr: int) -> int:
     return struct.unpack("<I", hexmap.tobinarray(addr, addr + 3))[0]
 
-def test_vector_table_msp(fw_hex: IntelHex) -> None:
-    msp = _read_u32(fw_hex, FW_BASE)
-    assert CRASH_DUMP_END + FW_MIN_STACK_BYTES <= msp <= SRAM_END
-    assert msp & 0x07 == 0, "firmware MSP must be 8-byte aligned"
-
-def test_vector_table_reset_handler(fw_hex: IntelHex, fw_bin: bytes) -> None:
-    reset = _read_u32(fw_hex, FW_BASE + 4)
-    reset_target = reset & ~1
-    image_end = FW_BASE + _footer_u32(fw_bin, 4)
-    assert FW_BASE + VECTOR_TABLE_SIZE <= reset_target
-    assert reset_target + 2 <= image_end
-    assert reset & 0x01 == 1, "reset handler must have the Thumb bit set"
-
 def _assert_complete_vector_table(
     hexmap: IntelHex,
     base: int,

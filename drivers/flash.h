@@ -28,7 +28,7 @@ void flash_lock(void);
  * Erase every page of the firmware slot.
  * Returns 1 on success.
  */
-int flash_erase_firmware(void);
+int flash_erase_fw(void);
 
 /*
  * Program one 64-bit flash word at an 8-byte-aligned address inside the

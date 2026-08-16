@@ -9,7 +9,7 @@ from tools.layout import FW_FOOTER_SIZE
 MAGIC = 0x31313043  # "C011" in LE order
 
 VERSION = "1.0.0"
-_VERSION_LEN = 8
+VERSION_LEN = 8
 
 # magic (4) + image_size (4) + image_crc (4) + version[8] (8) +
 # reserved[11] (44) = 64 bytes total
@@ -17,17 +17,32 @@ _FOOTER_FMT = '<III8s11I'
 _FOOTER_RESERVED = 11
 
 
-def _encode_version(version: str) -> bytes:
+def encode_version(version: str) -> bytes:
     """
     Encode a SemVer string into the footer's 8-byte field.
     """
-    return version.encode("ascii")[:8].ljust(_VERSION_LEN, b'\x00')
+    return version.encode("ascii")[:VERSION_LEN].ljust(VERSION_LEN, b'\x00')
+
 
 def _decode_version(data: bytes) -> str:
     """
     Decode the footer's 8-byte version field back into a SemVer string.
     """
     return data.split(b'\x00', 1)[0].decode("ascii")
+
+
+def get_version_major(version: str) -> int | None:
+    """
+    Get version major from a footer version string.
+    """
+    n = 0
+    digits = 0
+    for ch in version[:VERSION_LEN]:
+        if ch < "0" or ch > "9":
+            break
+        n = n * 10 + (ord(ch) - ord("0"))
+        digits += 1
+    return n if digits else None
 
 
 def pack_footer(image_size: int, image_crc: int, version: str = VERSION) -> bytes:
@@ -39,7 +54,7 @@ def pack_footer(image_size: int, image_crc: int, version: str = VERSION) -> byte
         MAGIC,
         image_size,
         image_crc,
-        _encode_version(version),
+        encode_version(version),
         *([0] * _FOOTER_RESERVED),
     )
     assert len(footer) == FW_FOOTER_SIZE, "Footer must be exactly 64 bytes"
