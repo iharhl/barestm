@@ -105,8 +105,3 @@ next reset); without UART, magic persists for J-Link inspect.
 
 Host Python helpers: [tools/README.md](tools/README.md).
 
-
-## TODO
-
-1. When CI is added: run `clang-format --dry-run --Werror` on PR builds and
-   fail if any `.c`/`.h` file would change.

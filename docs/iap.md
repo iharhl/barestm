@@ -1,0 +1,116 @@
+# UART in-application programming (IAP)
+
+Opt-in firmware update over USART1. Source of truth:
+[`bootloader/fw_iap.c`](../bootloader/fw_iap.c) / [`bootloader/fw_iap.h`](../bootloader/fw_iap.h).
+Host tool: [`tools/fw_update.py`](../tools/fw_update.py).
+
+Enable with:
+```
+-DBOOTLOADER_IAP_ENABLE=ON
+```
+
+## Wiring and clock
+
+- USART1 on PA0 (TX) / PA1 (RX), 115200 8N1, same BRR as the
+  diagnostics log.
+- PA1 has a pull-up so a floating RX line does not look like
+  start bits.
+- `isr_reset` performs the single `usart_init()` on the boot path
+  when IAP, the diag log, or crash-dump UART is enabled
+  (`STARTUP_USART_EARLY_INIT`).
+- The bootloader does not change the reset clock: HSI48 / HSIDIV=4
+  -> 12 MHz. IAP SysTick (1 ms) and USART BRR both assume that.
+
+## State machine
+
+```mermaid
+flowchart TD
+    boot["reset: isr_reset (usart_init)"] --> dump{crash dump?}
+    dump -->|yes| halt[report and halt]
+    dump -->|no| initHw[crc_init]
+    initHw --> window{"magic within 200 ms?"}
+    window -->|yes| preVerify["fw_verify installed slot"]
+    preVerify --> update["iap_update(slot_ok): gate, erase, ACK, receive, program"]
+    window -->|no| verify
+    update --> verify[fw_verify]
+    verify -->|FW_OK| jump[fw_jump]
+    verify -->|error| logFail[log fail code]
+    logFail --> listen{"iap_listen forever"}
+    listen -->|magic| updateBad["iap_update(0): skip gate, erase, ACK, receive, program"]
+    updateBad --> verify
+```
+
+A still-valid image is only catchable during the 200 ms window after reset
+(~200 ms extra boot latency). An invalid image waits forever.
+
+## Protocol
+
+1. Host sends little-endian `FW_MAGIC` (`C011`) plus the 8-byte
+   NUL-padded footer version.
+2. If the version check passes, the bootloader erases the 28 KB
+   firmware slot and sends ACKs `K`.
+3. Host sends exactly `FW_SIZE` bytes (a packaged image).
+4. The bootloader programs 64-bit flash words, then `main` verifies
+   the slot once. The second `K` means new firmware image is verified and we are about to jump.
+5. Failure is `N` plus a one-byte `fw_status_t`.
+
+Possible status (`fw_status_t`):
+
+| Value | Name | Cause |
+| ----- | ---- | ------------- |
+| 0 | `FW_OK` | Programmed image verified |
+| 1 | `FW_ERR_MAGIC` | No footer / erased slot |
+| 2 | `FW_ERR_VERSION` | Incoming major too old, or unparsable |
+| 3 | `FW_ERR_SIZE` | Footer `image_size` out of range |
+| 4 | `FW_ERR_IVT` | Vector table rejected |
+| 5 | `FW_ERR_CRC` | Payload CRC mismatch |
+| 6 | `FW_ERR_ARG` | Internal |
+| 7 | `FW_ERR_FLASH` | Unlock / erase / program failed |
+| 8 | `FW_ERR_TIMEOUT` | Host stalled (500 ms/byte) |
+
+Each received byte has a 500 ms SysTick timeout. A `Ctrl+C` or dropped
+adapter NAKs `FW_ERR_TIMEOUT` instead of spinning with the slot erased
+and interrupts disabled.
+
+## Version policy
+
+`main` owns every `fw_verify()` call and passes the result into
+`iap_update(slot_ok)`:
+
+- Unparsable incoming major -> NAK `FW_ERR_VERSION`, no erase.
+- `slot_ok == 0` (installed image failed verify, or recovery listen)
+  -> skip the check; recovery is never blocked, including a corrupt
+  image whose footer magic is still intact.
+- `slot_ok != 0` and installed major unparsable -> accept.
+- `slot_ok != 0` and both parse -> accept `incoming >= installed` 
+  (upgrade and reflash; downgrade is NAK'd without erase).
+
+On the 200 ms boot window, `main` verifies once before the gate
+when magic matches. After programming, the same `fw_verify()`
+in `main` decides jump vs fail and is reported to the host. The 
+recovery loop already knows the slot failed, so it calls
+`iap_update(0)` with no extra CRC pass.
+
+## Tradeoffs
+
+**Erase-before-ACK.** There is no second slot and the image does not fit in
+SRAM. The footer is programmed last, so an interrupted transfer fails closed
+on `FW_ERR_MAGIC`. Recovery is the forever-listen loop (`fw-update` again).
+A reset or power loss during the transfer leaves no bootable application.
+
+**Full-slot transfer.** Every update erases all 14 firmware pages and
+sends 28 KB (~2.4 s at 115200), regardless of payload size.
+
+**No per-frame checksum.** The host streams raw bytes; the bootloader
+programs each 64-bit word as it arrives. There is no XMODEM-style
+framing (chunk header, per-frame CRC, ACK/NAK, resend one chunk).
+That keeps the IAP state machine small. Errors surface only at the
+final image CRC (or a flash status bit), so a dropped byte costs a
+full 28 KB retransmit.
+
+**Software bounds only.** `flash_erase_fw()` / `flash_program_dword()`
+reject addresses below `FW_BASE`. The bootloader pages are not write 
+protected by option bytes (WRP).
+
+**12 MHz reset clock.** Tick reload and USART BRR are compiled for that
+rate. HSIDIV should not be changed in the bootloader at runtime.
