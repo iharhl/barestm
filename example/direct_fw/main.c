@@ -17,7 +17,7 @@ int main(void)
     void *p = malloc(16);
     void *z = calloc(1, 32);
 
-    if (z != NULL) {
+    if (z != 0) {
         observed = ((uint8_t *)z)[0];
     }
 

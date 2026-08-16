@@ -28,7 +28,8 @@ are same as C (`SRAM_*`, `CRASH_DUMP_*`, `FW_FOOTER_SIZE`, ...).
   `tests/unit/helpers/crc_reference.c` (host unit test).
   On-target hardware CRC is not exercised automatically.
 - **IAP constants:** [bootloader/fw_iap.h](../bootloader/fw_iap.h) `IAP_ACK` /
-  `IAP_NAK` / `IAP_VERSION_LEN` must match [iap.py](iap.py).
+  `IAP_NAK` / `IAP_LISTEN_MS` must match [iap.py](iap.py).
+  Footer width `FW_VERSION_LEN` must match [footer.py](footer.py).
   Enforced by `tests/integration/test_iap.py`.
 
 ## CRC parameters
@@ -42,21 +43,14 @@ no bit reversal, no final XOR (CRC-32/MPEG2 as used by the STM32C0 CRC unit with
 uv run --frozen append-footer <input.bin> <output.bin> [--version MAJOR.MINOR.PATCH]
 ```
 
-### Footer version policy
-
-`append-footer` stores an ASCII SemVer in the footer's 8-byte `version` field
-(NUL-padded).
-
-The incoming major must be **>=** the installed major; otherwise the bootloader
-NAKs `FW_ERR_VERSION` **without erasing**. A corrupt or missing installed image
-skips the check, so recovery is never blocked. An unparsable incoming major is
-always rejected.
+`append-footer` stores an ASCII SemVer in the footer's `version` field
+(NUL-padded to `FW_VERSION_LEN`). Version compatibility check and recovery:
+[docs/iap.md](../docs/iap.md).
 
 ## UART update (IAP)
 
-Opt-in: configure the bootloader with `-DBOOTLOADER_IAP_ENABLE=ON` (off in the
-default presets). USART1 on PA0 (TX) / PA1 (RX), 115200 8N1, same BRR as the
-diag log. Design notes: [docs/iap.md](../docs/iap.md).
+Opt-in: `-DBOOTLOADER_IAP_ENABLE=ON` (off in the default presets). USART1 on
+PA0 (TX) / PA1 (RX), 115200 8N1. Design notes: [docs/iap.md](../docs/iap.md).
 
 1. Package the image.
 2. Run the updater, then reset the MCU (or reset first if the current image
@@ -65,15 +59,3 @@ diag log. Design notes: [docs/iap.md](../docs/iap.md).
 ```bash
 uv run --frozen fw-update --port /dev/cu.usbserial-XXXX build/debug/tests/stub_fw/stub_fw_packaged.bin
 ```
-
-Protocol: host sends little-endian `FW_MAGIC` (`C011`) plus the 8-byte footer
-version. If the version gate passes (see above), the bootloader erases the
-firmware slot (not the 4 KB bootloader), ACKs `K`, receives `FW_SIZE` bytes,
-programs 64-bit flash words, then verifies the slot once and ACKs `K` before
-jumping. Failure is `N` plus a `fw_status_t` byte. A valid image is only
-catchable during a 200 ms listen window after reset.
-
-NOTE:
-The firmware slot is erased **before** the host is ACKed. A reset or power loss
-during the transfer leaves no bootable application; recovery is the bootloader's 
-forever-listen loop. There is no second slot and the image does not fit in SRAM.

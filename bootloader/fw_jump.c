@@ -19,8 +19,8 @@ void fw_jump(const fw_handoff_t *handoff)
     const uint32_t addr = handoff->reset_handler;
 
     /* Disable SysTick timer and interrupt, clear the register and COUNTFLAG. */
-    SYST_CSR = 0;
-    SYST_CVR = 0;
+    SYST_CSR = 0U;
+    SYST_CVR = 0U;
 
     /* Clear pending SysTick and PendSV exceptions. */
     SCB_ICSR = SCB_ICSR_PENDSTCLR | SCB_ICSR_PENDSVCLR;

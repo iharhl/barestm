@@ -17,7 +17,7 @@ add_executable(bootloader ${_bootloader_sources})
 # Link startup + peripheral LL drivers.
 target_link_libraries(bootloader PRIVATE
     stm32c011::startup
-    ll_drivers
+    stm32c011::drivers
 )
 
 # Include bootloader-local headers.

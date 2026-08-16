@@ -2,8 +2,8 @@
 # stm32c011::compile_options - shared compile options
 #
 # Including this file creates the INTERFACE library immediately. Link it from
-# any target that should inherit the MCU options (ll_drivers, stm32c011::startup,
-# stm32c011::malloc, and package consumers).
+# any target that should inherit the MCU options (stm32c011::drivers,
+# stm32c011::startup, stm32c011::malloc, and package consumers).
 #
 # Debug/Release optimization and -DDEBUG/-DRELEASE come from cmake/toolchain.cmake
 # ------------------------------------------------------------------------------

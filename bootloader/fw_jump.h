@@ -21,4 +21,4 @@
 
 void fw_jump(const fw_handoff_t *handoff) __attribute__((noreturn));
 
-#endif
+#endif /* FW_JUMP_H */

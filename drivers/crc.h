@@ -26,4 +26,4 @@ void crc_init(void);
  */
 uint32_t crc_calculate(const uint8_t *data, size_t byte_count);
 
-#endif
+#endif /* CRC_H */

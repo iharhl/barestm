@@ -16,7 +16,7 @@ uint32_t crc_calculate(const uint8_t *data, size_t byte_count)
     CRC_CR = CRC_CR_RESET;
 
     /* Process complete 32-bit words. */
-    for (i = 0; i + 4 <= byte_count; i += 4) {
+    for (i = 0U; i + 4U <= byte_count; i += 4U) {
         /* Little-endian word: data[i] is LSB, data[i+3] is MSB. */
         uint32_t word = ((uint32_t)data[i]) | (((uint32_t)data[i + 1]) << 8) |
                         (((uint32_t)data[i + 2]) << 16) |
@@ -28,12 +28,12 @@ uint32_t crc_calculate(const uint8_t *data, size_t byte_count)
        into a zero-padded word.  This produces the same CRC as if the
        input had been padded to 4 bytes. */
     if (i < byte_count) {
-        uint32_t word  = 0;
-        uint32_t shift = 0;
+        uint32_t word  = 0U;
+        uint32_t shift = 0U;
         while (i < byte_count) {
             word |= (uint32_t)data[i] << shift;
             i++;
-            shift += 8;
+            shift += 8U;
         }
         CRC_DR = word;
     }

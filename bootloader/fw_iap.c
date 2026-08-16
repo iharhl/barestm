@@ -148,7 +148,7 @@ static void iap_drain_rx(void)
     }
 }
 
-static int iap_parse_major(const char version[IAP_VERSION_LEN], unsigned *major)
+static int iap_parse_major(const char version[FW_VERSION_LEN], unsigned *major)
 {
     unsigned i = 0U;
     unsigned m = 0U;
@@ -157,7 +157,7 @@ static int iap_parse_major(const char version[IAP_VERSION_LEN], unsigned *major)
         return 0;
     }
 
-    while (i < IAP_VERSION_LEN && version[i] >= '0' && version[i] <= '9') {
+    while (i < FW_VERSION_LEN && version[i] >= '0' && version[i] <= '9') {
         m = m * 10U + (unsigned)(version[i] - '0');
         i++;
     }
@@ -185,7 +185,7 @@ static int iap_major_accepted(unsigned want)
 
 fw_status_t iap_update(int slot_ok)
 {
-    char incoming[IAP_VERSION_LEN];
+    char incoming[FW_VERSION_LEN];
     unsigned want = 0U;
 
     DEBUG_LOG_TEXT("BL: iap\r\n");
@@ -193,7 +193,7 @@ fw_status_t iap_update(int slot_ok)
     iap_systick_start();
 
     /* Get version of the incoming firmware. */
-    for (unsigned i = 0U; i < IAP_VERSION_LEN; i++) {
+    for (unsigned i = 0U; i < FW_VERSION_LEN; i++) {
         uint8_t byte = 0U;
 
         if (!iap_read_byte(&byte, IAP_BYTE_TIMEOUT_MS)) {

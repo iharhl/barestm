@@ -1,7 +1,7 @@
 #include "malloc.h"
 
-#include <interrupts.h>
-#include <system.h>
+#include "interrupts.h"
+#include "system.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic push

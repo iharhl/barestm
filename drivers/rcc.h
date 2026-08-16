@@ -17,4 +17,4 @@ void rcc_disable_gpioa_clock(void);
 void rcc_enable_usart1_clock(void);
 void rcc_disable_usart1_clock(void);
 
-#endif
+#endif /* RCC_H */

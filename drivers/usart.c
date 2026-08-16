@@ -92,13 +92,11 @@ int usart_write_byte(uint8_t byte, uint32_t poll_limit)
     return 1;
 }
 
-__attribute__((unused)) int usart_write(const uint8_t *data,
-                                        size_t byte_count,
-                                        uint32_t poll_limit)
+int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit)
 {
     size_t i;
 
-    for (i = 0; i < byte_count; i++) {
+    for (i = 0U; i < byte_count; i++) {
         if (!usart_write_byte(data[i], poll_limit)) {
             return 0;
         }

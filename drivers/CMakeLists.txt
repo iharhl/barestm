@@ -12,3 +12,4 @@ target_include_directories(ll_drivers PUBLIC
 )
 
 target_link_libraries(ll_drivers PUBLIC stm32c011::compile_options)
+add_library(stm32c011::drivers ALIAS ll_drivers)

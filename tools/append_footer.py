@@ -36,16 +36,16 @@ _VERSION_RE = re.compile(r"^\d{1,2}\.\d{1,2}\.\d{1,2}$")
 @click.option(
     "--version",
     default=None,
-    help="Firmware SemVer MAJOR.MINOR.PATCH (default: footer.VERSION).",
+    help="Firmware SemVer MAJOR.MINOR.PATCH (default: footer.FW_VERSION_DEFAULT).",
 )
 def main(input_path: pathlib.Path, output_path: pathlib.Path, version: str | None) -> None:
     fw_data = input_path.read_bytes()
 
     if version is None:
-        version = footer.VERSION
+        version = footer.FW_VERSION_DEFAULT
     elif (
         _VERSION_RE.match(version) is None or
-        len(version) > footer.VERSION_LEN - 1
+        len(version) > footer.FW_VERSION_LEN - 1
     ):
         raise click.ClickException(
             f"invalid --version {version!r}; expected MAJOR.MINOR.PATCH "

@@ -14,7 +14,9 @@ int main(void)
 {
     printf("IAP_ACK=%u\n", (unsigned)IAP_ACK);
     printf("IAP_NAK=%u\n", (unsigned)IAP_NAK);
-    printf("IAP_VERSION_LEN=%u\n", (unsigned)IAP_VERSION_LEN);
+    printf("IAP_LISTEN_MS=%u\n", (unsigned)IAP_LISTEN_MS);
+    printf("FW_VERSION_LEN=%u\n", (unsigned)FW_VERSION_LEN);
     printf("FW_MAGIC=%u\n", (unsigned)FW_MAGIC);
+    printf("FW_VERSION_DEFAULT=%s\n", FW_VERSION_DEFAULT);
     return 0;
 }

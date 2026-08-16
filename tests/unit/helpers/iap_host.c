@@ -90,10 +90,10 @@ void iap_host_reset(void)
 
 void iap_host_queue_version(const char *version)
 {
-    char field[IAP_VERSION_LEN];
+    char field[FW_VERSION_LEN];
 
     fw_image_encode_version(field, version);
-    usart_host_queue_rx((const uint8_t *)field, IAP_VERSION_LEN);
+    usart_host_queue_rx((const uint8_t *)field, FW_VERSION_LEN);
 }
 
 void iap_host_queue_magic(void)

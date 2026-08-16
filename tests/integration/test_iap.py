@@ -54,5 +54,7 @@ def test_iap_constants_match_c() -> None:
     )
     assert c_values["IAP_ACK"] == iap.ACK[0]
     assert c_values["IAP_NAK"] == iap.NAK[0]
-    assert c_values["IAP_VERSION_LEN"] == iap.VERSION_LEN
+    assert c_values["IAP_LISTEN_MS"] == iap.IAP_LISTEN_MS
+    assert c_values["FW_VERSION_LEN"] == footer.FW_VERSION_LEN
     assert c_values["FW_MAGIC"] == MAGIC
+    assert c_values["FW_VERSION_DEFAULT"] == footer.FW_VERSION_DEFAULT

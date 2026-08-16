@@ -8,9 +8,11 @@
  *
  * isr_reset sequence:
  *   1. Mask configurable interrupts (safe after bootloader handoff).
- *   2. Copy .data and clear .bss.
- *   3. Unmask configurable interrupts.
- *   4. Call main(); halt if it returns.
+ *   2. If STARTUP_USART_EARLY_INIT: usart_init() before C runtime
+ *      (IAP, diag log, or UART crash dump).
+ *   3. Copy .data and clear .bss.
+ *   4. Unmask configurable interrupts.
+ *   5. Call main(); halt if it returns.
  *
  * VTOR is owned by the entry path: hardware reset defaults to 0 (bootloader
  * or direct-reset image at 0x08000000); fw_jump() remaps it before handoff.

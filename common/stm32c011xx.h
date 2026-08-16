@@ -111,8 +111,8 @@
  *   which has b3 at the MSB. This means the CRC processes b3 first,
  *   then b2, then b1, then b0 - the REVERSE of their memory order.
  *
- *   To match a byte-by-byte CRC, the C driver (drivers/crc.c) and the
- *   Python header generator MUST both use the SAME word-based algorithm.
+ *   To match a byte-by-byte CRC, the C driver (drivers/crc.c) and
+ *   tools/crc.py MUST both use the SAME word-based algorithm.
  */
 
 #define CRC_DR                 (*(volatile uint32_t *)(CRC_BASE + 0x00))

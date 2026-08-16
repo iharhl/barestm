@@ -10,7 +10,6 @@ Success is a second 'K'; failure is 'N' plus a one-byte fw_status_t.
 
 from tools.footer import (
     MAGIC,
-    VERSION_LEN,
     encode_version,
     get_version_major,
     unpack_footer,
@@ -20,6 +19,7 @@ from tools.layout import FW_FOOTER_SIZE, FW_SIZE
 ACK = b"K"
 NAK = b"N"
 ENTER = MAGIC.to_bytes(4, "little")
+IAP_LISTEN_MS = 200
 
 
 def enter_frame(version: str) -> bytes:

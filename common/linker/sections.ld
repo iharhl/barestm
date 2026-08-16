@@ -17,7 +17,7 @@ SECTIONS
     ASSERT((ADDR(.isr_vector) % 128) == 0,
            "image vector table must be 128-byte aligned")
     ASSERT(SIZEOF(.isr_vector) == 192,
-           "image vector table must contain 48 words")
+           "image vector table must contain 48 words") /* STM32C011_VECTOR_COUNT * 4 */
 
     /* Code and read-only data. LMA == VMA: execute in place from flash. */
     .text :

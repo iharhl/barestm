@@ -1,5 +1,5 @@
-#ifndef BOOTLOADER_DEBUG_LOG_H
-#define BOOTLOADER_DEBUG_LOG_H
+#ifndef DEBUG_LOG_H
+#define DEBUG_LOG_H
 
 #include <stdint.h>
 
@@ -30,4 +30,4 @@
 
 #endif
 
-#endif /* BOOTLOADER_DEBUG_LOG_H */
+#endif /* DEBUG_LOG_H */

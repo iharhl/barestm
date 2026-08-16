@@ -54,7 +54,7 @@ int usart_write_byte(uint8_t byte, uint32_t poll_limit)
 
 int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit)
 {
-    for (size_t i = 0; i < byte_count; i++) {
+    for (size_t i = 0U; i < byte_count; i++) {
         if (!usart_write_byte(data[i], poll_limit)) {
             return 0;
         }

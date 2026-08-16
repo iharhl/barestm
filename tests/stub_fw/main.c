@@ -46,10 +46,10 @@ __attribute__((section(".noinit"))) uint32_t selftest_crash;
 
 int main(void)
 {
-    uint32_t status = 0;
+    uint32_t status = 0U;
 
-    for (unsigned i = 0; i < 8; i++) {
-        if (bss_vars[i] != 0) {
+    for (unsigned i = 0U; i < 8U; i++) {
+        if (bss_vars[i] != 0U) {
             status |= SELFTEST_BSS_FAIL;
         }
         if (data_vars[i] != 0x11111111U * (i + 1)) {

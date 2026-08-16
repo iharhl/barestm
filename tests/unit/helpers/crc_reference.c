@@ -14,7 +14,7 @@ static uint32_t crc_fold_word(uint32_t crc, uint32_t word)
     uint32_t bit;
 
     crc ^= word;
-    for (bit = 0; bit < 32; bit++) {
+    for (bit = 0U; bit < 32U; bit++) {
         if (crc & 0x80000000U) {
             crc = (crc << 1) ^ CRC_POLY;
         } else {
@@ -30,7 +30,7 @@ uint32_t crc_reference_stm32(const uint8_t *data, size_t byte_count)
     size_t i;
 
     /* Complete 32-bit words. */
-    for (i = 0; i + 4 <= byte_count; i += 4) {
+    for (i = 0U; i + 4U <= byte_count; i += 4U) {
         uint32_t word = ((uint32_t)data[i]) | (((uint32_t)data[i + 1]) << 8) |
                         (((uint32_t)data[i + 2]) << 16) |
                         (((uint32_t)data[i + 3]) << 24);
@@ -39,12 +39,12 @@ uint32_t crc_reference_stm32(const uint8_t *data, size_t byte_count)
 
     /* Trailing 1-3 bytes, placed LSB-first into a zero-padded word. */
     if (i < byte_count) {
-        uint32_t word  = 0;
-        uint32_t shift = 0;
+        uint32_t word  = 0U;
+        uint32_t shift = 0U;
         while (i < byte_count) {
             word |= (uint32_t)data[i] << shift;
             i++;
-            shift += 8;
+            shift += 8U;
         }
         crc = crc_fold_word(crc, word);
     }

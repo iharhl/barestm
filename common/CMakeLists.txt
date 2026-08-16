@@ -7,6 +7,7 @@
 #   stm32c011::startup         - vectors/C runtime/isr_reset + crash dump
 #                                (custom linker)
 #   stm32c011::malloc          - opt-in allocator + freestanding memcpy/memset
+#   stm32c011::drivers         - low-layer peripherals
 #
 # Optional USART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
@@ -77,7 +78,7 @@ target_compile_definitions(stm32c011_startup INTERFACE
 
 # Crash-dump UART pulls the USART driver into every startup consumer.
 if(CRASH_DUMP_UART_ENABLE)
-    target_link_libraries(stm32c011_startup INTERFACE ll_drivers)
+    target_link_libraries(stm32c011_startup INTERFACE stm32c011::drivers)
 endif()
 
 # ------------------------------------------------------------------------------

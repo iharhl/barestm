@@ -24,7 +24,6 @@ int usart_init(uint32_t brr);
 void usart_deinit(void);
 
 int usart_write_byte(uint8_t byte, uint32_t poll_limit);
-/* Buffered TX for the future use; unused by current callers. */
 int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit);
 
 usart_rx_status_t usart_read_byte(uint8_t *byte);

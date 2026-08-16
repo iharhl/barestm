@@ -5,7 +5,7 @@
 #include "stm32c011xx.h"
 
 /*
- * Halts system execution.
+ * Mask IRQs, bkpt if a debugger is attached, then wfi forever.
  */
 void system_halt(void) __attribute__((noreturn));
 

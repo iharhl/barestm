@@ -17,22 +17,24 @@
  */
 #define FW_MAGIC   0x31313043U
 
+#define FW_VERSION_LEN 8U
+
 /*
- * Firmware/footer version, stored as ASCII SemVer in the 8-byte field
- * (fits up to "99.99.99").
+ * ASCII SemVer written into the FW_VERSION_LEN footer field
+ * (fits up to "99.99.99") when packaging omits --version.
  */
-#define FW_VERSION "1.0.0"
+#define FW_VERSION_DEFAULT "1.0.0"
 
 /* Firmware image footer structure. */
 typedef struct {
-    uint32_t magic;        /* FW_MAGIC                         */
-    uint32_t image_size;   /* firmware image size in bytes     */
-    uint32_t image_crc;    /* CRC-32/MPEG2 of the image        */
-    char version[8];       /* ASCII SemVer "MAJOR.MINOR.PATCH" */
-    uint32_t reserved[11]; /* reserved for future use          */
+    uint32_t magic;                    /* FW_MAGIC                         */
+    uint32_t image_size;               /* firmware image size in bytes     */
+    uint32_t image_crc;                /* CRC-32/MPEG2 of the image        */
+    char version[FW_VERSION_LEN];      /* ASCII SemVer "MAJOR.MINOR.PATCH" */
+    uint32_t reserved[11];             /* reserved for future use          */
 } fw_footer_t;
 
 _Static_assert(sizeof(fw_footer_t) == FW_FOOTER_SIZE,
                "fw_footer_t must match the 64-byte partition footer");
 
-#endif
+#endif /* FW_FOOTER_H */

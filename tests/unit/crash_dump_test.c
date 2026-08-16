@@ -34,6 +34,7 @@ void system_halt(void)
     halt_count++;
 }
 
+#include "system.h"
 #include "crash_dump.c"
 
 static volatile crash_dump_t *dump_region(void)

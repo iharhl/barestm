@@ -21,4 +21,4 @@
 uint32_t crc_reference_stm32(const uint8_t *data, size_t byte_count);
 uint32_t crc_calculate(const uint8_t *data, size_t byte_count);
 
-#endif
+#endif /* CRC_REFERENCE_H */

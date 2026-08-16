@@ -73,10 +73,10 @@ Flashes `bootloader.bin` @ `0x08000000` and `stub_fw_packaged.bin` @ `0x08001000
 
 ## UART firmware update (opt-in)
 
-Off by default. Enable `BOOTLOADER_IAP_ENABLE`, then USART1 PA0/PA1 at 115200 8N1
+Off by default. Enable `BOOTLOADER_IAP_ENABLE`. USART1 PA0/PA1 at 115200 8N1
 listens briefly after reset (and forever if the image is invalid). Incoming
-major must be >= a still-valid installed major; recovery skips that check.
-See [docs/iap.md](docs/iap.md).
+major must be >= a still-valid installed major. Protocol, version gate, and
+recovery: [docs/iap.md](docs/iap.md).
 
 ```bash
 cmake --preset arm-gcc-debug -DBOOTLOADER_IAP_ENABLE=ON

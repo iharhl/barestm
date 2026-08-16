@@ -40,4 +40,4 @@ typedef enum {
  */
 fw_status_t fw_verify(fw_handoff_t *handoff);
 
-#endif
+#endif /* FW_VERIFY_H */

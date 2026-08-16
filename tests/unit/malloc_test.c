@@ -17,14 +17,6 @@
  * suite targets allocator logic).
  */
 
-#ifndef MALLOC_HOST_TEST
-#define MALLOC_HOST_TEST 1
-#endif
-
-#ifndef MALLOC_STACK_MARGIN
-#define MALLOC_STACK_MARGIN 64U
-#endif
-
 #define HOST_HEAP_USABLE 1024U
 #define HOST_RAM_SIZE    (HOST_HEAP_USABLE + MALLOC_STACK_MARGIN)
 
@@ -46,6 +38,8 @@ void malloc_host_reset(void);
 #undef memcpy
 #undef memset
 
+#include "interrupts.h"
+#include "system.h"
 #include "malloc.c"
 
 void setUp(void)

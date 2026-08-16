@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "stm32c011xx.h"
+#include "layout.h"
 
 #define FLASH_PAGE_SIZE  2048U
 #define FLASH_PAGE_COUNT (FLASH_SIZE / FLASH_PAGE_SIZE)

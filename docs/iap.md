@@ -26,15 +26,17 @@ Enable with:
 ```mermaid
 flowchart TD
     boot["reset: isr_reset (usart_init)"] --> dump{crash dump?}
-    dump -->|yes| halt[report and halt]
+    dump -->|yes| dumpOut["report if UART, clear, halt"]
     dump -->|no| initHw[crc_init]
     initHw --> window{"magic within 200 ms?"}
     window -->|yes| preVerify["fw_verify installed slot"]
     preVerify --> update["iap_update(slot_ok): gate, erase, ACK, receive, program"]
     window -->|no| verify
     update --> verify[fw_verify]
-    verify -->|FW_OK| jump[fw_jump]
-    verify -->|error| logFail[log fail code]
+    verify -->|FW_OK| reportOk["iap_report ACK if host waiting"]
+    reportOk --> jump[fw_jump]
+    verify -->|error| reportNak["iap_report NAK if host waiting"]
+    reportNak --> logFail[log fail code]
     logFail --> listen{"iap_listen forever"}
     listen -->|magic| updateBad["iap_update(0): skip gate, erase, ACK, receive, program"]
     updateBad --> verify

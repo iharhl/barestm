@@ -1,6 +1,6 @@
 #include "crash_dump.h"
 
-#include <system.h>
+#include "system.h"
 
 /* Firmware defaults to DMB/DSB; host tests override to no-ops
    before including this file. */
@@ -26,12 +26,12 @@ void crash_dump_capture(const uint32_t *frame,
     if (crash_dump_frame_address_valid(fault_sp)) {
         const volatile uint32_t *safe_frame = frame;
 
-        for (unsigned i = 0; i < 8; i++) {
+        for (unsigned i = 0U; i < 8U; i++) {
             dump->frame[i] = safe_frame[i];
         }
         frame_status = CRASH_DUMP_FRAME_VALID;
     } else {
-        for (unsigned i = 0; i < 8; i++) {
+        for (unsigned i = 0U; i < 8U; i++) {
             dump->frame[i] = 0U;
         }
     }
@@ -45,13 +45,13 @@ void crash_dump_capture(const uint32_t *frame,
     dump->reserved[1]  = 0U;
 
     /* Publish the complete payload before exposing the magic. */
-    CRASH_DUMP_DMB();  // Order payload writes before magic.
+    CRASH_DUMP_DMB(); /* Order payload writes before magic. */
     dump->magic = CRASH_DUMP_MAGIC;
-    CRASH_DUMP_DSB();  // Ensure magic reaches SRAM before halt.
+    CRASH_DUMP_DSB(); /* Ensure magic reaches SRAM before halt. */
 
 #if CRASH_DUMP_UART_ENABLE
     if (crash_dump_uart_report(dump)) {
-        /* Mark the dump invalid in SRAM if already transfered via USART. */
+        /* Mark the dump invalid in SRAM if already transferred via USART. */
         crash_dump_clear();
     }
 #endif
@@ -72,5 +72,5 @@ void crash_dump_clear(void)
 
     /* Invalidate first; leave the captured payload available to a debugger. */
     v[0] = 0U;
-    CRASH_DUMP_DSB();  // Ensure invalidation reaches SRAM.
+    CRASH_DUMP_DSB(); /* Ensure invalidation reaches SRAM. */
 }

@@ -81,7 +81,7 @@ int main(void)
 
         /* No bootable image: wait for another update, or halt. */
 #if BOOTLOADER_IAP_ENABLE
-        if (iap_listen(0U)) {  // listens forever
+        if (iap_listen(0U)) { /* timeout_ms == 0: wait forever */
             report_to_host = (iap_update(0) == FW_OK);
         }
 #else
