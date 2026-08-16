@@ -1,4 +1,4 @@
-#include "stm32c011xx.h"
+#include "device.h"
 #include "system.h"
 #include "rcc.h"
 #include "usart.h"
@@ -33,7 +33,7 @@ void fw_jump(const fw_handoff_t *handoff)
     /* Gate clocks for CRC (and USART, if it was started).
        Firmware re-inits anything it needs. */
     rcc_disable_crc_clock();
-    usart_deinit();
+    usart_console_deinit();
 
     /* Remap vector table to the firmware image. */
     SCB_VTOR = FW_BASE;

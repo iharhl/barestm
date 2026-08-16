@@ -39,6 +39,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(unity)
 
 set(PROJECT_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(CORE_DIR ${PROJECT_ROOT}/core)
+set(DEVICE_DIR ${PROJECT_ROOT}/device/stm32c011xx)
 set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
 
 enable_testing()
@@ -54,7 +56,8 @@ add_executable(fw_verify_test
 target_include_directories(fw_verify_test PRIVATE
     ${PROJECT_ROOT}/bootloader
     ${PROJECT_ROOT}/drivers
-    ${PROJECT_ROOT}/common
+    ${CORE_DIR}
+    ${DEVICE_DIR}
     unit/helpers
 )
 target_compile_options(fw_verify_test PRIVATE ${TEST_WARNINGS})
@@ -70,7 +73,8 @@ add_executable(flash_test
 )
 target_include_directories(flash_test PRIVATE
     ${PROJECT_ROOT}/drivers
-    ${PROJECT_ROOT}/common
+    ${CORE_DIR}
+    ${DEVICE_DIR}
 )
 target_compile_definitions(flash_test PRIVATE FLASH_HOST_TEST=1)
 target_compile_options(flash_test PRIVATE ${TEST_WARNINGS})
@@ -92,7 +96,8 @@ target_include_directories(iap_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${PROJECT_ROOT}/bootloader
     ${PROJECT_ROOT}/drivers
-    ${PROJECT_ROOT}/common
+    ${CORE_DIR}
+    ${DEVICE_DIR}
     unit/helpers
 )
 target_compile_options(iap_test PRIVATE ${TEST_WARNINGS})
@@ -108,7 +113,8 @@ add_executable(crash_dump_test
 )
 target_include_directories(crash_dump_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${PROJECT_ROOT}/common
+    ${CORE_DIR}
+    ${DEVICE_DIR}
 )
 target_compile_options(crash_dump_test PRIVATE ${TEST_WARNINGS})
 target_link_libraries(crash_dump_test PRIVATE unity)
@@ -121,10 +127,11 @@ add_test(NAME crash_dump COMMAND crash_dump_test)
 add_executable(crash_dump_uart_test
     unit/crash_dump_uart_test.c
     unit/helpers/usart_host.c
-    ${PROJECT_ROOT}/common/crash_dump_uart.c
+    ${CORE_DIR}/crash_dump_uart.c
 )
 target_include_directories(crash_dump_uart_test PRIVATE
-    ${PROJECT_ROOT}/common
+    ${CORE_DIR}
+    ${DEVICE_DIR}
     ${PROJECT_ROOT}/drivers
     unit/helpers
 )
@@ -162,7 +169,7 @@ add_executable(malloc_test
 )
 target_include_directories(malloc_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${PROJECT_ROOT}/common
+    ${CORE_DIR}
 )
 target_compile_definitions(malloc_test PRIVATE
     MALLOC_HOST_TEST=1

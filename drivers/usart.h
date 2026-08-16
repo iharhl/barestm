@@ -12,16 +12,23 @@ typedef enum {
 } usart_rx_status_t;
 
 /*
- * Initialise USART1 as an 8-N-1 polling UART on PA0 (TX) and PA1 (RX).
+ * Initialize console: USART1 on PA0(TX)/PA1(RX), 8-N-1 polling with FIFOs.
+ * Used by IAP, crash-dump UART, and the bootloader debug log.
  * brr is the USARTDIV value for 16x oversampling.
  *
  * Returns 1 on success and 0 when brr is outside the valid 1..0xFFFF range.
  */
-int usart_init(uint32_t brr);
+int usart_console_init(uint32_t brr);
 
-/* Disable USART1, restore PA0/PA1 to analog, and gate USART1/GPIOA clocks.
+/*
+ * Enable USART1 as 8-N-1 poll + FIFO. Does not touch GPIO; the caller muxes
+ * pins (or uses usart_console_init). Same brr rule as usart_console_init.
+ */
+int usart_8n1_poll_enable(uint32_t brr);
+
+/* Flush TX, disable USART1, restore PA0/PA1 to analog, gate USART1/GPIOA.
    No-op if the USART1 clock is already off. */
-void usart_deinit(void);
+void usart_console_deinit(void);
 
 int usart_write_byte(uint8_t byte, uint32_t poll_limit);
 int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit);

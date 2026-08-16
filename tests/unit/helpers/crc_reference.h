@@ -12,7 +12,7 @@
  * no input/output reversal, no final XOR), but processed 32-bit-word
  * wise: input bytes are grouped into little-endian words and each word
  * is fed MSB-first, exactly like the hardware unit (see the note in
- * common/stm32c011xx.h).
+ * device/stm32c011xx/stm32c011xx.h).
  *
  * Same as crc32_stm32() in tools/crc.py but written in C.
  * crc_calculate() is the same function under the production driver name

@@ -15,9 +15,9 @@
  * Value 0x31313043 = ASCII "C011" as a little-endian 32-bit integer.
  * The bootloader rejects any image whose footer magic does not match.
  */
-#define FW_MAGIC   0x31313043U
+#define FW_MAGIC           0x31313043U
 
-#define FW_VERSION_LEN 8U
+#define FW_VERSION_LEN     8U
 
 /*
  * ASCII SemVer written into the FW_VERSION_LEN footer field
@@ -27,11 +27,11 @@
 
 /* Firmware image footer structure. */
 typedef struct {
-    uint32_t magic;                    /* FW_MAGIC                         */
-    uint32_t image_size;               /* firmware image size in bytes     */
-    uint32_t image_crc;                /* CRC-32/MPEG2 of the image        */
-    char version[FW_VERSION_LEN];      /* ASCII SemVer "MAJOR.MINOR.PATCH" */
-    uint32_t reserved[11];             /* reserved for future use          */
+    uint32_t magic;               /* FW_MAGIC                         */
+    uint32_t image_size;          /* firmware image size in bytes     */
+    uint32_t image_crc;           /* CRC-32/MPEG2 of the image        */
+    char version[FW_VERSION_LEN]; /* ASCII SemVer "MAJOR.MINOR.PATCH" */
+    uint32_t reserved[11];        /* reserved for future use          */
 } fw_footer_t;
 
 _Static_assert(sizeof(fw_footer_t) == FW_FOOTER_SIZE,

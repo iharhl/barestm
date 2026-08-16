@@ -1,4 +1,4 @@
-"""common/layout.h constants must match tools/layout.py."""
+"""device/stm32c011xx/layout.h constants must match tools/layout.py."""
 
 from pathlib import Path
 
@@ -29,6 +29,6 @@ PY_VALUES = {
 
 
 def test_layout_h_matches_python() -> None:
-    c_values = print_constants(HELPER_SRC, [REPO_ROOT / "common"])
+    c_values = print_constants(HELPER_SRC, [REPO_ROOT / "device" / "stm32c011xx"])
     for name, py_val in PY_VALUES.items():
         assert c_values[name] == py_val, f"{name}: C={c_values[name]!r} py={py_val!r}"

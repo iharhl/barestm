@@ -20,7 +20,7 @@
 #define FW_BASE   ((uintptr_t)iap_host.flash)
 #define FW_FOOTER (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
 
-#include "stm32c011xx.h"
+#include "device.h"
 
 #undef SYST_CSR
 #undef SYST_RVR
@@ -124,7 +124,7 @@ void test_incoming_leading_digits_accepted(void)
 void test_corrupt_installed_skips_gate(void)
 {
     fw_image_install_valid(iap_host.flash, 256, "2.0.0");
-    iap_host.flash[FW_VECTOR_TABLE_SIZE] ^= 0xFFU;
+    iap_host.flash[STM32_VECTOR_TABLE_SIZE] ^= 0xFFU;
     iap_host_queue_version("1.0.0");
     iap_host_arm_incoming("1.0.0");
     /* Caller reports the slot failed verify; IAP must not re-check. */

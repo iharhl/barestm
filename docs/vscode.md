@@ -21,7 +21,7 @@ One-time: `uv sync` at the repo root.
 | **CMake Tools** | Pick configure preset, Build, Build Target, Test, Run Workflow |
 | **Tasks** (`Run Task`) | Preset picker builds, flash/erase/cppcheck/size, host tests, Test All |
 | **Run and Debug** | Host LLDB unit tests; J-Link bootloader / stub_fw |
-| **CLI** | Same preset names (`cmake --preset …`, `cmake --workflow …`) |
+| **CLI** | Same preset names (`cmake --preset ...`, `cmake --workflow ...`) |
 
 Build trees:
 
@@ -79,8 +79,8 @@ Use **CMake: Build Target** after selecting an ARM configure preset.
 | --- | --- |
 | `bootloader` | Bootloader ELF + `.hex` / `.bin` / padded packaged bin + size report |
 | `stub_fw` | Stub firmware + CRC-packaged bin (`append-footer`) |
-| `direct_fw` | Example: full-flash image (`stm32c011::firmware_direct`) |
-| `custom_fw` | Example: custom linker + `stm32c011::startup` |
+| `direct_fw` | Example: full-flash image (`stm32::firmware_direct`) |
+| `custom_fw` | Example: custom linker + `stm32::startup` |
 | `cppcheck` | Project cppcheck custom target |
 | `size` | `arm-none-eabi-size` on bootloader + stub_fw |
 | `flash_bootloader` | J-Link: bootloader @ `0x08000000` |

@@ -1,37 +1,42 @@
 # stm32-baremetal
 
-Lightweight STM32C011F6 bootloader, shared startup, and low-layer drivers (no libc).
+Bare-metal startup, low-layer drivers, and an optional bootloader for STM32
+(no libc). Pull this tree into another firmware project with a git submodule
+or CMake FetchContent.
 
-## Memory layout
+**Supported device today:** STM32C011F6 (Cortex-M0+, 32 KB flash, 6 KB SRAM).
+The CMake package is device-selected (`STM32_DEVICE`); adding another STM32
+part is a new directory under `device/`. See [docs/porting.md](docs/porting.md).
 
+## Product modes
+
+| Mode | Link | Flash |
+| ---- | ---- | ----- |
+| Direct reset | `stm32::firmware_direct` | Full flash @ `0x08000000`, no bootloader |
+| Bootloader handoff | `stm32::firmware` (+ opt-in bootloader) | 4 KB bootloader @ `0x08000000`, firmware @ `0x08001000` with a CRC footer |
+| Custom layout | `stm32::startup` | Your `MEMORY` map; must `INCLUDE sections.ld` |
+
+Opt-in: `stm32::malloc`, `stm32::drivers`.
+
+How to wire this from another repo: [docs/consume.md](docs/consume.md).
+Memory map, reset/handoff, and layers: [docs/architecture.md](docs/architecture.md).
+In-tree examples: [example/README.md](example/README.md).
+
+Minimal handoff consumer:
+
+```cmake
+set(STM32_BUILD_BOOTLOADER ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(stm32-baremetal)
+
+add_executable(app src/main.c)
+target_link_libraries(app PRIVATE stm32::firmware)
+stm32_target_image(app FOOTER)
 ```
-Flash (32 KB):
-  0x08000000  +-------------------------+
-              | Bootloader (4 KB)       |
-  0x08000FFF  |                         |
-  0x08001000  +-------------------------+
-              | Firmware vector table   |  <- FW_BASE (SCB_VTOR)
-              | & code (.text, .rodata) |
-              | & padding (0xFF)        |
-  0x08007FBF  | (up to 28 KB - 64 B)    |
-  0x08007FC0  +-------------------------+
-              | fw_footer_t (64 B)      |  <- FW_FOOTER
-  0x08007FFF  +-------------------------+
 
-SRAM (6 KB):
-  0x20000000  +-----------------------+
-              | crash_dump_t (64 B)   |  never re-initialised by CRT
-  0x20000040  +-----------------------+
-              | .data / .bss / .noinit|
-              | heap (if malloc) /    |
-              | stack                 |
-  0x20001800  +-----------------------+
-```
+Set the ARM toolchain **before** `project()` - [docs/consume.md](docs/consume.md)
+explains submodule vs FetchContent.
 
-Every MEMORY map that defines RAM starts at `0x20000040` so `.data`/`.bss`
-never touch the dump. Allocator notes: [docs/malloc.md](docs/malloc.md).
-
-## Build & test
+## This repo as CMake root
 
 Requires `arm-none-eabi-gcc`, CMake 3.20+, Ninja, and
 [uv](https://docs.astral.sh/uv/) (integration tests + firmware packaging).
@@ -48,7 +53,7 @@ then `ctest --preset host-tests --output-on-failure`.
 Presets, workflows, flash/erase targets, and VS Code / CMake Tools usage:
 [docs/vscode.md](docs/vscode.md).
 
-## Format
+### Format
 
 [`.clang-format`](.clang-format) matches the usual tree style (Allman functions,
 K&R control flow, `type *name`, ~80 columns). clangd and the Clang-Format
@@ -56,14 +61,11 @@ extension pick it up automatically.
 
 ```bash
 clang-format -i path/to/file.c
-find bootloader common drivers example tests \( -name '*.c' -o -name '*.h' \) \
+find bootloader core device drivers example tests \( -name '*.c' -o -name '*.h' \) \
   | xargs clang-format -i
 ```
 
-Formatting may still nudge some alignment or wrapping; the config covers the
-common case, not every hand-tuned line.
-
-## Flash (J-Link)
+### Flash (J-Link)
 
 ```bash
 cmake --build --preset arm-gcc-debug --target flash_all
@@ -71,7 +73,7 @@ cmake --build --preset arm-gcc-debug --target flash_all
 
 Flashes `bootloader.bin` @ `0x08000000` and `stub_fw_packaged.bin` @ `0x08001000`.
 
-## UART firmware update (opt-in)
+### UART firmware update (opt-in)
 
 Off by default. Enable `BOOTLOADER_IAP_ENABLE`. USART1 PA0/PA1 at 115200 8N1
 listens briefly after reset (and forever if the image is invalid). Incoming
@@ -87,21 +89,20 @@ uv run --frozen fw-update --port /dev/cu.usbserial-XXXX \
 
 Reset the MCU while the tool waits for `K`. Details: [tools/README.md](tools/README.md).
 
-## Optional diagnostics
+### Optional diagnostics
 
 ```bash
 cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag
 ```
 
 - `CRASH_DUMP_UART_ENABLE` - labeled hex crash dump on USART1 (PA0 TX).
-- `BOOTLOADER_DEBUG_LOG_ENABLE` - short `BL: …` strings on USART1.
+- `BOOTLOADER_DEBUG_LOG_ENABLE` - short `BL: ...` strings on USART1.
 - `BOOTLOADER_IAP_ENABLE` - UART firmware update (`fw-update`).
 
 With both on, the debug bootloader is ~2 KB / 4 KB flash (`build/debug-diag`);
 release with diagnostics ~2.1 KB. UART success clears dump magic (fresh boot
 next reset); without UART, magic persists for J-Link inspect.
 
-## Tools
+### Tools
 
 Host Python helpers: [tools/README.md](tools/README.md).
-

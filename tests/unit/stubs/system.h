@@ -2,7 +2,7 @@
 #define SYSTEM_H
 
 /*
- * Host stub for common/system.h.
+ * Host stub for core/system.h.
  */
 
 void system_halt(void);

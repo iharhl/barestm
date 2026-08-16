@@ -8,7 +8,7 @@
 #include "flash.h"
 #include "fw_iap.h"
 #include "fw_image.h"
-#include "stm32c011xx.h"
+#include "device.h"
 #include "usart_host.h"
 
 iap_host_t iap_host;

@@ -4,7 +4,7 @@
 #include <string.h>
 
 /*
- * Host tests for common/crash_dump.c.
+ * Host tests for core/crash_dump.c.
  *
  * Host setup:
  *   - unit/stubs/system.h shadows the firmware header

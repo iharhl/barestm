@@ -1,8 +1,8 @@
 """
 Memory layout for the STM32C011F6 bootloader/firmware partition.
 
-Python mirror of common/layout.h. Names match the C macros; values are
-checked by tests/integration/test_layout_contract.py.
+Python mirror of device/stm32c011xx/layout.h. Names match the C macros;
+values are checked by tests/integration/test_layout_contract.py.
 """
 
 

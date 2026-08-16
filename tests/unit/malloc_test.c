@@ -4,7 +4,7 @@
 #include <string.h>
 
 /*
- * Host tests for common/malloc.c.
+ * Host tests for core/malloc.c.
  *
  * Host setup (mirrors crash_dump_test):
  *   - unit/stubs/{interrupts,system}.h shadow the firmware headers
@@ -12,7 +12,7 @@
  *   - system_halt() records a call and returns
  *   - malloc_host_reset() clears allocator statics between cases
  *
- * memcpy/memset come from host libc. Do not compile common/memcpy.c into
+ * memcpy/memset come from host libc. Do not compile core/memcpy.c into
  * this binary: libc already provides those strong symbols (and this test
  * suite targets allocator logic).
  */

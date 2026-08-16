@@ -1,5 +1,5 @@
 #include "flash.h"
-#include "stm32c011xx.h"
+#include "device.h"
 
 #ifdef FLASH_HOST_TEST
 #include <string.h>

@@ -15,7 +15,7 @@ Enable with:
   diagnostics log.
 - PA1 has a pull-up so a floating RX line does not look like
   start bits.
-- `isr_reset` performs the single `usart_init()` on the boot path
+- `isr_reset` performs the single `usart_console_init()` on the boot path
   when IAP, the diag log, or crash-dump UART is enabled
   (`STARTUP_USART_EARLY_INIT`).
 - The bootloader does not change the reset clock: HSI48 / HSIDIV=4
@@ -25,7 +25,7 @@ Enable with:
 
 ```mermaid
 flowchart TD
-    boot["reset: isr_reset (usart_init)"] --> dump{crash dump?}
+    boot["reset: isr_reset (usart_console_init)"] --> dump{crash dump?}
     dump -->|yes| dumpOut["report if UART, clear, halt"]
     dump -->|no| initHw[crc_init]
     initHw --> window{"magic within 200 ms?"}

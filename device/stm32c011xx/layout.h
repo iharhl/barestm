@@ -2,7 +2,8 @@
 #define LAYOUT_H
 
 /*
- * Flash/RAM partition layout for STM32C011F6 (32 KB flash, 6 KB SRAM).
+ * Flash/RAM partition layout for the STM32C011xx device pack
+ * (STM32C011F6: 32 KB flash, 6 KB SRAM).
  * Must match tools/layout.py (enforced by tests/integration/test_layout_contract.py).
  */
 

@@ -50,10 +50,10 @@ void fw_image_install_valid_at(uint8_t *slot,
         slot[i] = (uint8_t)(i * 7u + 3u);
     }
 
-    memset(slot, 0, FW_VECTOR_TABLE_SIZE);
+    memset(slot, 0, STM32_VECTOR_TABLE_SIZE);
     *(uint32_t *)(void *)(slot + 0) = SRAM_BASE + SRAM_SIZE;
     *(uint32_t *)(void *)(slot + 4) =
-        (uint32_t)(image_base + FW_VECTOR_TABLE_SIZE) | 1u;
+        (uint32_t)(image_base + STM32_VECTOR_TABLE_SIZE) | 1u;
 
     fw_image_write_footer(slot, FW_MAGIC, (uint32_t)payload,
                           crc_reference_stm32(slot, payload), version);

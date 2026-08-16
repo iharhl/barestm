@@ -1,10 +1,19 @@
 cmake_minimum_required(VERSION 3.20)
 
+# If this repo is pulled via FetchContent / add_subdirectory, consumers only
+# get the reusable package targets without the analyzers, uv-dependent tests,
+# etc.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(STM32_BAREMETAL_IS_TOP_LEVEL TRUE)
+else()
+    set(STM32_BAREMETAL_IS_TOP_LEVEL FALSE)
+endif()
+
 # Host Unity tests from the repo root: cmake --preset host-tests
-# (sets HOST_TESTS=ON). Single supported entry point so workflows work.
+# (sets HOST_TESTS=ON). Ignored when this tree is not top-level.
 option(HOST_TESTS
        "Configure host Unity unit tests instead of the ARM firmware tree" OFF)
-if(HOST_TESTS)
+if(HOST_TESTS AND STM32_BAREMETAL_IS_TOP_LEVEL)
     project(stm32-baremetal-host-tests C)
     enable_testing()
     add_subdirectory(tests)
@@ -13,33 +22,36 @@ endif()
 
 project(stm32-baremetal C ASM)
 
-set(CMAKE_C_STANDARD 11)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_EXTENSIONS OFF)
-
 # Always export compile_commands.json for clangd and static analysis tools
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# If this repo is pulled via FetchContent / add_subdirectory, consumers only gets
-# the reusable package targets without the analyzers, uv-dependent tests, etc.
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    set(STM32_BAREMETAL_IS_TOP_LEVEL TRUE)
-else()
-    set(STM32_BAREMETAL_IS_TOP_LEVEL FALSE)
+# ------------------------------------------------------------------------------
+# Device pack
+# ------------------------------------------------------------------------------
+set(STM32_DEVICE "stm32c011xx" CACHE STRING
+    "Device pack directory under device/ (only stm32c011xx for now)")
+set(_STM32_KNOWN_DEVICES stm32c011xx)
+if(NOT STM32_DEVICE IN_LIST _STM32_KNOWN_DEVICES)
+    list(JOIN _STM32_KNOWN_DEVICES ", " _STM32_KNOWN_DEVICES_STR)
+    message(FATAL_ERROR
+        "Unknown STM32_DEVICE=${STM32_DEVICE}. Known: ${_STM32_KNOWN_DEVICES_STR}")
 endif()
+include(${CMAKE_CURRENT_SOURCE_DIR}/device/${STM32_DEVICE}/device.cmake)
 
-# ------------------------------------------------------------------------------
-# Reusable package targets (always available to consumers)
-# ------------------------------------------------------------------------------
-# stm32c011::compile_options is created here (FetchContent consumers need it too).
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/stm32c011_compile_options.cmake)
-# Defines add_flash_target()
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/add_flash_target.cmake)
+# Defines stm32_target_image() and stm32_add_bootloader()
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/target.cmake)
 
 add_subdirectory(drivers)
-add_subdirectory(common)
+add_subdirectory(core)
 
+# FetchContent / add_subdirectory: library-only unless the consumer opts in.
+# This repo as CMake root always builds the bootloader.
 if(NOT STM32_BAREMETAL_IS_TOP_LEVEL)
+    option(STM32_BUILD_BOOTLOADER
+           "Build the packaged bootloader executable" OFF)
+    if(STM32_BUILD_BOOTLOADER)
+        add_subdirectory(bootloader)
+    endif()
     return()
 endif()
 

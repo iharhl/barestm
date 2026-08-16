@@ -1,4 +1,4 @@
-#include "stm32c011xx.h"
+#include "device.h"
 #include "crc.h"
 
 void crc_init(void)

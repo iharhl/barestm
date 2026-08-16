@@ -1,10 +1,10 @@
 # ------------------------------------------------------------------------------
-# add_flash_target() - link + flashable artifacts for a bare-metal ELF target
+# stm32_target_image() / stm32_add_bootloader()
 #
-# Including this file only DEFINES the function. Nothing runs until a
-# CMakeLists.txt calls:
+# Including this file only DEFINES the functions. Nothing runs until a
+# CMakeLists.txt calls them.
 #
-#   add_flash_target(<target>
+#   stm32_target_image(<target>
 #       [LINKER_SCRIPT <path.ld>]  # optional if a package INTERFACE already -T
 #       [PAD_TO <bytes>]     # objcopy --pad-to -> <target>_packaged.bin
 #       [FOOTER]             # uv run append-footer -> <target>_packaged.bin
@@ -12,37 +12,39 @@
 #       [SIZE_REPORT <flash_partition_bytes>]  # cmake/size_report.sh after link
 #   )
 #
+#   stm32_add_bootloader(<name>)
+#
 # Sets linker options (map, --gc-sections, --print-memory-usage, -nostdlib,
 # optional -T) and a POST_BUILD step for .hex/.bin (and optional packaging).
 # PAD_TO and FOOTER are mutually exclusive packaging modes.
 # ------------------------------------------------------------------------------
 
 get_filename_component(STM32_PACKAGE_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
-set(STM32_LINKER_DIR "${STM32_PACKAGE_ROOT}/common/linker")
+set(STM32_CORE_LINKER_DIR "${STM32_PACKAGE_ROOT}/core/linker")
 
-# Layout limits for size_report.sh (must match common/layout.h).
-set(MCU_FLASH_MAX 32768)
-set(MCU_RAM_MAX 6144)
-set(DUMP_RESERVE 64)
+option(BOOTLOADER_DEBUG_LOG_ENABLE
+       "Enable bootloader debug logging over USART1" OFF)
+option(BOOTLOADER_IAP_ENABLE
+       "Enable UART in-application firmware update" OFF)
 
-function(add_flash_target target)
+function(stm32_target_image target)
     set(options DISASM FOOTER)
     set(oneValueArgs LINKER_SCRIPT PAD_TO SIZE_REPORT)
     cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "" ${ARGN})
 
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR
-            "add_flash_target(${target}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
+            "stm32_target_image(${target}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
 
     if(ARG_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR
-            "add_flash_target(${target}): missing values for: ${ARG_KEYWORDS_MISSING_VALUES}")
+            "stm32_target_image(${target}): missing values for: ${ARG_KEYWORDS_MISSING_VALUES}")
     endif()
 
     if(ARG_PAD_TO AND ARG_FOOTER)
         message(FATAL_ERROR
-            "add_flash_target(${target}): PAD_TO and FOOTER are mutually exclusive")
+            "stm32_target_image(${target}): PAD_TO and FOOTER are mutually exclusive")
     endif()
 
     set_target_properties(${target} PROPERTIES
@@ -50,22 +52,24 @@ function(add_flash_target target)
         POSITION_INDEPENDENT_CODE OFF
     )
 
-    # Linker script search path so INCLUDE sections.ld resolves.
+    # Linker script search path so INCLUDE sections.ld / ivt.ld resolve.
     # -T comes from LINKER_SCRIPT and/or a package INTERFACE (firmware*).
     target_link_options(${target} PRIVATE
-        -L ${STM32_LINKER_DIR}
+        -L${STM32_CORE_LINKER_DIR}
+        -L${STM32_DEVICE_LINKER_DIR}
         -Wl,-Map=$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.map
         -Wl,--gc-sections
         -Wl,--print-memory-usage
         -nostdlib
     )
 
-    # Always depend on sections.ld + package MEMORY maps so edits relink even
-    # when -T comes only from stm32c011::firmware{,_direct} INTERFACE options.
+    # Always depend on shared SECTIONS + device MEMORY maps so edits relink
+    # even when -T comes only from stm32::firmware{,_direct} INTERFACE options.
     set(_link_depends
-        "${STM32_LINKER_DIR}/sections.ld"
-        "${STM32_LINKER_DIR}/firmware_handoff.ld"
-        "${STM32_LINKER_DIR}/firmware_direct.ld"
+        "${STM32_CORE_LINKER_DIR}/sections.ld"
+        "${STM32_DEVICE_LINKER_DIR}/handoff.ld"
+        "${STM32_DEVICE_LINKER_DIR}/direct.ld"
+        "${STM32_DEVICE_LINKER_DIR}/ivt.ld"
     )
     if(ARG_LINKER_SCRIPT)
         target_link_options(${target} PRIVATE -T ${ARG_LINKER_SCRIPT})
@@ -87,9 +91,9 @@ function(add_flash_target target)
         list(APPEND _post_cmds
             COMMAND ${STM32_PACKAGE_ROOT}/cmake/size_report.sh ${_elf}
                     ${ARG_SIZE_REPORT}
-                    ${MCU_RAM_MAX}
-                    ${MCU_FLASH_MAX}
-                    ${DUMP_RESERVE}
+                    ${STM32_RAM_SIZE}
+                    ${STM32_FLASH_SIZE}
+                    ${STM32_DUMP_RESERVE}
         )
     endif()
 
@@ -98,8 +102,6 @@ function(add_flash_target target)
         COMMAND ${ARM_OBJCOPY} -O binary ${_elf} ${_dir}/${_base}.bin
     )
 
-    # Pad the .bin (not the ELF): empty .data with LMA==VMA in SRAM would make
-    # --pad-to on the ELF grow to hundreds of MB.
     if(ARG_PAD_TO)
         list(APPEND _post_cmds
             COMMAND ${ARM_OBJCOPY} -I binary -O binary --gap-fill 0xFF
@@ -128,5 +130,34 @@ function(add_flash_target target)
         ${_post_cmds}
         COMMENT "Post-build artifacts for ${target}"
         VERBATIM
+    )
+endfunction()
+
+function(stm32_add_bootloader name)
+    set(_bl_dir ${STM32_PACKAGE_ROOT}/bootloader)
+    set(_srcs
+        ${_bl_dir}/main.c
+        ${_bl_dir}/fw_verify.c
+        ${_bl_dir}/fw_jump.c
+    )
+    if(BOOTLOADER_IAP_ENABLE)
+        list(APPEND _srcs ${_bl_dir}/fw_iap.c)
+    endif()
+
+    add_executable(${name} ${_srcs})
+    target_link_libraries(${name} PRIVATE
+        stm32::startup
+        stm32::drivers
+    )
+    target_include_directories(${name} PRIVATE ${_bl_dir})
+    target_compile_definitions(${name} PRIVATE
+        BOOTLOADER_DEBUG_LOG_ENABLE=$<BOOL:${BOOTLOADER_DEBUG_LOG_ENABLE}>
+        BOOTLOADER_IAP_ENABLE=$<BOOL:${BOOTLOADER_IAP_ENABLE}>
+    )
+    stm32_target_image(${name}
+        LINKER_SCRIPT ${_bl_dir}/linker.ld
+        PAD_TO ${STM32_BL_SIZE}
+        DISASM
+        SIZE_REPORT ${STM32_BL_SIZE}
     )
 endfunction()

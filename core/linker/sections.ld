@@ -1,4 +1,4 @@
-/* The Cortex-M0+ loads the stack pointer from vector-table entry 0.
+/* The Cortex-M loads the stack pointer from vector-table entry 0.
    Starts at the end of RAM. */
 _estack = ORIGIN(RAM) + LENGTH(RAM);
 
@@ -14,10 +14,6 @@ SECTIONS
 
     ASSERT(ADDR(.isr_vector) == ORIGIN(FLASH),
            "image vector table must start at FLASH origin")
-    ASSERT((ADDR(.isr_vector) % 128) == 0,
-           "image vector table must be 128-byte aligned")
-    ASSERT(SIZEOF(.isr_vector) == 192,
-           "image vector table must contain 48 words") /* STM32C011_VECTOR_COUNT * 4 */
 
     /* Code and read-only data. LMA == VMA: execute in place from flash. */
     .text :

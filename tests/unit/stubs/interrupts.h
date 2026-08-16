@@ -2,7 +2,7 @@
 #define INTERRUPTS_H
 
 /*
- * Host stub for common/interrupts.h.
+ * Host stub for core/interrupts.h.
  */
 
 static inline void irq_disable(void) {}

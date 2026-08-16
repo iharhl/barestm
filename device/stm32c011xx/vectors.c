@@ -1,55 +1,28 @@
 /*
- * Shared STM32C011 startup.
+ * STM32C011xx vector table and weak device-IRQ aliases.
  *
- * Provides the vector table, weak interrupt aliases, C runtime init, and
- * isr_reset. Images link this object via stm32c011::startup (or the
- * firmware layout targets) and only need to define main() plus any IRQ
- * handlers they want to override.
- *
- * isr_reset sequence:
- *   1. Mask configurable interrupts (safe after bootloader handoff).
- *   2. If STARTUP_USART_EARLY_INIT: usart_init() before C runtime
- *      (IAP, diag log, or UART crash dump).
- *   3. Copy .data and clear .bss.
- *   4. Unmask configurable interrupts.
- *   5. Call main(); halt if it returns.
- *
- * VTOR is owned by the entry path: hardware reset defaults to 0 (bootloader
- * or direct-reset image at 0x08000000); fw_jump() remaps it before handoff.
+ * Core exceptions (NMI, HardFault, SVCall, PendSV, SysTick) are provided
+ * by core/startup.c. Override a device IRQ by defining the matching
+ * strong symbol (e.g. isr_usart1).
  */
 
 #include "startup.h"
 #include "system.h"
 
-#if STARTUP_USART_EARLY_INIT
-#include "usart.h"
-#endif
-
-extern int main(void);
 extern uint32_t _estack;
-extern uint32_t _sdata;
-extern uint32_t _edata;
-extern uint32_t _sidata;
-extern uint32_t _sbss;
-extern uint32_t _ebss;
-
-void isr_reset(void);
-
-/* ------------------------------------------------------------------ */
-/*  Interrupt handlers                                                */
-/* ------------------------------------------------------------------ */
 
 void __attribute__((weak)) isr_default(void)
 {
     system_halt();
 }
 
-/* Core exceptions (Cortex-M0+). */
-void __attribute__((weak, alias("isr_default"))) isr_nmi(void);
-void __attribute__((weak, alias("isr_default"))) isr_hardfault(void);
-void __attribute__((weak, alias("isr_default"))) isr_svcall(void);
-void __attribute__((weak, alias("isr_default"))) isr_pendsv(void);
-void __attribute__((weak, alias("isr_default"))) isr_systick(void);
+/* Core exceptions. */
+void isr_reset(void);
+void isr_nmi(void);
+void isr_hardfault(void);
+void isr_svcall(void);
+void isr_pendsv(void);
+void isr_systick(void);
 
 /* Device-specific IRQs (STM32C011F6). */
 void __attribute__((weak, alias("isr_default"))) isr_wwdg(void);
@@ -74,12 +47,8 @@ void __attribute__((weak, alias("isr_default"))) isr_usart2(void);
 void __attribute__((weak, alias("isr_default"))) isr_i2c1(void);
 void __attribute__((weak, alias("isr_default"))) isr_spi1(void);
 
-/* ------------------------------------------------------------------ */
-/*  Vector table                                                      */
-/* ------------------------------------------------------------------ */
-
 __attribute__((used, section(".isr_vector")))
-const ivt_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
+const ivt_entry_t __isr_vector[STM32_VECTOR_COUNT] = {
     { .stack_pointer = (uint32_t)(uintptr_t)&_estack },
     { .handler = isr_reset },
     { .handler = isr_nmi },
@@ -133,43 +102,5 @@ const ivt_entry_t __isr_vector[STM32C011_VECTOR_COUNT] = {
 };
 
 _Static_assert(sizeof(__isr_vector) / sizeof(__isr_vector[0]) ==
-                   STM32C011_VECTOR_COUNT,
+                   STM32_VECTOR_COUNT,
                "vector table must contain exactly 48 entries");
-
-/* ------------------------------------------------------------------ */
-/*  C runtime                                                         */
-/* ------------------------------------------------------------------ */
-
-void runtime_init(void)
-{
-    const uint32_t *src = &_sidata;
-    uint32_t *dst       = &_sdata;
-
-    while (dst != &_edata) {
-        *dst++ = *src++;
-    }
-
-    dst = &_sbss;
-    while (dst != &_ebss) {
-        *dst++ = 0U;
-    }
-}
-
-/* ------------------------------------------------------------------ */
-/*  Reset handler                                                     */
-/* ------------------------------------------------------------------ */
-
-void isr_reset(void)
-{
-    irq_disable();
-
-#if STARTUP_USART_EARLY_INIT
-    (void)usart_init(STARTUP_USART_BRR);
-#endif
-
-    runtime_init();
-    irq_enable();
-
-    main();
-    system_halt();
-}

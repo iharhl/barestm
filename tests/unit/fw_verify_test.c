@@ -71,7 +71,7 @@ void test_valid_image_populates_handoff(void)
     TEST_ASSERT_EQUAL_INT(FW_OK, fw_verify(&handoff));
     TEST_ASSERT_EQUAL_UINT32(SRAM_BASE + SRAM_SIZE, handoff.initial_msp);
     TEST_ASSERT_EQUAL_UINT32(
-        (uint32_t)(uintptr_t)(test_flash + FW_VECTOR_TABLE_SIZE) | 1U,
+        (uint32_t)(uintptr_t)(test_flash + STM32_VECTOR_TABLE_SIZE) | 1U,
         handoff.reset_handler);
 }
 
@@ -130,7 +130,7 @@ void test_corrupted_payload_rejected(void)
     fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
     /* Flip a payload byte after the vector table so IVT still passes and
        CRC is the check that fails. */
-    test_flash[FW_VECTOR_TABLE_SIZE] ^= 0xFF;
+    test_flash[STM32_VECTOR_TABLE_SIZE] ^= 0xFF;
     TEST_ASSERT_EQUAL_INT(FW_ERR_CRC, verify_image());
 }
 
@@ -149,7 +149,7 @@ void test_image_smaller_than_vector_table_rejected(void)
     fw_footer_t *footer = fw_image_footer(test_flash);
 
     fw_image_install_valid(test_flash, FW_MIN_IMAGE_SIZE, FW_VERSION_DEFAULT);
-    footer->image_size = FW_VECTOR_TABLE_SIZE - 1U;
+    footer->image_size = STM32_VECTOR_TABLE_SIZE - 1U;
     footer->image_crc  = crc_reference_stm32(test_flash, footer->image_size);
     TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
 }
@@ -220,7 +220,7 @@ void test_non_thumb_handler_rejected(void)
     fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
     fw_image_set_vector(
         test_flash, 16,
-        (uint32_t)(uintptr_t)(test_flash + FW_VECTOR_TABLE_SIZE));
+        (uint32_t)(uintptr_t)(test_flash + STM32_VECTOR_TABLE_SIZE));
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 

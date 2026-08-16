@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Memory usage report for STM32C011F6 bare-metal ELF binaries.
+# Memory usage report for STM32 bare-metal ELF binaries.
 #
 # Parses arm-none-eabi-size -A, sums flash (isr_vector + text + data) and RAM
 # (data + bss + noinit + heap + crash-dump reserve), and prints against the
@@ -8,17 +8,22 @@
 #
 # .debug_* sections are host-only DWARF; they are not loadable and are not
 # counted here. .heap is the NOLOAD region between .noinit and _estack (used
-# when stm32c011::malloc is linked); it may be 0 for images without a heap.
+# when stm32::malloc is linked); it may be 0 for images without a heap.
 #
-# Usage: size_report.sh <elf> [partition_flash_max] [ram_max] [mcu_flash_max] [dump_reserve]
+# Usage: size_report.sh <elf> <partition_flash_max> <ram_max> <mcu_flash_max> <dump_reserve>
 
 set -eu
 
+if [ "$#" -ne 5 ]; then
+    echo "Usage: size_report.sh <elf> <partition_flash_max> <ram_max> <mcu_flash_max> <dump_reserve>" >&2
+    exit 1
+fi
+
 ELF="${1}"
-PARTITION_FLASH_MAX="${2:-4096}"
-RAM_MAX="${3:-6144}"
-MCU_FLASH_MAX="${4:-32768}"
-DUMP_RESERVE="${5:-64}"
+PARTITION_FLASH_MAX="${2}"
+RAM_MAX="${3}"
+MCU_FLASH_MAX="${4}"
+DUMP_RESERVE="${5}"
 
 test -f "${ELF}" || { echo "Error: ${ELF}: not found" >&2; exit 1; }
 

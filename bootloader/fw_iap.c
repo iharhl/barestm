@@ -1,4 +1,4 @@
-#include "stm32c011xx.h"
+#include "device.h"
 #include "interrupts.h"
 #include "flash.h"
 #include "usart.h"

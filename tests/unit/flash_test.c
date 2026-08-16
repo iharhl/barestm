@@ -10,7 +10,7 @@
  * define makes the driver write flash_host_mem[] instead of MMIO.
  */
 
-#include "stm32c011xx.h"
+#include "device.h"
 
 uint8_t flash_host_mem[FLASH_SIZE];
 uint32_t flash_host_sr_or;

@@ -1,4 +1,4 @@
-#include "stm32c011xx.h"
+#include "device.h"
 #include "crash_dump.h"
 #include "crc.h"
 #include "fw_verify.h"
@@ -45,7 +45,7 @@ static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
     }
 
     const uint32_t image_end = image_base + image_size;
-    const uint32_t code_base = image_base + FW_VECTOR_TABLE_SIZE;
+    const uint32_t code_base = image_base + STM32_VECTOR_TABLE_SIZE;
 
     /* The reset vector must enter Thumb code after the complete vector table. */
     if (!fw_handler_address_valid(reset, code_base, image_end)) {
@@ -53,7 +53,7 @@ static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
     }
 
     /* Every populated exception/IRQ vector must point into this image. */
-    for (uint32_t i = 2U; i < STM32C011_VECTOR_COUNT; i++) {
+    for (uint32_t i = 2U; i < STM32_VECTOR_COUNT; i++) {
         if (isr_vector[i] != 0U &&
             !fw_handler_address_valid(isr_vector[i], code_base, image_end)) {
             return FW_ERR_IVT;

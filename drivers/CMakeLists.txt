@@ -5,11 +5,12 @@ add_library(ll_drivers STATIC
     flash.c
 )
 
-# Public so linkers of ll_drivers see driver headers and the MCU register map.
+# Public so linkers of ll_drivers see driver headers and the device pack.
 target_include_directories(ll_drivers PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/../common
+    ${STM32_DEVICE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../core
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_link_libraries(ll_drivers PUBLIC stm32c011::compile_options)
-add_library(stm32c011::drivers ALIAS ll_drivers)
+target_link_libraries(ll_drivers PUBLIC stm32::compile_options)
+add_library(stm32::drivers ALIAS ll_drivers)

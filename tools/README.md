@@ -14,12 +14,12 @@ Python tooling for the STM32 bare-metal bootloader (uv-managed). Run via
 
 ## Layout names
 
-[layout.py](layout.py) mirrors [common/layout.h](../common/layout.h). Names
+[layout.py](layout.py) mirrors [device/stm32c011xx/layout.h](../device/stm32c011xx/layout.h). Names
 are same as C (`SRAM_*`, `CRASH_DUMP_*`, `FW_FOOTER_SIZE`, ...).
 
 ## Contracts (automated)
 
-- **Layout:** [common/layout.h](../common/layout.h) must match [layout.py](layout.py).
+- **Layout:** [device/stm32c011xx/layout.h](../device/stm32c011xx/layout.h) must match [layout.py](layout.py).
   Enforced by `tests/integration/test_layout_contract.py` and artifact hex/map tests.
 - **Footer size:** `_Static_assert(sizeof(fw_footer_t) == 64)` in C and
   `footer.pack_footer()` in Python.

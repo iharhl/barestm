@@ -9,3 +9,4 @@ MEMORY
 }
 
 INCLUDE sections.ld
+INCLUDE ivt.ld

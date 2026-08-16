@@ -1,13 +1,13 @@
 # Lightweight allocator
 
 This document explains how the opt-in bare-metal allocator works. Source of
-truth: [`malloc.c`](../common/malloc.c) / [`malloc.h`](../common/malloc.h).
+truth: [`malloc.c`](../core/malloc.c) / [`malloc.h`](../core/malloc.h).
 
 
 ## Opting in
 
 ```cmake
-target_link_libraries(my_fw PRIVATE stm32c011::malloc)
+target_link_libraries(my_fw PRIVATE stm32::malloc)
 ```
 
 That pulls in `malloc.c` and `memcpy.c` (`malloc` / `free` / `realloc` /
@@ -26,7 +26,7 @@ RAM layout (simplified):
                                          _sheap              _estack
 ```
 
-- `_sheap` is defined in [`sections.ld`](../common/linker/sections.ld)
+- `_sheap` is defined in [`sections.ld`](../core/linker/sections.ld)
   after `.noinit`.
 - `_estack` is the top of RAM (initial MSP).
 - The allocator treats the usable heap as

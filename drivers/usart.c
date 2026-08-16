@@ -1,4 +1,4 @@
-#include "stm32c011xx.h"
+#include "device.h"
 #include "rcc.h"
 #include "usart.h"
 
@@ -7,6 +7,10 @@
 #define USART_ERROR_CLEAR_MASK \
     (USART_ICR_PECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF)
 #define USART_DEINIT_POLL_LIMIT 100000U
+
+/* PA0/PA1 MODER and PUPDR fields (2 bits per pin). */
+#define CONSOLE_TX_MODE_SHIFT   0U
+#define CONSOLE_RX_MODE_SHIFT   2U
 
 static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
 {
@@ -20,23 +24,13 @@ static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
     }
 }
 
-int usart_init(uint32_t brr)
+int usart_8n1_poll_enable(uint32_t brr)
 {
     if (brr == 0U || brr > 0xFFFFU) {
         return 0;
     }
 
-    rcc_enable_gpioa_clock();
     rcc_enable_usart1_clock();
-
-    /* PA0 TX: AF4 push-pull, no pull. PA1 RX: AF4 with a pull-up. */
-    GPIOA_MODER = (GPIOA_MODER & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
-                  (GPIO_MODER_ALTERNATE << 0) | (GPIO_MODER_ALTERNATE << 2);
-    GPIOA_OTYPER &= ~(GPIOA_PA0_PIN | GPIOA_PA1_PIN);
-    GPIOA_PUPDR = (GPIOA_PUPDR & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
-                  (GPIO_PUPDR_PULLUP << 2);
-    GPIOA_AFRL  = (GPIOA_AFRL & ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK)) |
-                  GPIOA_PA0_AF4 | GPIOA_PA1_AF4;
 
     /* Disable before changing BRR, FIFO, and frame configuration. */
     USART1_CR1 = 0U; /* 8 data bits, no parity, 16x oversampling. */
@@ -62,7 +56,28 @@ int usart_init(uint32_t brr)
     return 1;
 }
 
-void usart_deinit(void)
+int usart_console_init(uint32_t brr)
+{
+    if (brr == 0U || brr > 0xFFFFU) {
+        return 0;
+    }
+
+    rcc_enable_gpioa_clock();
+
+    /* Console wiring: USART1 AF4 on PA0 (TX) / PA1 (RX). */
+    GPIOA_MODER = (GPIOA_MODER & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
+                  (GPIO_MODER_ALTERNATE << CONSOLE_TX_MODE_SHIFT) |
+                  (GPIO_MODER_ALTERNATE << CONSOLE_RX_MODE_SHIFT);
+    GPIOA_OTYPER &= ~(GPIOA_PA0_PIN | GPIOA_PA1_PIN);
+    GPIOA_PUPDR = (GPIOA_PUPDR & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
+                  (GPIO_PUPDR_PULLUP << CONSOLE_RX_MODE_SHIFT);
+    GPIOA_AFRL  = (GPIOA_AFRL & ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK)) |
+                  GPIOA_PA0_AF4 | GPIOA_PA1_AF4;
+
+    return usart_8n1_poll_enable(brr);
+}
+
+void usart_console_deinit(void)
 {
     if ((RCC_APBENR2 & RCC_APBENR2_USART1EN) == 0U) {
         return;
@@ -74,7 +89,8 @@ void usart_deinit(void)
     if ((RCC_IOPENR & RCC_IOPENR_GPIOAEN) != 0U) {
         GPIOA_MODER =
             (GPIOA_MODER & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
-            (GPIO_MODER_ANALOG << 0) | (GPIO_MODER_ANALOG << 2);
+            (GPIO_MODER_ANALOG << CONSOLE_TX_MODE_SHIFT) |
+            (GPIO_MODER_ANALOG << CONSOLE_RX_MODE_SHIFT);
         GPIOA_AFRL &= ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK);
         rcc_disable_gpioa_clock();
     }

@@ -8,8 +8,8 @@ add_executable(stub_fw
     main.c
 )
 
-target_link_libraries(stub_fw PRIVATE stm32c011::firmware)
+target_link_libraries(stub_fw PRIVATE stm32::firmware)
 
-add_flash_target(stub_fw
+stm32_target_image(stub_fw
     FOOTER
 )

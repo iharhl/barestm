@@ -3,13 +3,11 @@
 
 /*
  * Minimal register map for STM32C011F6 (Cortex-M0+).
- * Only the registers needed by the current startup and low-layer drivers are
- * defined. Expand this map as peripherals are added.
+ * Only the registers needed by the current startup and low-layer
+ * drivers are defined.
  */
 
 #include <stdint.h>
-
-#include "layout.h"
 
 /* ------------------------------------------------------------------ */
 /*  Peripheral base addresses                                         */
@@ -144,7 +142,7 @@
 #define GPIO_PUPDR_PULLUP    1U
 #define GPIO_PUPDR_PULLDOWN  2U
 
-/* USART1 TX/RX use AF4 on PA0/PA1. */
+/* PA0 / PA1 AF4 includes USART1. */
 #define GPIOA_PA0_PIN        (1U << 0)
 #define GPIOA_PA1_PIN        (1U << 1)
 #define GPIOA_PA0_MODE_MASK  (3U << 0)

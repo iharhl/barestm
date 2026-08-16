@@ -1,7 +1,7 @@
 /*
  * Host helper for tests/integration/test_layout_contract.py.
  *
- * Compiles against common/layout.h with the host gcc, then prints each layout
+ * Compiles against device/stm32c011xx/layout.h with the host gcc, then prints each layout
  * constant as NAME=decimal so the pytest can compare them to tools/layout.py.
  * That catches C/Python drift without maintaining a hand-written mirror table.
  */

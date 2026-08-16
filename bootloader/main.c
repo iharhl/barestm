@@ -1,4 +1,4 @@
-#include "stm32c011xx.h"
+#include "device.h"
 #include "system.h"
 #include "crash_dump.h"
 #include "rcc.h"
