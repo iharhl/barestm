@@ -1,7 +1,7 @@
 /*
  * Example: firmware without bootloader but with opt-in allocator.
  *
- * Links stm32::firmware_direct + stm32::malloc.
+ * Links barestm::firmware_direct + barestm::malloc.
  * Demonstrates malloc, calloc, realloc, and free. The .noinit
  * variable keeps one result observable in the debugger and prevents
  * the compiler from optimizing the allocations away.

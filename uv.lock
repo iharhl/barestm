@@ -108,7 +108,7 @@ wheels = [
 ]
 
 [[package]]
-name = "stm32-baremetal-tools"
+name = "barestm-tools"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

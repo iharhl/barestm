@@ -12,5 +12,5 @@ target_include_directories(ll_drivers PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_link_libraries(ll_drivers PUBLIC stm32::compile_options)
-add_library(stm32::drivers ALIAS ll_drivers)
+target_link_libraries(ll_drivers PUBLIC barestm::compile_options)
+add_library(barestm::drivers ALIAS ll_drivers)

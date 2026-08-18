@@ -15,7 +15,7 @@ files with an F4/G0 pack unless the reference manual matches.
    - `STM32_JLINK_DEVICE`
    - `STM32_FLASH_BASE`, `STM32_FW_BASE`, `STM32_FLASH_SIZE`,
      `STM32_RAM_SIZE`, `STM32_BL_SIZE`, `STM32_DUMP_RESERVE`
-   - `stm32::compile_options` (`-mcpu=${STM32_CPU} -mthumb` ...)
+   - `barestm::compile_options` (`-mcpu=${STM32_CPU} -mthumb` ...)
 4. Headers:
    - `device.h` - includes `layout.h` + the register map; defines
      `STM32_VECTOR_COUNT` / `STM32_VECTOR_TABLE_SIZE` (must match

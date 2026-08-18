@@ -6,7 +6,7 @@
  * Test firmware - C runtime self-test target for bootloader validation.
  *
  * The bootloader jumps here after verifying the CRC footer. Shared package
- * startup (core/startup.c via stm32::firmware) then copies .data from
+ * startup (core/startup.c via barestm::firmware) then copies .data from
  * flash to RAM and zeroes .bss. main() verifies the result and records the
  * outcome in .noinit variables that startup deliberately leaves untouched.
  *

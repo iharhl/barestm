@@ -1,4 +1,4 @@
-# stm32-baremetal
+# barestm
 
 Bare-metal startup, low-layer drivers, and an optional bootloader for STM32
 (no libc). Pull this tree into another firmware project with a git submodule
@@ -12,11 +12,11 @@ part is a new directory under `device/`. See [docs/porting.md](docs/porting.md).
 
 | Mode | Link | Flash |
 | ---- | ---- | ----- |
-| Direct reset | `stm32::firmware_direct` | Full flash @ `0x08000000`, no bootloader |
-| Bootloader handoff | `stm32::firmware` (+ opt-in bootloader) | 4 KB bootloader @ `0x08000000`, firmware @ `0x08001000` with a CRC footer |
-| Custom layout | `stm32::startup` | Your `MEMORY` map; must `INCLUDE sections.ld` |
+| Direct reset | `barestm::firmware_direct` | Full flash @ `0x08000000`, no bootloader |
+| Bootloader handoff | `barestm::firmware` (+ opt-in bootloader) | 4 KB bootloader @ `0x08000000`, firmware @ `0x08001000` with a CRC footer |
+| Custom layout | `barestm::startup` | Your `MEMORY` map; must `INCLUDE sections.ld` |
 
-Opt-in: `stm32::malloc`, `stm32::drivers`.
+Opt-in: `barestm::malloc`, `barestm::drivers`.
 
 How to wire this from another repo: [docs/consume.md](docs/consume.md).
 Memory map, reset/handoff, and layers: [docs/architecture.md](docs/architecture.md).
@@ -25,12 +25,12 @@ In-tree examples: [example/README.md](example/README.md).
 Minimal handoff consumer:
 
 ```cmake
-set(STM32_BUILD_BOOTLOADER ON CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(stm32-baremetal)
+set(BARESTM_BUILD_BOOTLOADER ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(barestm)
 
 add_executable(app src/main.c)
-target_link_libraries(app PRIVATE stm32::firmware)
-stm32_target_image(app FOOTER)
+target_link_libraries(app PRIVATE barestm::firmware)
+barestm_target_image(app FOOTER)
 ```
 
 Set the ARM toolchain **before** `project()` - [docs/consume.md](docs/consume.md)

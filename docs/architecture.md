@@ -38,11 +38,11 @@ part lands: [porting.md](porting.md#when-adding-another-mcu).
 ```mermaid
 flowchart LR
   subgraph direct [Direct reset]
-    D1["stm32::firmware_direct"] --> Flash0["0x08000000 full flash"]
+    D1["barestm::firmware_direct"] --> Flash0["0x08000000 full flash"]
   end
   subgraph handoff [Bootloader handoff]
     BL["bootloader"] --> FlashBL["0x08000000 4 KB"]
-    FW["stm32::firmware"] --> FlashFW["0x08001000 plus CRC footer"]
+    FW["barestm::firmware"] --> FlashFW["0x08001000 plus CRC footer"]
   end
 ```
 
@@ -79,7 +79,7 @@ Every MEMORY map that defines RAM starts at `0x20000040` so `.data`/`.bss`
 never touch the dump. Constants: [device/stm32c011xx/layout.h](../device/stm32c011xx/layout.h)
 and [tools/layout.py](../tools/layout.py). Allocator: [malloc.md](malloc.md).
 
-Direct-reset (`stm32::firmware_direct`) uses the full 32 KB at `0x08000000`
+Direct-reset (`barestm::firmware_direct`) uses the full 32 KB at `0x08000000`
 and has no footer hole.
 
 ## Reset and handoff

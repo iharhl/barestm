@@ -4,8 +4,8 @@
 /*
  * Lightweight malloc / free / realloc / calloc + memcpy / memset.
  *
- * Link stm32::malloc:
- *     target_link_libraries(my_fw PRIVATE stm32::malloc)
+ * Link barestm::malloc:
+ *     target_link_libraries(my_fw PRIVATE barestm::malloc)
  *
  * 4-byte alignment only; do not use for uint64_t / double on Cortex-M0+.
  * Do not call from interrupt context (PRIMASK is not saved/restored).

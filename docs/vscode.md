@@ -78,8 +78,8 @@ Use **CMake: Build Target** after selecting an ARM configure preset.
 | --- | --- |
 | `bootloader` | Bootloader ELF + `.hex` / `.bin` / padded `_packaged.{bin,hex}` + size report |
 | `stub_fw` | Stub firmware + CRC-packaged `_packaged.{bin,hex}` (`append-footer`) |
-| `direct_fw` | Example: full-flash image (`stm32::firmware_direct`) |
-| `custom_fw` | Example: custom linker + `stm32::startup` |
+| `direct_fw` | Example: full-flash image (`barestm::firmware_direct`) |
+| `custom_fw` | Example: custom linker + `barestm::startup` |
 | `cppcheck` | Project cppcheck custom target |
 | `size` | `arm-none-eabi-size` on bootloader + stub_fw |
 | `flash_bootloader` | J-Link: bootloader @ `0x08000000` |

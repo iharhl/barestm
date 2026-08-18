@@ -8,7 +8,7 @@
 #
 # .debug_* sections are host-only DWARF; they are not loadable and are not
 # counted here. .heap is the NOLOAD region between .noinit and _estack (used
-# when stm32::malloc is linked); it may be 0 for images without a heap.
+# when barestm::malloc is linked); it may be 0 for images without a heap.
 #
 # Usage: size_report.sh <elf> <partition_flash_max> <ram_max> <mcu_flash_max> <dump_reserve>
 

@@ -1,13 +1,13 @@
 # ------------------------------------------------------------------------------
-# Reusable STM32 startup package
+# Reusable barestm startup package
 #
 # External firmware consumers FetchContent this repository and link one of:
-#   stm32::firmware        - bootloader handoff
-#   stm32::firmware_direct - direct-reset layout
-#   stm32::startup         - vectors/C runtime/isr_reset + crash dump
+#   barestm::firmware        - bootloader handoff
+#   barestm::firmware_direct - direct-reset layout
+#   barestm::startup         - vectors/C runtime/isr_reset + crash dump
 #                            (custom linker)
-#   stm32::malloc          - opt-in allocator + freestanding memcpy/memset
-#   stm32::drivers         - low-layer peripherals
+#   barestm::malloc          - opt-in allocator + freestanding memcpy/memset
+#   barestm::drivers         - low-layer peripherals
 #
 # Optional USART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
@@ -52,15 +52,15 @@ if(STARTUP_USART_BRR LESS 1 OR STARTUP_USART_BRR GREATER 65535)
         "${STARTUP_USART_CLOCK_HZ} Hz / ${STARTUP_USART_BAUD_RATE} baud")
 endif()
 
-set(_STM32_CORE_LINKER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/linker)
+set(_BARESTM_CORE_LINKER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/linker)
 
 # ------------------------------------------------------------------------------
-# stm32::startup - vectors, isr_reset, C runtime, crash dump
+# barestm::startup - vectors, isr_reset, C runtime, crash dump
 # ------------------------------------------------------------------------------
-add_library(stm32_startup INTERFACE)
-add_library(stm32::startup ALIAS stm32_startup)
+add_library(barestm_startup INTERFACE)
+add_library(barestm::startup ALIAS barestm_startup)
 
-target_sources(stm32_startup INTERFACE
+target_sources(barestm_startup INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/startup.c
     ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump.c
     ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump_entry.c
@@ -68,16 +68,16 @@ target_sources(stm32_startup INTERFACE
     ${STM32_DEVICE_DIR}/vectors.c
 )
 if(CRASH_DUMP_UART_ENABLE)
-    target_sources(stm32_startup INTERFACE
+    target_sources(barestm_startup INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump_uart.c
     )
 endif()
-target_include_directories(stm32_startup INTERFACE
+target_include_directories(barestm_startup INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${STM32_DEVICE_DIR}
 )
-target_link_libraries(stm32_startup INTERFACE stm32::compile_options)
-target_compile_definitions(stm32_startup INTERFACE
+target_link_libraries(barestm_startup INTERFACE barestm::compile_options)
+target_compile_definitions(barestm_startup INTERFACE
     CRASH_DUMP_UART_ENABLE=$<BOOL:${CRASH_DUMP_UART_ENABLE}>
     STARTUP_USART_BRR=${STARTUP_USART_BRR}U
     STARTUP_USART_POLL_LIMIT=${STARTUP_USART_POLL_LIMIT}U
@@ -85,39 +85,39 @@ target_compile_definitions(stm32_startup INTERFACE
 
 # Crash-dump UART pulls the USART driver into every startup consumer.
 if(CRASH_DUMP_UART_ENABLE)
-    target_link_libraries(stm32_startup INTERFACE stm32::drivers)
+    target_link_libraries(barestm_startup INTERFACE barestm::drivers)
 endif()
 
 # ------------------------------------------------------------------------------
-# stm32::malloc - lightweight allocator (opt-in)
+# barestm::malloc - lightweight allocator (opt-in)
 # ------------------------------------------------------------------------------
 set(MALLOC_STACK_MARGIN 256 CACHE STRING "Stack margin above heap (bytes)")
 
-add_library(stm32_malloc INTERFACE)
-add_library(stm32::malloc ALIAS stm32_malloc)
+add_library(barestm_malloc INTERFACE)
+add_library(barestm::malloc ALIAS barestm_malloc)
 
-target_sources(stm32_malloc INTERFACE
+target_sources(barestm_malloc INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/malloc.c
     ${CMAKE_CURRENT_SOURCE_DIR}/memcpy.c
 )
-target_include_directories(stm32_malloc INTERFACE
+target_include_directories(barestm_malloc INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${STM32_DEVICE_DIR}
 )
-target_link_libraries(stm32_malloc INTERFACE stm32::compile_options)
-target_compile_definitions(stm32_malloc INTERFACE
+target_link_libraries(barestm_malloc INTERFACE barestm::compile_options)
+target_compile_definitions(barestm_malloc INTERFACE
     MALLOC_STACK_MARGIN=${MALLOC_STACK_MARGIN}U
 )
 
 # ------------------------------------------------------------------------------
-# stm32::firmware - handoff layout (after the bootloader)
+# barestm::firmware - handoff layout (after the bootloader)
 # ------------------------------------------------------------------------------
-add_library(stm32_firmware INTERFACE)
-add_library(stm32::firmware ALIAS stm32_firmware)
-target_link_libraries(stm32_firmware INTERFACE stm32_startup)
-target_link_options(stm32_firmware INTERFACE
+add_library(barestm_firmware INTERFACE)
+add_library(barestm::firmware ALIAS barestm_firmware)
+target_link_libraries(barestm_firmware INTERFACE barestm_startup)
+target_link_options(barestm_firmware INTERFACE
     -T ${STM32_DEVICE_LINKER_DIR}/handoff.ld
-    -L${_STM32_CORE_LINKER_DIR}
+    -L${_BARESTM_CORE_LINKER_DIR}
     -L${STM32_DEVICE_LINKER_DIR}
     -Wl,--gc-sections
     -Wl,--print-memory-usage
@@ -125,14 +125,14 @@ target_link_options(stm32_firmware INTERFACE
 )
 
 # ------------------------------------------------------------------------------
-# stm32::firmware_direct - full flash, no bootloader
+# barestm::firmware_direct - full flash, no bootloader
 # ------------------------------------------------------------------------------
-add_library(stm32_firmware_direct INTERFACE)
-add_library(stm32::firmware_direct ALIAS stm32_firmware_direct)
-target_link_libraries(stm32_firmware_direct INTERFACE stm32_startup)
-target_link_options(stm32_firmware_direct INTERFACE
+add_library(barestm_firmware_direct INTERFACE)
+add_library(barestm::firmware_direct ALIAS barestm_firmware_direct)
+target_link_libraries(barestm_firmware_direct INTERFACE barestm_startup)
+target_link_options(barestm_firmware_direct INTERFACE
     -T ${STM32_DEVICE_LINKER_DIR}/direct.ld
-    -L${_STM32_CORE_LINKER_DIR}
+    -L${_BARESTM_CORE_LINKER_DIR}
     -L${STM32_DEVICE_LINKER_DIR}
     -Wl,--gc-sections
     -Wl,--print-memory-usage

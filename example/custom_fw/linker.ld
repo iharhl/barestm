@@ -1,4 +1,4 @@
-/* Example: bring-your-own MEMORY map for stm32::startup.
+/* Example: bring-your-own MEMORY map for barestm::startup.
  *
  * Change ORIGIN/LENGTH to match your partition. The crash-dump RAM reserve
  * is carved from RAM. Shared section layout (isr_vector, .text, .data, .bss,

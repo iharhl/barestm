@@ -1,7 +1,7 @@
 /*
  * Shared Cortex-M startup: C runtime, isr_reset, and core exception aliases.
  *
- * Images link this object via stm32::startup (or the firmware layout
+ * Images link this object via barestm::startup (or the firmware layout
  * targets) and only need to define main() plus any IRQ handlers they
  * want to override. The device vector table lives in the selected
  * device pack (device/<part>/vectors.c).

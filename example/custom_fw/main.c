@@ -1,9 +1,9 @@
 /*
- * Example: stm32::startup with a consumer-owned linker script.
+ * Example: barestm::startup with a consumer-owned linker script.
  *
  * The package supplies the vector table, isr_reset, C runtime, and crash
  * dump. FLASH/RAM layout comes from this directory's linker.ld (passed to
- * stm32_target_image), not from stm32::firmware{,_direct}.
+ * barestm_target_image), not from barestm::firmware{,_direct}.
  */
 
 #include "system.h"

@@ -4,23 +4,23 @@ cmake_minimum_required(VERSION 3.20)
 # get the reusable package targets without the analyzers, uv-dependent tests,
 # etc.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    set(STM32_BAREMETAL_IS_TOP_LEVEL TRUE)
+    set(BARESTM_IS_TOP_LEVEL TRUE)
 else()
-    set(STM32_BAREMETAL_IS_TOP_LEVEL FALSE)
+    set(BARESTM_IS_TOP_LEVEL FALSE)
 endif()
 
 # Host Unity tests from the repo root: cmake --preset host-tests
 # (sets HOST_TESTS=ON). Ignored when this tree is not top-level.
 option(HOST_TESTS
        "Configure host Unity unit tests instead of the ARM firmware tree" OFF)
-if(HOST_TESTS AND STM32_BAREMETAL_IS_TOP_LEVEL)
-    project(stm32-baremetal-host-tests C)
+if(HOST_TESTS AND BARESTM_IS_TOP_LEVEL)
+    project(barestm-host-tests C)
     enable_testing()
     add_subdirectory(tests)
     return()
 endif()
 
-project(stm32-baremetal C ASM)
+project(barestm C ASM)
 
 # Always export compile_commands.json for clangd and static analysis tools
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -38,7 +38,7 @@ if(NOT STM32_DEVICE IN_LIST _STM32_KNOWN_DEVICES)
 endif()
 include(${CMAKE_CURRENT_SOURCE_DIR}/device/${STM32_DEVICE}/device.cmake)
 
-# Defines stm32_target_image() and stm32_add_bootloader()
+# Defines barestm_target_image() and barestm_add_bootloader()
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/target.cmake)
 
 add_subdirectory(drivers)
@@ -46,10 +46,10 @@ add_subdirectory(core)
 
 # FetchContent / add_subdirectory: library-only unless the consumer opts in.
 # This repo as CMake root always builds the bootloader.
-if(NOT STM32_BAREMETAL_IS_TOP_LEVEL)
-    option(STM32_BUILD_BOOTLOADER
+if(NOT BARESTM_IS_TOP_LEVEL)
+    option(BARESTM_BUILD_BOOTLOADER
            "Build the packaged bootloader executable" OFF)
-    if(STM32_BUILD_BOOTLOADER)
+    if(BARESTM_BUILD_BOOTLOADER)
         add_subdirectory(bootloader)
     endif()
     return()

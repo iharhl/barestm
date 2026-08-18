@@ -7,7 +7,7 @@ truth: [`malloc.c`](../core/malloc.c) / [`malloc.h`](../core/malloc.h).
 ## Opting in
 
 ```cmake
-target_link_libraries(my_fw PRIVATE stm32::malloc)
+target_link_libraries(my_fw PRIVATE barestm::malloc)
 ```
 
 That pulls in `malloc.c` and `memcpy.c` (`malloc` / `free` / `realloc` /
