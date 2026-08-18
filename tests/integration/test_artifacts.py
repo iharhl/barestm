@@ -91,6 +91,34 @@ def test_fw_hex_matches_bin(fw_hex: IntelHex, fw_bin: bytes) -> None:
     assert not mismatches, f"hex/bin differ at: {mismatches[:5]}"
 
 
+def test_bootloader_packaged_hex_matches_bin(
+    bl_packaged_hex: IntelHex,
+    bootloader_packaged: bytes,
+) -> None:
+    assert bl_packaged_hex.addresses(), "bootloader_packaged.hex is empty"
+    out_of_range = [a for a in bl_packaged_hex.addresses()
+                    if not (BL_BASE <= a < BL_BASE + BL_SIZE)]
+    assert not out_of_range, f"addresses outside partition: {out_of_range[:5]}"
+    mismatches = _mismatches(bl_packaged_hex, bootloader_packaged, BL_BASE)
+    assert not mismatches, f"packaged hex/bin differ at: {mismatches[:5]}"
+    assert (BL_BASE + BL_SIZE - 1) in bl_packaged_hex.addresses()
+
+
+def test_fw_packaged_hex_matches_bin(
+    fw_packaged_hex: IntelHex,
+    fw_bin: bytes,
+) -> None:
+    assert fw_packaged_hex.addresses(), "stub_fw_packaged.hex is empty"
+    out_of_range = [a for a in fw_packaged_hex.addresses()
+                    if not (FW_BASE <= a < FW_END)]
+    assert not out_of_range, f"addresses outside firmware region: {out_of_range[:5]}"
+    mismatches = _mismatches(fw_packaged_hex, fw_bin, FW_BASE)
+    assert not mismatches, f"packaged hex/bin differ at: {mismatches[:5]}"
+    missing_footer = [a for a in range(FW_FOOTER, FW_END)
+                      if a not in fw_packaged_hex.addresses()]
+    assert not missing_footer, f"footer missing from packaged hex: {missing_footer[:5]}"
+
+
 # ------------------------------------------------------------------------------
 # Vector table
 # ------------------------------------------------------------------------------

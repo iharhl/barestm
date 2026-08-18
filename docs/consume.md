@@ -113,7 +113,11 @@ Pin `GIT_TAG` to a commit SHA until tagged releases exist.
 | `stm32::drivers` | USART, RCC, FLASH, CRC |
 
 `stm32_target_image(<name> [LINKER_SCRIPT ...] [FOOTER] [PAD_TO ...] [DISASM] [SIZE_REPORT ...])`
-is always available. It writes `.hex` / `.bin` next to the ELF.
+is always available. It writes `.hex` / `.bin` next to the ELF (from the
+ELF VMAs). `PAD_TO` / `FOOTER` also write `_packaged.bin` and
+`_packaged.hex` (`PAD_TO` at `STM32_FLASH_BASE`, `FOOTER` at
+`STM32_FW_BASE`). Use the packaged hex to program a debugger; the ELF hex
+does not include padding or the CRC footer.
 
 `FOOTER` runs `uv run --frozen --project <this-repo> append-footer`. The
 consumer needs [uv](https://docs.astral.sh/uv/) on `PATH`; it uses this

@@ -49,6 +49,16 @@ def fw_hex(arm_build_dir: Path) -> IntelHex:
 
 
 @pytest.fixture(scope="session")
+def bl_packaged_hex(arm_build_dir: Path) -> IntelHex:
+    return IntelHex(str(arm_build_dir / "bootloader" / "bootloader_packaged.hex"))
+
+
+@pytest.fixture(scope="session")
+def fw_packaged_hex(arm_build_dir: Path) -> IntelHex:
+    return IntelHex(str(arm_build_dir / "tests" / "stub_fw" / "stub_fw_packaged.hex"))
+
+
+@pytest.fixture(scope="session")
 def bootloader_map(arm_build_dir: Path) -> str:
     return (arm_build_dir / "bootloader" / "bootloader.map").read_text()
 

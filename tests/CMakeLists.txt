@@ -10,8 +10,8 @@ cmake_minimum_required(VERSION 3.20)
 # Firmware presets cross-compile with cmake/toolchain.cmake; these runners use
 # the host compiler.
 # ------------------------------------------------------------------------------
-# Keep executables at build/host-tests/ (not build/host-tests/tests/) for
-# stable VS Code launch.json paths under the root host-tests preset.
+# Keep executables at build/host-tests/ (not build/host-tests/tests/) so
+# ctest and CMake Tools see them at a stable path under the host-tests preset.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}")

@@ -6,16 +6,18 @@
 #
 #   stm32_target_image(<target>
 #       [LINKER_SCRIPT <path.ld>]  # optional if a package INTERFACE already -T
-#       [PAD_TO <bytes>]     # objcopy --pad-to -> <target>_packaged.bin
-#       [FOOTER]             # uv run append-footer -> <target>_packaged.bin
+#       [PAD_TO <bytes>]     # pad .bin to this size -> <target>_packaged.{bin,hex}
+#                            # hex VMA is STM32_FLASH_BASE (bootloader)
+#       [FOOTER]             # append-footer -> <target>_packaged.{bin,hex}
+#                            # hex VMA is STM32_FW_BASE (handoff firmware)
 #       [DISASM]             # objdump -S -d -> <target>.dis
 #       [SIZE_REPORT <flash_partition_bytes>]  # cmake/size_report.sh after link
 #   )
 #
 #   stm32_add_bootloader(<name>)
 #
-# Sets linker options (map, --gc-sections, --print-memory-usage, -nostdlib,
-# optional -T) and a POST_BUILD step for .hex/.bin (and optional packaging).
+# Sets linker options and a POST_BUILD step for .hex/.bin (and optional
+# packaging to _packaged.bin / _packaged.hex).
 # PAD_TO and FOOTER are mutually exclusive packaging modes.
 # ------------------------------------------------------------------------------
 
@@ -103,20 +105,30 @@ function(stm32_target_image target)
     )
 
     if(ARG_PAD_TO)
+        set(_pack_origin ${STM32_FLASH_BASE})
         list(APPEND _post_cmds
             COMMAND ${ARM_OBJCOPY} -I binary -O binary --gap-fill 0xFF
                     --pad-to ${ARG_PAD_TO}
                     ${_dir}/${_base}.bin ${_dir}/${_base}_packaged.bin
         )
-    endif()
-
-    if(ARG_FOOTER)
+    elseif(ARG_FOOTER)
+        set(_pack_origin ${STM32_FW_BASE})
         find_program(UV uv REQUIRED)
         list(APPEND _post_cmds
             COMMAND ${UV} run --frozen --quiet --project ${STM32_PACKAGE_ROOT}
                     append-footer
                     ${_dir}/${_base}.bin
                     ${_dir}/${_base}_packaged.bin
+        )
+    endif()
+
+    # Packaged .bin has no VMA. Emit ihex so GDB / Cortex-Debug can load it.
+    if(ARG_PAD_TO OR ARG_FOOTER)
+        list(APPEND _post_cmds
+            COMMAND ${ARM_OBJCOPY} -I binary -O ihex
+                    --change-addresses ${_pack_origin}
+                    ${_dir}/${_base}_packaged.bin
+                    ${_dir}/${_base}_packaged.hex
         )
     endif()
 

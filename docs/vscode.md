@@ -20,7 +20,7 @@ One-time: `uv sync` at the repo root.
 | --- | --- |
 | **CMake Tools** | Pick configure preset, Build, Build Target, Test, Run Workflow |
 | **Tasks** (`Run Task`) | Preset picker builds, flash/erase/cppcheck/size, host tests, Test All |
-| **Run and Debug** | Host LLDB unit tests; J-Link bootloader / stub_fw |
+| **Run and Debug** | J-Link bootloader / stub_fw (Cortex-Debug) |
 | **CLI** | Same preset names (`cmake --preset ...`, `cmake --workflow ...`) |
 
 Build trees:
@@ -34,8 +34,7 @@ Build trees:
 | `arm-gcc-release-diag` | `build/release-diag/` |
 | `host-tests` | `build/host-tests/` |
 
-Debug launch configs always use `build/debug/` (ARM) and `build/host-tests/`
-(host).
+On-target debug launch configs always use `build/debug/`.
 
 ---
 
@@ -77,8 +76,8 @@ Use **CMake: Build Target** after selecting an ARM configure preset.
 
 | Target | What it does |
 | --- | --- |
-| `bootloader` | Bootloader ELF + `.hex` / `.bin` / padded packaged bin + size report |
-| `stub_fw` | Stub firmware + CRC-packaged bin (`append-footer`) |
+| `bootloader` | Bootloader ELF + `.hex` / `.bin` / padded `_packaged.{bin,hex}` + size report |
+| `stub_fw` | Stub firmware + CRC-packaged `_packaged.{bin,hex}` (`append-footer`) |
 | `direct_fw` | Example: full-flash image (`stm32::firmware_direct`) |
 | `custom_fw` | Example: custom linker + `stm32::startup` |
 | `cppcheck` | Project cppcheck custom target |
@@ -109,11 +108,12 @@ for a preset.
 | Task | Prompts | Effect |
 | --- | --- | --- |
 | **ARM: Build** | ARM preset (5 options) | `cmake --preset ... && cmake --build --preset ...` |
-| **ARM: Build (debug)** | - | Fixed `arm-gcc-debug` (used by Cortex-Debug preLaunch) |
+| **ARM: Build (debug)** | - | Fixed `arm-gcc-debug` (Cortex-Debug preLaunch) |
 | **ARM: Test** | debug or release | Configure + build + integration tests for that preset |
 | **ARM: Cppcheck** | - | Builds debug, then runs `cppcheck` |
 | **ARM: Size report** | - | Builds debug, then runs size report |
 | **ARM: Flash all (J-Link)** | - | Builds debug, then `--target flash_all` |
+| **ARM: Flash bootloader (J-Link)** | - | Builds debug, then `--target flash_bootloader` |
 | **ARM: Erase (J-Link)** | - | `--target erase` on debug tree (no rebuild) |
 | **Host: Build (unit tests)** | - | Root `host-tests` configure + build |
 | **Host: Test (unit)** | - | Builds host tests, then `ctest --preset host-tests` |
@@ -127,19 +127,15 @@ There is no Task for every preset or for `direct_fw` / `custom_fw`. Use
 
 ## Run and Debug
 
-Panel: Run and Debug -> pick a configuration -> Start.
+Panel: Run and Debug -> pick a configuration -> Start. Needs Cortex-Debug
+and a J-Link. Reset always enters the bootloader at `0x08000000`; stub
+`main` runs only after verify + jump.
 
-| Configuration | Builds | Binary |
-| --- | --- | --- |
-| Debug fw_verify_test | Host: Build (unit tests) | `build/host-tests/fw_verify_test` |
-| Debug crash_dump_test | Host: Build (unit tests) | `build/host-tests/crash_dump_test` |
-| Debug crash_dump_uart_test | Host: Build (unit tests) | `build/host-tests/crash_dump_uart_test` |
-| Debug malloc_test | Host: Build (unit tests) | `build/host-tests/malloc_test` |
-| Debug crc_contract_test | Host: Build (unit tests) | `build/host-tests/crc_contract_test` |
-| Debug bootloader (J-Link) | ARM: Build (debug) | `build/debug/bootloader/bootloader.elf` |
-| Debug stub_fw (J-Link) | ARM: Build (debug) | `build/debug/tests/stub_fw/stub_fw.elf` |
-
-Host configs use LLDB. On-target configs need Cortex-Debug + J-Link hardware.
+| Configuration | Programs | Stops at | Symbols |
+| --- | --- | --- | --- |
+| **Debug stub_fw via bootloader (J-Link)** | both `_packaged.hex` | stub `main` | both ELFs |
+| **Debug bootloader (J-Link)** | bootloader `_packaged.hex` only | bootloader `main` | both ELFs |
+| **Attach (J-Link)** | nothing (no reset) | wherever the core is | both ELFs |
 
 To step with `-O0`, build **arm-gcc-debug-o0** via Tasks/CMake Tools, then
 point a custom launch config at `build/debug-o0/...` (stock configs stay on
@@ -158,12 +154,14 @@ point a custom launch config at `build/debug-o0/...` (stock configs stay on
 | Host unit tests | Task **Host: Test (unit)**, or preset Host Unit Tests + Test, or workflow `host-tests` |
 | Everything testable | Task **Test All (ARM + Host)** |
 | Flash bootloader + stub | Task **ARM: Flash all (J-Link)** (or Build Target `flash_all`) |
-| Flash one image | Build Target `flash_bootloader` or `flash_fw` |
+| Flash bootloader only | Task **ARM: Flash bootloader (J-Link)** (or Build Target `flash_bootloader`) |
+| Flash firmware only | CMake Tools -> **Build Target** -> `flash_fw` |
 | Erase chip | Task **ARM: Erase (J-Link)** |
 | Size / cppcheck | Matching ARM Tasks (debug tree) or Build Target |
 | Format C files | Task **Format: clang-format** |
-| Debug a host test | Run and Debug -> matching **Debug ..._test** |
-| Debug on hardware | Run and Debug -> **Debug bootloader / stub_fw (J-Link)** |
+| Debug stub firmware | Run and Debug -> **Debug stub_fw via bootloader (J-Link)** |
+| Debug bootloader | Run and Debug -> **Debug bootloader (J-Link)** |
+| Inspect a running chip | Run and Debug -> **Attach (J-Link)** |
 | Diag UART image | Preset `arm-gcc-debug-diag` or `arm-gcc-release-diag`, then Build (workflow `arm-debug-diag` skips tests) |
 
 ---

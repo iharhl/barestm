@@ -214,13 +214,6 @@
 #define SCB_ICSR_PENDSVCLR (1U << 27) /* Clear PendSV pending  */
 
 /* ------------------------------------------------------------------ */
-/*  Core Debug                                                        */
-/* ------------------------------------------------------------------ */
-/* Present on Cortex-M0+; used to detect an attached debugger. */
-#define DHCSR              (*(volatile uint32_t *)(SCB_BASE + 0xDF0))
-#define DHCSR_C_DEBUGEN    (1U << 0) /* Halting debug enabled  */
-
-/* ------------------------------------------------------------------ */
 /*  SysTick - 24-bit system tick timer                                */
 /* ------------------------------------------------------------------ */
 #define SYST_CSR           (*(volatile uint32_t *)(SYSTICK_BASE + 0x00))

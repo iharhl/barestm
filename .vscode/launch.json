@@ -2,44 +2,31 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Debug fw_verify_test",
-            "type": "lldb",
+            "name": "Debug stub_fw via bootloader (J-Link)",
+            "type": "cortex-debug",
             "request": "launch",
-            "program": "${workspaceFolder}/build/host-tests/fw_verify_test",
             "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Host: Build (unit tests)"
-        },
-        {
-            "name": "Debug crash_dump_test",
-            "type": "lldb",
-            "request": "launch",
-            "program": "${workspaceFolder}/build/host-tests/crash_dump_test",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Host: Build (unit tests)"
-        },
-        {
-            "name": "Debug crash_dump_uart_test",
-            "type": "lldb",
-            "request": "launch",
-            "program": "${workspaceFolder}/build/host-tests/crash_dump_uart_test",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Host: Build (unit tests)"
-        },
-        {
-            "name": "Debug malloc_test",
-            "type": "lldb",
-            "request": "launch",
-            "program": "${workspaceFolder}/build/host-tests/malloc_test",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Host: Build (unit tests)"
-        },
-        {
-            "name": "Debug crc_contract_test",
-            "type": "lldb",
-            "request": "launch",
-            "program": "${workspaceFolder}/build/host-tests/crc_contract_test",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Host: Build (unit tests)"
+            "executable": "${workspaceFolder}/build/debug/tests/stub_fw/stub_fw.elf",
+            "servertype": "jlink",
+            "device": "STM32C011F6",
+            "interface": "swd",
+            "runToEntryPoint": "main",
+            "loadFiles": [
+                "${workspaceFolder}/build/debug/bootloader/bootloader_packaged.hex",
+                "${workspaceFolder}/build/debug/tests/stub_fw/stub_fw_packaged.hex"
+            ],
+            "symbolFiles": [
+                {
+                    "file": "${workspaceFolder}/build/debug/tests/stub_fw/stub_fw.elf"
+                },
+                {
+                    "file": "${workspaceFolder}/build/debug/bootloader/bootloader.elf"
+                }
+            ],
+            "preLaunchCommands": [
+                "set multiple-symbols all"
+            ],
+            "preLaunchTask": "ARM: Build (debug)"
         },
         {
             "name": "Debug bootloader (J-Link)",
@@ -51,19 +38,42 @@
             "device": "STM32C011F6",
             "interface": "swd",
             "runToEntryPoint": "main",
+            "loadFiles": [
+                "${workspaceFolder}/build/debug/bootloader/bootloader_packaged.hex"
+            ],
+            "symbolFiles": [
+                {
+                    "file": "${workspaceFolder}/build/debug/bootloader/bootloader.elf"
+                },
+                {
+                    "file": "${workspaceFolder}/build/debug/tests/stub_fw/stub_fw.elf"
+                }
+            ],
+            "preLaunchCommands": [
+                "set multiple-symbols all"
+            ],
             "preLaunchTask": "ARM: Build (debug)"
         },
         {
-            "name": "Debug stub_fw (J-Link)",
+            "name": "Attach (J-Link)",
             "type": "cortex-debug",
-            "request": "launch",
+            "request": "attach",
             "cwd": "${workspaceFolder}",
-            "executable": "${workspaceFolder}/build/debug/tests/stub_fw/stub_fw.elf",
+            "executable": "${workspaceFolder}/build/debug/bootloader/bootloader.elf",
             "servertype": "jlink",
             "device": "STM32C011F6",
             "interface": "swd",
-            "runToEntryPoint": "main",
-            "preLaunchTask": "ARM: Build (debug)"
+            "symbolFiles": [
+                {
+                    "file": "${workspaceFolder}/build/debug/bootloader/bootloader.elf"
+                },
+                {
+                    "file": "${workspaceFolder}/build/debug/tests/stub_fw/stub_fw.elf"
+                }
+            ],
+            "preAttachCommands": [
+                "set multiple-symbols all"
+            ]
         }
     ]
 }

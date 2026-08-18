@@ -46,6 +46,10 @@ in `startup.h`; vector count and the IRQ table live in the pack).
 Cortex-M3/M4 also need a wider NVIC loop in `fw_jump.c` and a different
 exception frame in `crash_dump_entry.c`.
 
+Improvement: update `system_halt()` to trigger `bkpt` if adding v7-M / v8-M
+Mainline (these have software-visible DHCSR); ARMv6-M and v8-M Baseline
+stay `wfi` only.
+
 ## When adding another MCU
 
 Do these before treating a second pack as done. They are unnecessary while

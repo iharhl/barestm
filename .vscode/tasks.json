@@ -72,6 +72,13 @@
             "presentation": { "reveal": "always", "panel": "shared" }
         },
         {
+            "label": "ARM: Flash bootloader (J-Link)",
+            "type": "shell",
+            "command": "cmake --build --preset arm-gcc-debug --target flash_bootloader",
+            "dependsOn": ["ARM: Build (debug)"],
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
             "label": "ARM: Erase (J-Link)",
             "type": "shell",
             "command": "cmake --build --preset arm-gcc-debug --target erase",
