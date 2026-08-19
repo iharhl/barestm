@@ -5,9 +5,9 @@ It is written for someone who has not sat through the planning. If you
 need the API, start-up sequence, and pictures, use [rtos.md](rtos.md).
 
 **Where things stand.** Firmware can link `barestm::rtos_preempt` today.
-A second product, `barestm::rtos_calendar`, is planned and has no code
-yet. This tree does not vendor FreeRTOS or RTX. One firmware image
-runs one scheduler, not both.
+`barestm::rtos_calendar` is the next target and has no code yet. This
+tree does not vendor FreeRTOS or RTX. One firmware image runs one
+scheduler.
 
 ## Why a kernel at all
 
@@ -17,37 +17,37 @@ lot of C0 firmware, and it costs no extra RAM. Use that until it hurts.
 The kernel is for concurrent blocking waits. A control task that must
 wake on a UART byte *or* a 10 ms timeout *or* a button, while a
 background task still runs, is ugly as hand-written state machines.
-Several periodic jobs with different periods go the same way.
+A 1 ms control loop next to a 100 ms LED blinker goes the same way.
 
-Hard real-time here means the worst-case wait is known and small enough,
-not "the OS can interrupt people." Task-level work on this chip is the
-hundreds of microseconds to milliseconds class. Deadlines of tens of
-microseconds still belong in interrupts. The kernel's job is to keep
-task waits bounded: static tasks, no heap on that path, short ISRs that
-only wake someone, mutexes that cannot invert priorities.
+Hard real-time here means the worst-case wait is known and small enough.
+Task-level work on this chip is the hundreds of microseconds to
+milliseconds class. Deadlines of tens of microseconds still belong in
+interrupts. The kernel keeps task waits bounded with static tasks, no
+heap on that path, short ISRs that only wake someone, and mutexes that
+cannot invert priorities.
 
 ## Why write it here
 
 FreeRTOS, RTX, and CMSIS-RTOS fight `-nostdlib`, the coding rules, and
-6 KB RAM. Opt-in is a CMake link, the same shape as malloc. Firmware
-that does not link `barestm::rtos_preempt` keeps the weak `isr_pendsv`
-and `isr_systick` halt aliases in `core/startup.c` and behaves as it
-does today.
+6 KB RAM. Opt-in is a CMake link, like malloc. Firmware that does not
+link `barestm::rtos_preempt` keeps the weak `isr_pendsv` and
+`isr_systick` halt aliases in `core/startup.c` and behaves as it does
+today.
 
 ## What the chip forces
 
 STM32C011F6: Cortex-M0+, 32 KB flash, 6 KB SRAM, 12 MHz reset clock.
 No memory protection unit. No BASEPRI.
 
-BASEPRI is the usual Cortex-M trick for "mask interrupts below this
-priority, leave the urgent ones running." M0+ does not have it. A
-kernel critical section therefore masks **all** normal interrupts
-through PRIMASK. NMI and HardFault still run.
+On Cortex-M3 and up, BASEPRI masks interrupts below a threshold and
+leaves urgent ones running. M0+ does not have it. A kernel critical
+section masks all normal interrupts through PRIMASK. NMI and HardFault
+still run.
 
-RAM is what actually limits the design. Each stackful task wants
-256-512 B if the function does real work. Three or four of those eat a
-third to half of SRAM. The 16-task cap later in this file is headroom.
-How many stacks you create is still a RAM decision.
+RAM limits the design. Each stackful task wants 256-512 B if the
+function does real work. Three or four of those eat a third to half of
+SRAM. The 16-task cap later in this file is an array bound. How many
+stacks you create is still a RAM decision.
 
 [`irq_enable()`](../core/interrupts.h) is a raw `cpsie i`. It always
 unmasks. The allocator already depends on that. Kernel locks save and
@@ -58,14 +58,13 @@ a separate product.
 There is no MPU, so a task that runs off the end of its stack can smash
 neighbouring `.bss`. v1 fills each stack with `0xA5` and checks the
 bottom word plus the saved PSP on every switch. That catches overflow
-earlier. It is not protection.
+earlier. Neighbouring `.bss` is still writable until then.
 
 ## Two kinds of scheduler
 
-A scheduler is a policy for "who runs now." Two honest policies showed
-up. They are different products, not modes of one kernel. Both would
-own SysTick and the answer to "who runs," so they cannot share an
-image. Firmware links the one it wants.
+Two policies showed up. They are different products. Both would own
+SysTick and who runs, so they cannot share an image. Firmware links
+the one it wants.
 
 ```mermaid
 flowchart LR
@@ -77,7 +76,7 @@ flowchart LR
 
 **Preemptive, fixed priority.** The CPU always runs the most urgent
 task that is ready. A tick or a device IRQ can steal the CPU the
-moment a more urgent task wakes. "Hard" vs "background" is not a second
+moment a more urgent task wakes. Hard and background work share that
 scheduler. Hard work gets a more urgent priority number and, if you
 want, a CPU budget. Background work gets a worse number and
 `budget_ticks == 0`.
@@ -99,7 +98,7 @@ every 10 ms cycle:
 Each slot is a function that runs and returns. One stack. No pause
 inside a slot. Expected runtime is the slot width. Overrun uses the
 same miss hook as the preemptive kernel. Awkward for "wake me when this
-UART byte arrives": the ISR stashes data, the slot processes it later.
+UART byte arrives." The ISR stashes data, the slot processes it later.
 
 This is the next product, `barestm::rtos_calendar`. No code yet. Own
 headers when it exists, so calendar apps do not include preemptive-only
@@ -110,58 +109,57 @@ call `yield()`. Small, and familiar if you come from Arduino loops.
 One busy `for(;;)` that never yields blows every other wait. There is
 no MPU to contain that task, and killing it is unsafe. See deadline
 miss below. A cooperative product is still worth building. It should
-be a timetable, not willpower. That is the calendar, not a `yield()`
-API on the preemptive kernel.
+be a timetable. Build the calendar for that. Leave `yield()` off the
+preemptive kernel.
 
 **Hybrid.** Hard tasks preempt, and a calendar runs in the leftover
 time. On paper you get both. The timetable is only true when nothing
-urgent is running. Slot "2.0-3.0 ms comms" might start at 4 ms. Slot
-budgets go soft, and you still have two owners of SysTick. One image,
-one policy.
+urgent is running. Slot "2.0-3.0 ms comms" might start at 4 ms, and you
+still have two owners of SysTick. One image, one policy.
 
 Calendar slots, when that target is built, are call-and-return on MSP.
 Stackful slots that pause and resume would be a second preemptive
-kernel with a prettier API, and 6 KB cannot afford a PSP stack per slot
-if the selling point is a cheap timetable.
+kernel, and 6 KB cannot afford a PSP stack per slot if the point of
+calendar is one stack.
 
 ## Where it lives in the tree
 
-The kernel is optional firmware, not part of boot. The bootloader and
+The kernel is optional firmware. The bootloader and
 `tests/stub_fw` stay kernel-free. [`fw_jump()`](../bootloader/fw_jump.c)
 already stops SysTick and clears PendSV, because IAP owns that tick
 during an update.
 
 Sources sit in [`rtos/`](../rtos/), next to `core/` and `drivers/`.
-Public headers are split by topic: `rtos_task.h`, `rtos_sem.h`,
+Public headers split by topic: `rtos_task.h`, `rtos_sem.h`,
 `rtos_mutex.h`, `rtos_miss.h`, `rtos_crit.h`. CMake adds the
 subdirectory before the FetchContent early `return()` in the root
 `CMakeLists.txt`, so a consumer who never links the target still has
 the `barestm::rtos_preempt` alias defined.
 
 The example pends `EXTI0_1` by writing `NVIC_ISPR`. That register is at
-`NVIC_BASE + 0x100` (`0xE000E200`). ARM documents offsets from the
-system-control space at `0xE000E000`. Adding `0x200` to `NVIC_BASE`
+`NVIC_BASE + 0x100`, which is `0xE000E200`. ARM documents offsets from
+the system-control space at `0xE000E000`. Adding `0x200` to `NVIC_BASE`
 lands in the wrong place. The comment lives in
 [`stm32c011xx.h`](../device/stm32c011xx/stm32c011xx.h). Named `IRQn`
-constants in the device header would make the example less magic. They
-are not a scheduler change. Not done yet.
+constants in the device header would replace the bare `5U` in the
+example. The scheduler stays the same. Not done yet.
 
 ### Why malloc cannot share the image
 
 [`barestm::malloc`](malloc.md) assumes one stack descending from
 `_estack`. It disables IRQs, then calls `irq_enable()`, which always
-unmasks. That is not nest-safe and not task-aware. The heap also grows
-toward the same `_estack` the kernel wants for the handler stack.
+unmasks. A nested disable would unmask too soon. A switch to another
+task would too. The heap also grows toward the same `_estack` the
+kernel wants for the handler stack.
 
-Giving the heap only to background tasks does not fix the layout, and a
+Giving the heap only to background tasks leaves the overlap, and a
 hard task must not allocate on the real-time path anyway. Wrapping
-malloc in a mutex fixes reentrancy, not the heap-vs-stacks overlap, and
-not the `irq_enable()` contract.
+malloc in a mutex only fixes reentrancy. The heap still grows into
+the stacks, and `irq_enable()` still always unmasks.
 
 v1 `#error`s if both targets are linked. `BAREST_HAS_RTOS` and
 `BAREST_HAS_MALLOC` fire both ways, in `rtos_task.h` / `rtos_task.c` and
-`malloc.h` / `malloc.c`. On 6 KB that is the honest answer: pick
-stacks or a heap, not both.
+`malloc.h` / `malloc.c`. On 6 KB you pick stacks or a heap.
 
 ## Tasks
 
@@ -173,7 +171,7 @@ table stay where they already are.
 
 Some kernels let you create and delete tasks at any time, with stacks
 from the heap. That needs malloc. Fragmentation on 6 KB is ugly.
-Delete while holding a mutex is a deadlock factory.
+Delete while holding a mutex deadlocks whoever waits on it.
 
 v1 is static. Create before `rtos_start()`, never after, never delete.
 The task set is a compile-time fact, like mutex ceilings. TCB, stack,
@@ -187,23 +185,23 @@ lands in `rtos_task_exit()` and also halts. There is no join.
 
 ### Priority numbers
 
-Priority is a small integer. **0 is the most urgent.** 14 is the least
+Priority is a small integer. 0 is the most urgent. 14 is the least
 urgent a user task may use. That matches ARM exception priority, where
-a lower number wins. It is the opposite of Unix `nice`, where a bigger
-number is "more nice" and less urgent.
+a lower number wins. Unix `nice` uses the other mapping. A bigger
+number is less urgent.
 
-Sixteen levels match a 16-bit ready bitmap: the scheduler finds the
-most urgent ready task by walking from bit 0. An 8-task / 8-priority
-first guess was too tight, and a byte-wide bitmap was not a RAM win.
+Sixteen levels fit a 16-bit ready bitmap. The scheduler finds the most
+urgent ready task by walking from bit 0. An 8-task / 8-priority first
+guess was too tight, and a byte-wide bitmap saved no RAM.
 
-Ready state is that bitmap plus one circular FIFO per priority. A newly
-ready task preempts only if it is **strictly** more urgent, meaning a
+Ready state is that bitmap and one circular FIFO per priority. A newly
+ready task preempts only if it is strictly more urgent, meaning a
 smaller `run_prio`. A task that was preempted goes back to the FIFO
 head. It still had the CPU. Yield and wake go to the tail.
 
 Walking every TCB every tick is cheap at a handful of tasks. A
-delta-timeout list can wait until the 1 ms scan actually misses an
-IRQ-latency budget.
+delta-timeout list can wait until the 1 ms scan misses an IRQ-latency
+budget.
 
 | Knob | v1 value |
 | --- | --- |
@@ -213,21 +211,19 @@ IRQ-latency budget.
 | Same priority | FIFO. No time slice. |
 | Stack | app-provided, 8-byte aligned, at least 64 B, which is exactly the initial frame. |
 
-SRAM still dies first if you actually create 16 stacks. The cap is not
-a promise that 16 is a good idea.
+Create 16 stacks and SRAM dies first. The cap is an array bound.
 
 ### Same priority, no round-robin
 
 Round-robin would rotate same-priority tasks on the tick, so two
 background workers that both compute would share the CPU. That is extra
-work every millisecond, and it adds jitter: a "priority 5 critical
-section" can now be interrupted by another priority 5 task.
+work every millisecond, and it adds jitter. A "priority 5 critical
+section" can then be interrupted by another priority 5 task.
 
 It also tempts you to dump everything at priority 5 and hope fairness
 saves you. On this chip, give tasks different numbers. Two priority-5
-hogs that never block: the first starves the second. That is a
-priority mistake. Calendar is a better story for periodic sharing
-anyway.
+hogs that never block. The first starves the second. That is a
+priority mistake. For periodic sharing, use the calendar.
 
 ### Idle
 
@@ -252,12 +248,12 @@ device IRQs sit at priority 0, the most urgent. SysTick is set to
 `0x80`. PendSV is set to `0xC0`, the least urgent exception the kernel
 uses.
 
-The actual register save and restore happens in PendSV, not in SysTick.
-If the switch ran inside SysTick, a device IRQ could preempt the
-switcher and mutate the ready queues mid-move. That race already
-happened once during bring-up. PendSV is the classic Cortex-M answer:
-SysTick and IRQs only *request* a switch. The switch itself runs when
-those higher exceptions have finished.
+PendSV saves and restores the registers. If the switch
+ran inside SysTick, a device IRQ could preempt the switcher and mutate
+the ready queues mid-move. That race already happened once during
+bring-up. PendSV is how Cortex-M does this. SysTick and IRQs only
+*request* a switch. The switch itself runs when those higher
+exceptions have finished.
 
 SVC as a syscall/switch is another exception for little gain on a
 kernel this small. Blocking APIs pend PendSV themselves.
@@ -265,13 +261,13 @@ kernel this small. Blocking APIs pend PendSV themselves.
 PendSV masks interrupts for the whole switch (`cpsid` around
 `rtos_sched_next`). There is no BASEPRI, so a higher-priority IRQ
 would otherwise walk the FIFOs inside the pop. SysTick and device IRQs
-can still preempt a running **task**. They cannot preempt the switcher.
+can still preempt a running task. They cannot preempt the switcher.
 
-Tasks run on the process stack pointer (PSP). Kernel C, ISRs, PendSV,
-and crash-dump C run on the main stack pointer (MSP) at `_estack`.
-PendSV writes `_estack` into MSP before `rtos_sched_next`, so the first
-return through PSP does not leave `main()` frames under later ISRs.
-Crash dump already picks MSP vs PSP from EXC_RETURN, then resets SP to
+Tasks use the process stack pointer (PSP). Kernel C, ISRs, PendSV, and
+crash-dump C use the main stack pointer (MSP) at `_estack`. PendSV
+writes `_estack` into MSP before `rtos_sched_next`, so the first return
+through PSP does not leave `main()` frames under later ISRs. The crash
+dump already picks MSP vs PSP from EXC_RETURN, then resets SP to
 `_estack`. Do not park a task stack at the top of RAM. PendSV returns
 with `0xFFFFFFFD`, which is thread mode using PSP.
 
@@ -283,9 +279,9 @@ A critical section has to stop SysTick and device IRQs from touching
 the same queues. BASEPRI would let a few IRQs through. The core does
 not have it.
 
-Changing `irq_enable()` globally to save/restore would be the tidy
-fix. Malloc still uses "disable, then always unmask." The two products
-stay separate, so v1 does not change `interrupts.h`.
+Changing `irq_enable()` globally to save and restore would fix nesting.
+Malloc still uses "disable, then always unmask." The two products stay
+separate, so v1 does not change `interrupts.h`.
 
 The kernel has its own nest-safe save/restore: `rtos_crit_enter` /
 `rtos_crit_exit`. Do not call `irq_enable()` inside the kernel.
@@ -303,8 +299,8 @@ the first PendSV are armed.
 
 ### What an ISR may call
 
-Blocking in an ISR is a deadlock. A mutex from IRQ is undefined here:
-the ceiling is a task rule.
+Blocking in an ISR is a deadlock. A mutex from IRQ is undefined. The
+ceiling is a task rule.
 
 The only kernel API from IRQ is `rtos_sem_give_from_isr`. Ack the
 hardware, wake a waiter or bump the count, maybe pend PendSV, return.
@@ -317,41 +313,42 @@ is short and never takes the mutex.
 
 ## Semaphores
 
-A semaphore here is a doorbell, not a lock. Someone `give`s, someone
-`take`s. Typical use: an ISR posts, a task waits. That is how
+A counting semaphore is an integer. `give` increments it, `take` waits
+until it can decrement. Typical use is an ISR posting and a task
+waiting. That is how
 [`example/rtos_preempt`](../example/rtos_preempt/) wakes `hard_task`.
 
 `take` with timeout 0 tries once and returns. `RTOS_WAIT_FOREVER` is
 `UINT32_MAX`. The count saturates at `UINT32_MAX` instead of wrapping.
 The ISR path is `rtos_sem_give_from_isr`.
 
-Waiters stand in one FIFO per semaphore, arrival order. `give` wakes
+Waiters sit in one FIFO per semaphore, arrival order. `give` wakes
 the head. Priority is ignored on that line. If only one task waits,
 FIFO and "wake the most urgent" are the same. If two priorities wait
 on the same semaphore and the less urgent one arrived first, it wakes
 first. That is the hole.
 
-v1 keeps FIFO and documents the contract: design for one waiter.
-Shared data uses a mutex, not a semaphore. Wake-highest is a short
-walk. Add it when someone actually has several waiters on one event.
+v1 keeps FIFO and documents the contract. Design for one waiter.
+Shared data uses a mutex. Wake-highest is a short walk. Add it when
+someone has several waiters on one event.
 
-Message queues copy bytes into a buffer. That costs RAM this chip does
-not have to spare. A counting semaphore plus a static slot in the
-application is enough to start. Queues stay out of v1.
+Message queues copy bytes into a buffer. That costs RAM we do not have.
+A counting semaphore plus a static slot in the application is enough to
+start. Queues stay out of v1.
 
 `rtos_delay(0)` is yield, also spelled `rtos_yield()`. The running task
 goes to the tail of its FIFO.
 
 ## Mutexes
 
-A mutex is mutual exclusion for shared data. Two tasks must not write
-the same counter at once.
+Two tasks must not write the same counter at once. A mutex is the
+lock they take turns on.
 
-A mutex with no priority rule has a famous failure. A low-priority
+A mutex with no priority rule inverts priorities. A low-priority
 logger takes the lock, a medium-priority task preempts the logger and
 runs for a long time, and a high-priority control loop sits waiting
 for the lock. The control loop is delayed by someone who should never
-have beaten it. That is priority inversion.
+have beaten it.
 
 **Semaphore-only, no mutex.** Avoids inversion by refusing shared data.
 Too cute. You still need mutual exclusion.
@@ -371,7 +368,7 @@ mutex cannot preempt you, because preemption is strict. A more urgent
 task that is *not* allowed to lock it still can, which is why the
 ceiling has to be the right number.
 
-v1 uses immediate ceiling. Not recursive: lock by the owner again
+v1 uses immediate ceiling. Not recursive. Lock by the owner again
 halts. Not from an ISR. No timeout. Lock with a base priority more
 urgent than the ceiling, or unlock by a stranger, also halts.
 
@@ -390,16 +387,15 @@ Double-lock is a halt.
 
 ### Do not wait while holding
 
-A critical section here means: lock, compute, unlock. If you
-`rtos_delay` while holding, you still own the mutex and you are
-asleep. Everyone else who needs it is stuck. The ceiling does not
-help, because the holder is not running. The same story with
-`sem_take` that waits: you can deadlock if the other task needs that
-mutex to `give`.
+A critical section here is lock, compute, unlock. If you `rtos_delay`
+while holding, you still own the mutex and you are asleep. Everyone
+else who needs it is stuck. The ceiling does not help, because the
+holder is not running. Same with a waiting `sem_take`. You can
+deadlock if the other task needs that mutex to `give`.
 
 v1 halts if you would block with a mutex held: delay, yield, or a
 `sem_take` that waits. Nested lock of a free mutex is fine. A try-once
-`sem_take(..., 0)` that fails is not a wait, so it is allowed. Lock of
+`sem_take(..., 0)` that fails returns immediately, so it is allowed. Lock of
 a second mutex that is already owned also halts, same as any busy lock.
 
 ## Time
@@ -427,15 +423,13 @@ still `RUNNING` at the SysTick sample, `used_ticks` goes up. Time spent
 in higher-priority IRQs while that TCB is current is charged to it. A
 budget of 1 can fire on the next tick.
 
-That counter is a per-job CPU cap, not a lifetime odometer and not a
-wall-clock deadline. A new job zeroes `used_ticks` on `rtos_delay(n)`
-with n > 0, and on `rtos_sem_take` that succeeds or waits. Yield,
-mutex lock/unlock, and preemption do not reset. The miss check is
-equality, so a hook that returns fires once per job.
+That counter is a per-job CPU cap. A new job zeroes `used_ticks` on
+`rtos_delay(n)` with n > 0, and on `rtos_sem_take` that succeeds or
+waits. Yield, mutex lock/unlock, and preemption do not reset. The miss
+check is equality, so a hook that returns fires once per job.
 
-This answers "this IRQ handler ran too long." It does not answer "be
-finished by wall-clock tick 10." That kind of timetable is the calendar
-product.
+This caps CPU used while the TCB is current. A wall-clock "done by
+tick 10" timetable is the calendar product.
 
 When the cap is crossed, the kernel calls `rtos_on_deadline_miss`.
 SysTick invokes it after dropping the kernel lock, so IRQs are
@@ -447,13 +441,13 @@ The kernel does not know what "safe" means for a motor vs an LED.
 Aborting and restarting the task can rewind a stack. It cannot undo
 PWM, statics, or a half-written UART byte. A held mutex deadlocks the
 next locker. Driving a GPIO "safe state" from the kernel would guess
-pins. Always calling `system_reset()` is honest for an unattended
-board, slow, and a plant may jerk. `system_reset()` is a helper the
-hook may call. It is not the default.
+pins. Calling `system_reset()` from the hook fits an unattended board.
+It is slow, and a plant may jerk. The kernel never calls it on its
+own. The hook may.
 
 v1 detects in the kernel and reacts in the app. The weak default writes
 a `crash_dump_t` with `CRASH_FAULT_DEADLINE` and `system_halt()`s, same
-shape as heap corruption. Override the hook to limp-home, then halt or
+as heap corruption. Override the hook to limp-home, then halt or
 reset. The default does not return.
 
 ## Calendar, next version
@@ -471,15 +465,14 @@ Not started. Own CMake target, own headers, not linked with preempt.
 
 ## Not in this version
 
-These are real absences, not a leftover checklist. Each one is out for
-a reason already in the sections above, collected here so a reader can
+Each item is out for a reason already above. Collected here so you can
 scan them.
 
 **malloc in the same image.** Heap layout and `irq_enable()` fight the
 kernel. See [Why malloc cannot share the image](#why-malloc-cannot-share-the-image).
 
 **Create and delete after start.** Needs a heap, and delete-while-holding
-is a deadlock factory. See [Lifetime](#lifetime).
+deadlocks whoever waits. See [Lifetime](#lifetime).
 
 **Message queues.** Copies and buffers cost RAM. Use a semaphore plus a
 static slot. See [Semaphores](#semaphores).
@@ -490,8 +483,8 @@ wrong habit on this chip. See [Same priority, no round-robin](#same-priority-no-
 **Tickless idle.** Needs a programmable wake and a clock policy. Stay
 at 12 MHz, 1 ms. See [Time](#time).
 
-**Priority inheritance and recursive mutexes.** Ceiling plus halt-on-
-block-while-holding is the v1 story. See [Mutexes](#mutexes).
+**Priority inheritance and recursive mutexes.** v1 is ceiling plus halt
+if you would block while holding. See [Mutexes](#mutexes).
 
 **MPU.** This part does not have one. Stack fill is the overflow check
 we can afford.
@@ -503,5 +496,5 @@ See [Two kinds of scheduler](#two-kinds-of-scheduler).
 contract. See [Kernel locks and irq_enable](#kernel-locks-and-irq_enable).
 
 **Named `IRQn` in the device header.** The example hard-codes
-`EXTI0_1_IRQn` as `5U`. Cleaner later, not a scheduler change. See
+`EXTI0_1_IRQn` as `5U`. Cleaner later. The scheduler stays the same. See
 [Where it lives in the tree](#where-it-lives-in-the-tree).
