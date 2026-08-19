@@ -3,6 +3,8 @@
 
 /*
  * Static preemptive tasks. Create before rtos_start(); no delete.
+ * User prio is 0..RTOS_PRIO_USER_LOWEST (14). 15 is idle.
+ * budget_ticks is a per-job CPU cap; 0 means none.
  * Link barestm::rtos_preempt. Do not link barestm::malloc in the same image.
  */
 
@@ -16,10 +18,11 @@
 #define RTOS_TASK_MAX 16U
 #endif
 
-#define RTOS_PRIO_COUNT   16U
-#define RTOS_PRIO_HIGHEST 0U
-#define RTOS_PRIO_LOWEST  (RTOS_PRIO_COUNT - 1U)
-#define RTOS_WAIT_FOREVER UINT32_MAX
+#define RTOS_PRIO_COUNT       16U
+#define RTOS_PRIO_HIGHEST     0U
+#define RTOS_PRIO_LOWEST      (RTOS_PRIO_COUNT - 1U) /* idle */
+#define RTOS_PRIO_USER_LOWEST (RTOS_PRIO_LOWEST - 1U)
+#define RTOS_WAIT_FOREVER     UINT32_MAX
 
 #define RTOS_ST_INACTIVE  0U
 #define RTOS_ST_READY     1U
@@ -39,7 +42,7 @@ typedef struct rtos_tcb {
     struct rtos_tcb **wait_tail;
     struct rtos_mutex *held;
     uint32_t delay_ticks;
-    uint32_t budget_ticks;
+    uint32_t budget_ticks; /* per-job CPU cap in ticks; 0 = none */
     uint32_t used_ticks;
     uint8_t prio;
     uint8_t run_prio;

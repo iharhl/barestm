@@ -42,6 +42,7 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     rtos_require_task_context();
     if (sem->count > 0U) {
         sem->count--;
+        rtos_budget_new_job();
         rtos_crit_exit(key);
         return 1;
     }
@@ -49,6 +50,12 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
         rtos_crit_exit(key);
         return 0;
     }
+    if (g_rtos_current->held != 0) {
+        system_halt();
+        rtos_crit_exit(key);
+        return 0;
+    }
+    rtos_budget_new_job();
     g_rtos_current->wait_result = 0U;
     g_rtos_current->state       = RTOS_ST_WAITING;
     g_rtos_current->delay_ticks = timeout_ticks;

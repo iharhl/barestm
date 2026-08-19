@@ -87,6 +87,11 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
         rtos_crit_exit(key);
         return;
     }
+    if (g_rtos_current->held != 0) {
+        system_halt();
+        rtos_crit_exit(key);
+        return;
+    }
     g_rtos_current->wait_result = 0U;
     g_rtos_current->state       = RTOS_ST_WAITING;
     g_rtos_current->delay_ticks = RTOS_WAIT_FOREVER;

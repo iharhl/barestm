@@ -112,16 +112,16 @@ void test_ready_bitmap_highest_runs_first(void)
 {
     make_task(&tcb_a, stack_a, 2U, 0U);
     make_task(&tcb_b, stack_b, 0U, 0U);
-    make_task(&tcb_c, stack_c, 15U, 0U);
+    make_task(&tcb_c, stack_c, 14U, 0U);
 
-    TEST_ASSERT_EQUAL_UINT16((uint16_t)((1U << 2) | (1U << 0) | (1U << 15)),
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)((1U << 2) | (1U << 0) | (1U << 14)),
                             rtos_ready_bitmap());
 
     rtos_host_start();
 
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
     TEST_ASSERT_EQUAL_UINT8(RTOS_ST_RUNNING, tcb_b.state);
-    TEST_ASSERT_EQUAL_UINT16((uint16_t)((1U << 2) | (1U << 15)),
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)((1U << 2) | (1U << 14)),
                             rtos_ready_bitmap());
     TEST_ASSERT_EQUAL_PTR(&tcb_a, rtos_ready_head(2U));
     TEST_ASSERT_EQUAL_INT(0, halt_count);
@@ -394,6 +394,145 @@ void test_zero_budget_is_not_charged(void)
     TEST_ASSERT_EQUAL_INT(0, miss_count);
 }
 
+void test_user_prio_15_halts(void)
+{
+    make_task(&tcb_a, stack_a, RTOS_PRIO_LOWEST, 0U);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_EQUAL_UINT16(0U, rtos_ready_bitmap());
+}
+
+void test_budget_resets_on_delay(void)
+{
+    make_task(&tcb_a, stack_a, 0U, 3U);
+    make_task(&tcb_b, stack_b, 7U, 0U);
+    rtos_host_start();
+
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.used_ticks);
+    rtos_delay(2U);
+    TEST_ASSERT_EQUAL_UINT32(0U, tcb_a.used_ticks);
+
+    rtos_host_switch();
+    rtos_sched_tick();
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    rtos_host_switch();
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.used_ticks);
+    TEST_ASSERT_EQUAL_INT(0, miss_count);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+void test_budget_does_not_reset_on_yield(void)
+{
+    make_task(&tcb_a, stack_a, 0U, 3U);
+    make_task(&tcb_b, stack_b, 7U, 0U);
+    rtos_host_start();
+
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.used_ticks);
+    rtos_yield();
+    TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.used_ticks);
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(2U, tcb_a.used_ticks);
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_INT(1, miss_count);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+void test_budget_resets_on_sem_take(void)
+{
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 0U, 3U);
+    make_task(&tcb_b, stack_b, 7U, 0U);
+    rtos_sem_init(&sem, 1U);
+    rtos_host_start();
+
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.used_ticks);
+    TEST_ASSERT_EQUAL_INT(1, rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_EQUAL_UINT32(0U, tcb_a.used_ticks);
+
+    rtos_sem_init(&sem, 0U);
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.used_ticks);
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 4U));
+    TEST_ASSERT_EQUAL_UINT32(0U, tcb_a.used_ticks);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_INT(0, miss_count);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+void test_delay_while_holding_mutex_halts(void)
+{
+    rtos_mutex_t mutex;
+
+    make_task(&tcb_a, stack_a, 5U, 0U);
+    make_task(&tcb_b, stack_b, 7U, 0U);
+    rtos_mutex_init(&mutex, 1U);
+    rtos_host_start();
+
+    rtos_mutex_lock(&mutex);
+    rtos_delay(1U);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_RUNNING, tcb_a.state);
+}
+
+void test_sem_wait_while_holding_mutex_halts(void)
+{
+    rtos_mutex_t mutex;
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 5U, 0U);
+    make_task(&tcb_b, stack_b, 7U, 0U);
+    rtos_mutex_init(&mutex, 1U);
+    rtos_sem_init(&sem, 0U);
+    rtos_host_start();
+
+    rtos_mutex_lock(&mutex);
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 4U));
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_RUNNING, tcb_a.state);
+}
+
+void test_sem_try_while_holding_mutex_ok(void)
+{
+    rtos_mutex_t mutex;
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 5U, 0U);
+    make_task(&tcb_b, stack_b, 7U, 0U);
+    rtos_mutex_init(&mutex, 1U);
+    rtos_sem_init(&sem, 0U);
+    rtos_host_start();
+
+    rtos_mutex_lock(&mutex);
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, mutex.owner);
+}
+
+void test_nested_mutex_wait_halts(void)
+{
+    rtos_mutex_t outer;
+    rtos_mutex_t inner;
+
+    make_task(&tcb_a, stack_a, 5U, 0U);
+    make_task(&tcb_b, stack_b, 7U, 0U);
+    rtos_mutex_init(&outer, 1U);
+    rtos_mutex_init(&inner, 1U);
+    rtos_host_start();
+
+    rtos_mutex_lock(&outer);
+    inner.owner = &tcb_b;
+    rtos_mutex_lock(&inner);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, outer.owner);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -411,5 +550,13 @@ int main(void)
     RUN_TEST(test_budget_cross_calls_miss_hook);
     RUN_TEST(test_zero_budget_is_not_charged);
     RUN_TEST(test_block_while_not_running_halts);
+    RUN_TEST(test_user_prio_15_halts);
+    RUN_TEST(test_budget_resets_on_delay);
+    RUN_TEST(test_budget_does_not_reset_on_yield);
+    RUN_TEST(test_budget_resets_on_sem_take);
+    RUN_TEST(test_delay_while_holding_mutex_halts);
+    RUN_TEST(test_sem_wait_while_holding_mutex_halts);
+    RUN_TEST(test_sem_try_while_holding_mutex_ok);
+    RUN_TEST(test_nested_mutex_wait_halts);
     return UNITY_END();
 }

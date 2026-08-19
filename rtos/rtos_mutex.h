@@ -4,7 +4,9 @@
 /*
  * Non-recursive mutex with immediate priority ceiling.
  * ceiling = highest (most urgent) base prio allowed to lock.
- * Never call from ISR.
+ * Never call from ISR. No timeout: lock waits until it is given.
+ * Do not delay, yield, or wait (sem or another mutex) while holding.
+ * The kernel halts if you would block with a mutex held.
  */
 
 #include <stdint.h>

@@ -2,8 +2,7 @@
 
 Optional kernel for firmware that needs hard real-time tasks. Source of
 truth: [`rtos/`](../rtos/). Design notes below match the v1 contract.
-Locked decisions and the calendar follow-up: [rtos-plan.md](rtos-plan.md).
-Forks behind those locks: [rtos-decisions.md](rtos-decisions.md).
+Plan and decision catalog: [rtos-plan.md](rtos-plan.md).
 
 ## Opting in
 
@@ -29,15 +28,16 @@ In-tree demo: [example/rtos_preempt/](../example/rtos_preempt/).
 - Preemptive only. Same-priority FIFO, no round-robin, no cooperative
   yield-only mode, no calendar scheduler.
 - Static tasks: `rtos_task_create()` before `rtos_start()`. No delete, no
-  create after start. At most 16 user tasks, 16 priority levels (`0` = highest).
-- An internal idle task (may `wfi`) is created by `rtos_start()` so `main`
-  cannot forget one.
+  create after start. At most 16 user tasks. Priorities 0-14 for users
+  (`0` = highest). 15 is idle, created by `rtos_start()`.
 - Tick = 1 ms from `SYSTEM_CORE_CLOCK_HZ` (12 MHz reset clock → reload 11999).
 - Mutexes use **immediate priority ceiling**, not inheritance. Not recursive.
-  Never from ISR.
-- Counting semaphores. `rtos_sem_give_from_isr()` is the IRQ wake path.
-- Optional `budget_ticks` on create (`0` = none). Crossing it calls
-  `rtos_on_deadline_miss()`.
+  Never from ISR. No timeout. The kernel halts if you would block while
+  holding a mutex (delay, yield, sem wait, or wait on another mutex).
+- Counting semaphores. Waiters are FIFO; design for one waiter.
+  `rtos_sem_give_from_isr()` is the IRQ wake path.
+- Optional `budget_ticks` on create (`0` = none). Per-job CPU cap. Crossing
+  it calls `rtos_on_deadline_miss()`.
 
 Out of v1: task abort, queues, tickless, MPU, priority inheritance, mixing
 with malloc.
@@ -52,8 +52,10 @@ rtos_start(); /* noreturn */
 ```
 
 `stack` is application-provided, 8-byte aligned, at least 64 bytes.
-`rtos_delay(0)` yields. `rtos_sem_take(..., 0)` tries once.
-`RTOS_WAIT_FOREVER` is `UINT32_MAX`.
+User `prio` is 0-14 (`RTOS_PRIO_USER_LOWEST`). `rtos_delay(0)` yields.
+`rtos_sem_take(..., 0)` tries once. `RTOS_WAIT_FOREVER` is `UINT32_MAX`.
+`budget_ticks` is a per-job CPU cap in milliseconds at a 1 ms tick
+(`0` = off).
 
 ```mermaid
 flowchart LR
@@ -189,7 +191,14 @@ Lock raises the holder to that ceiling (or keeps a more urgent nested
 ceiling). Unlock recomputes running priority from the **remaining** held
 mutexes and the task's base priority, so nested unlock order does not
 leave a stale boost. Lock with a base priority more urgent than the
-ceiling, or unlock by a non-owner, calls `system_halt()`.
+ceiling, or unlock by a non-owner, calls `system_halt()`. There is no
+timeout. Delay, yield, or waiting on a semaphore or another mutex while
+holding one also halts. Nested lock of a free mutex is fine. A failed
+try-once `sem_take(..., 0)` is not a wait.
+
+If you could sleep while holding, everyone else who needs that mutex
+would sit there while you were not even running. The ceiling would not
+help. That is why the kernel stops you.
 
 ```mermaid
 flowchart LR
@@ -207,7 +216,8 @@ preempt the holder; they must not take the mutex.
 
 Short ISRs should only wake tasks (`rtos_sem_give_from_isr`). Do not take
 mutexes, delay, or otherwise block in IRQ context. The ISR path only pends
-PendSV when a strictly higher task becomes ready.
+PendSV when a strictly higher task becomes ready. Sem waiters are FIFO.
+Design for one task waiting on that doorbell.
 
 ```mermaid
 flowchart LR
@@ -232,10 +242,12 @@ application must log and continue; the default does not return.
 `system_reset()` is available when a full reboot is preferred from an
 override.
 
-`budget_ticks` is **one-shot for the task lifetime**. `used_ticks` is never
-reset, and the miss check is equality, so a hook that returns fires at
-most once per TCB. The default halt makes that irrelevant. Per-activation
-deadlines (reset `used_ticks` on READY) are not in v1.
+`budget_ticks` is a **per-job CPU cap**. `used_ticks` grows only while the
+task is still `RUNNING`. A new job zeroes it on `rtos_delay(n)` with n > 0
+and on `rtos_sem_take` that succeeds or waits. Yield, mutex, and
+preemption do not reset. The miss check is equality, so a hook that
+returns fires once per job. The default halt makes that irrelevant. This
+is not a wall-clock deadline.
 
 ```mermaid
 flowchart TB
@@ -262,6 +274,8 @@ flowchart TB
 
 ## Later (not v1)
 
+- **Calendar scheduler.** Next product: `barestm::rtos_calendar`,
+  call-and-return slots, own image. See [rtos-plan.md](rtos-plan.md).
 - **Stack canaries.** No MPU, so a task overflow can smash neighbouring
   `.bss`. Filling stacks (e.g. `0xA5`) and checking the bottom words in
   idle or on switch would catch that earlier. Not in v1.

@@ -244,6 +244,11 @@ void rtos_require_task_context(void)
     }
 }
 
+void rtos_budget_new_job(void)
+{
+    g_rtos_current->used_ticks = 0U;
+}
+
 void rtos_task_register(rtos_tcb_t *tcb, uint8_t user)
 {
     if (s_started != 0U) {

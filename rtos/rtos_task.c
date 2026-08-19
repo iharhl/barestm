@@ -38,18 +38,27 @@ static void task_init(rtos_tcb_t *tcb,
 {
     if (tcb == 0 || fn == 0 || stack == 0) {
         system_halt();
+        return;
     }
     if (prio >= RTOS_PRIO_COUNT) {
         system_halt();
+        return;
+    }
+    if (user != 0U && prio > RTOS_PRIO_USER_LOWEST) {
+        system_halt();
+        return;
     }
     if (stack_bytes < RTOS_STACK_MIN) {
         system_halt();
+        return;
     }
     if ((((uintptr_t)stack) & 7U) != 0U) {
         system_halt();
+        return;
     }
     if ((stack_bytes & 7U) != 0U) {
         system_halt();
+        return;
     }
 
     tcb->fn           = fn;
@@ -99,10 +108,16 @@ void rtos_delay(uint32_t ticks)
 
     key = rtos_crit_enter();
     rtos_require_task_context();
+    if (g_rtos_current->held != 0) {
+        system_halt();
+        rtos_crit_exit(key);
+        return;
+    }
     if (ticks == 0U) {
         g_rtos_current->state = RTOS_ST_READY;
         rtos_ready_push(g_rtos_current);
     } else {
+        rtos_budget_new_job();
         g_rtos_current->state       = RTOS_ST_DELAYED;
         g_rtos_current->delay_ticks = ticks;
     }

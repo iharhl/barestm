@@ -27,6 +27,7 @@ rtos_tcb_t *rtos_sched_next(void);
 void rtos_sched_tick(void);
 
 void rtos_require_task_context(void);
+void rtos_budget_new_job(void);
 void rtos_task_register(rtos_tcb_t *tcb, uint8_t user);
 void rtos_mark_started(void);
 
