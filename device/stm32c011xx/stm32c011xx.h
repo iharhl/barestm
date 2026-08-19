@@ -266,10 +266,15 @@
 #define SCB_VTOR              (*(volatile uint32_t *)(SCB_BASE + 0xD08))
 #define SCB_ICSR              (*(volatile uint32_t *)(SCB_BASE + 0xD04))
 #define SCB_AIRCR             (*(volatile uint32_t *)(SCB_BASE + 0xD0C))
+#define SCB_SHPR              ((volatile uint32_t *)(SCB_BASE + 0xD1C))
+#define SCB_SHPR2             (*(volatile uint32_t *)(SCB_BASE + 0xD1C))
+#define SCB_SHPR3             (*(volatile uint32_t *)(SCB_BASE + 0xD20))
 
 #define SCB_ICSR_PENDSTCLR    (1U << 25) /* Clear SysTick pending */
 #define SCB_ICSR_PENDSVCLR    (1U << 27) /* Clear PendSV pending  */
-#define SCB_AIRCR_VECTKEY     (0x5FAU << 16)
+#define SCB_ICSR_PENDSVSET    (1U << 28) /* Set PendSV pending    */
+
+#define SCB_AIRCR_VECTKEY     (0x05FAU << 16)
 #define SCB_AIRCR_SYSRESETREQ (1U << 2)
 
 /* ------------------------------------------------------------------ */

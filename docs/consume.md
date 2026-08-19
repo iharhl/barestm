@@ -110,6 +110,7 @@ Until tagged releases exist, pin `GIT_TAG` to `master`.
 | `barestm::firmware` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |
 | `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
+| `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem). **Not** with `malloc` |
 | `barestm::drivers` | USART, RCC, FLASH, CRC |
 
 `barestm_target_image(<name> [LINKER_SCRIPT ...] [FOOTER] [PAD_TO ...] [DISASM] [SIZE_REPORT ...])`
@@ -200,9 +201,10 @@ That option is ignored unless this repo is the CMake root.
 ## Headers
 
 Public APIs: `"usart.h"`, `"flash.h"`, `"rcc.h"`, `"crc.h"`, `"malloc.h"`,
-`"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`. The register map is
-`"device.h"` (selected pack). Do not include a part name from application
-code unless you are extending that pack.
+`"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`, `"rtos_task.h"` /
+`"rtos_sem.h"` / `"rtos_mutex.h"` / `"rtos_miss.h"` / `"rtos_crit.h"`.
+The register map is `"device.h"` (selected pack). Do not include a part
+name from application code unless you are extending that pack.
 
 USART: `usart_console_init` / `usart_console_deinit` are this package's
 IAP / crash-dump / debug UART (USART1 on PA0/PA1). `usart_8n1_poll_enable`

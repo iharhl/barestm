@@ -7,6 +7,7 @@
 #   barestm::startup         - vectors/C runtime/isr_reset + crash dump +
 #                              memcpy/memset (custom linker)
 #   barestm::malloc          - opt-in allocator
+#   barestm::rtos_preempt    - opt-in preemptive kernel (not with malloc)
 #   barestm::drivers         - low-layer peripherals
 #
 # Optional USART crash-dump diagnostics (set before FetchContent /
@@ -106,6 +107,7 @@ target_include_directories(barestm_malloc INTERFACE
 )
 target_link_libraries(barestm_malloc INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_malloc INTERFACE
+    BAREST_HAS_MALLOC=1
     MALLOC_STACK_MARGIN=${MALLOC_STACK_MARGIN}U
 )
 

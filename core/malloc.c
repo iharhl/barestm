@@ -12,6 +12,10 @@
 #include "mem.h"
 #include "system.h"
 
+#if defined(BAREST_HAS_RTOS) && (BAREST_HAS_RTOS)
+#error "barestm::malloc cannot be linked with barestm::rtos_preempt"
+#endif
+
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"

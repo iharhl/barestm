@@ -21,6 +21,7 @@
 /* fault_type values written by the capture entry points. */
 #define CRASH_FAULT_HARDFAULT    1U
 #define CRASH_FAULT_NMI          2U
+#define CRASH_FAULT_DEADLINE     3U
 
 /* Values in the spare frame-status word. */
 #define CRASH_DUMP_FRAME_INVALID 0U

@@ -9,12 +9,16 @@ flowchart TB
   app[Consumer main.c]
   subgraph pkg [This package]
     core[core CRT crash dump malloc]
+    rtos[rtos optional preempt]
     device[device/stm32c011xx]
     drivers[drivers USART RCC FLASH CRC]
     bl[bootloader opt-in]
   end
   app --> core
+  app --> rtos
   core --> device
+  rtos --> core
+  rtos --> device
   drivers --> device
   bl --> core
   bl --> drivers
@@ -25,6 +29,7 @@ flowchart TB
 | Directory | Role |
 | --------- | ---- |
 | `core/` | `isr_reset`, `.data`/`.bss` init, crash dump, malloc, shared `sections.ld` |
+| `rtos/` | Optional preemptive kernel (`barestm::rtos_preempt`). Not linked by default |
 | `device/<part>/` | Register map, `layout.h`, IRQ table, MEMORY maps, CPU flags, J-Link name |
 | `drivers/` | C0 LL (USART, RCC, FLASH, CRC). Not a portable HAL |
 | `bootloader/` | Verify, jump, optional UART IAP |
@@ -95,6 +100,14 @@ and has no footer hole.
 
 IAP and diagnostics: [iap.md](iap.md). Footer magic for C011 images is ASCII
 `"C011"` (device identity, not a global STM32 magic).
+
+## Optional preemptive kernel
+
+`barestm::rtos_preempt` is an opt-in static-task kernel (MSP for kernel/ISRs,
+PSP for tasks, PendSV switch, 1 ms SysTick). Firmware that does not link it
+keeps the weak `isr_pendsv` / `isr_systick` halt aliases. It cannot share an
+image with `barestm::malloc`. API and rules: [rtos.md](rtos.md). Design
+contract and calendar follow-up: [rtos-plan.md](rtos-plan.md).
 
 ## Vector table
 

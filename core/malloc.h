@@ -17,6 +17,10 @@
 
 #include <stdint.h>
 
+#if defined(BAREST_HAS_RTOS) && (BAREST_HAS_RTOS)
+#error "barestm::malloc cannot be linked with barestm::rtos_preempt"
+#endif
+
 void *malloc(uint32_t size);
 void free(void *ptr);
 void *realloc(void *ptr, uint32_t size);
