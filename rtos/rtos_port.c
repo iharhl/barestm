@@ -7,10 +7,25 @@
 #define RTOS_TICK_HZ 1000U
 #endif
 
-#define RTOS_SYSTICK_RELOAD   ((SYSTEM_CORE_CLOCK_HZ / RTOS_TICK_HZ) - 1U)
+#if (RTOS_TICK_HZ) == 0U
+#error "RTOS_TICK_HZ must be positive"
+#endif
+
+#define RTOS_SYSTICK_RELOAD ((SYSTEM_CORE_CLOCK_HZ / (RTOS_TICK_HZ)) - 1U)
+
+#if (SYSTEM_CORE_CLOCK_HZ / (RTOS_TICK_HZ)) < 2U
+#error "RTOS_TICK_HZ is too high for SYSTEM_CORE_CLOCK_HZ"
+#endif
+
+#if RTOS_SYSTICK_RELOAD > 0x00FFFFFFU
+#error "SysTick reload does not fit in 24 bits"
+#endif
+
 #define RTOS_EXC_PRIO_PENDSV  0xC0U
 #define RTOS_EXC_PRIO_SYSTICK 0x80U
 #define RTOS_XPSR_THUMB       0x01000000U
+
+extern uint32_t _estack;
 
 void rtos_port_stack_init(rtos_tcb_t *tcb,
                           void (*fn)(void *),
@@ -100,6 +115,9 @@ void isr_systick(void)
  * Mask IRQs for the whole switch: SysTick and device IRQs are higher
  * priority than PendSV and would otherwise mutate the ready queues
  * inside rtos_sched_next. Cortex-M0+ has no BASEPRI.
+ *
+ * Rebase MSP to _estack before the C switcher so the first return
+ * through PSP does not leave reset/main frames on the handler stack.
  */
 __attribute__((naked)) void isr_pendsv(void)
 {
@@ -120,6 +138,8 @@ __attribute__((naked)) void isr_pendsv(void)
                      "mov   r7, r11             \n"
                      "stmia r0!, {r4-r7}        \n"
                      "1:                        \n"
+                     "ldr   r3, =_estack        \n"
+                     "msr   msp, r3             \n"
                      "bl    rtos_sched_next     \n"
                      "ldr   r0, [r0]            \n"
                      "movs  r3, #16             \n"

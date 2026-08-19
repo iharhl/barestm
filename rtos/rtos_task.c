@@ -27,6 +27,17 @@ static void idle_fn(void *arg)
     }
 }
 
+static void stack_fill(void *stack, uint32_t stack_bytes)
+{
+    uint32_t *p = (uint32_t *)stack;
+    uint32_t n  = stack_bytes / 4U;
+    uint32_t i;
+
+    for (i = 0U; i < n; i++) {
+        p[i] = RTOS_STACK_FILL;
+    }
+}
+
 static void task_init(rtos_tcb_t *tcb,
                       void (*fn)(void *),
                       void *arg,
@@ -60,9 +71,12 @@ static void task_init(rtos_tcb_t *tcb,
         system_halt();
         return;
     }
+    if (tcb->state != RTOS_ST_INACTIVE || rtos_task_known(tcb) != 0U) {
+        system_halt();
+        return;
+    }
 
-    tcb->fn           = fn;
-    tcb->arg          = arg;
+    tcb->stack_low    = (uint32_t *)stack;
     tcb->next         = 0;
     tcb->wait_next    = 0;
     tcb->wait_head    = 0;
@@ -76,6 +90,7 @@ static void task_init(rtos_tcb_t *tcb,
     tcb->state        = RTOS_ST_READY;
     tcb->wait_result  = 0U;
 
+    stack_fill(stack, stack_bytes);
     rtos_port_stack_init(tcb, fn, arg, stack, stack_bytes);
     rtos_task_register(tcb, user);
     rtos_ready_push(tcb);
@@ -110,6 +125,11 @@ void rtos_delay(uint32_t ticks)
     rtos_require_task_context();
     if (g_rtos_current->held != 0) {
         system_halt();
+        rtos_crit_exit(key);
+        return;
+    }
+    rtos_require_switch_unmasked(key);
+    if (key != 0U) {
         rtos_crit_exit(key);
         return;
     }

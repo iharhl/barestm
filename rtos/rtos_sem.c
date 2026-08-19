@@ -55,13 +55,18 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
         rtos_crit_exit(key);
         return 0;
     }
+    rtos_require_switch_unmasked(key);
+    if (key != 0U) {
+        rtos_crit_exit(key);
+        return 0;
+    }
     rtos_budget_new_job();
     g_rtos_current->wait_result = 0U;
     g_rtos_current->state       = RTOS_ST_WAITING;
     g_rtos_current->delay_ticks = timeout_ticks;
     rtos_wait_enqueue(&sem->wait_head, &sem->wait_tail, g_rtos_current);
     rtos_port_pend_switch();
-    rtos_crit_exit(key);
+    rtos_crit_exit_sync(key);
     got = (int)g_rtos_current->wait_result;
     return got;
 }

@@ -87,6 +87,35 @@ and [tools/layout.py](../tools/layout.py). Allocator: [malloc.md](malloc.md).
 Direct-reset (`barestm::firmware_direct`) uses the full 32 KB at `0x08000000`
 and has no footer hole.
 
+## Image sizes (STM32C011F6)
+
+Snapshot of in-tree binaries, **arm-none-eabi-gcc 15.2.1**, 2026-08-19.
+Flash is loadable `.isr_vector` + `.text` + `.data` (same as
+[`cmake/size_report.sh`](../cmake/size_report.sh)). SRAM is `.data` +
+`.bss` + `.noinit` + `.heap` + the 64 B crash-dump reserve. DWARF is not
+counted. Re-measure after a size-sensitive change.
+
+| Image | Build | Flash | SRAM | Budget |
+| ----- | ----- | ----: | ---: | ------ |
+| Bootloader, debug log | `-Og`, `BOOTLOADER_DEBUG_LOG_ENABLE=ON` | 1996 B | 64 B | 48.7% of 4 KB flash |
+| Bootloader | `-Os` (release, no extras) | 1164 B | 64 B | 28.4% of 4 KB flash |
+| Bootloader, USART update | `-Os`, `BOOTLOADER_IAP_ENABLE=ON` | 2528 B | 64 B | 61.7% of 4 KB flash |
+| Firmware + malloc | `-Os`, [`example/direct_fw`](../example/direct_fw/) (`barestm::firmware_direct` + `barestm::malloc`) | 1596 B | 80 B | 4.9% of 32 KB flash |
+| Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2732 B | 1396 B | 8.3% of 32 KB flash, 22.7% of 6 KB SRAM |
+
+Bootloader SRAM is only the dump: no `.bss`. Malloc SRAM is dump plus a
+few bytes of example `.bss`; the heap is the leftover RAM at runtime
+(see [malloc.md](malloc.md)) and is **not** a sized ELF section here.
+RTOS SRAM includes the 256 B idle stack, two 384 B example task stacks,
+TCBs, and kernel queues.
+
+Refresh (from the repo root, after the matching configure/build):
+
+```bash
+cmake/size_report.sh build/release/bootloader/bootloader.elf \
+    4096 6144 32768 64
+```
+
 ## Reset and handoff
 
 1. Hardware reset loads MSP and `isr_reset` from the table at `0x08000000`

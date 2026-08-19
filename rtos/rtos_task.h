@@ -3,11 +3,14 @@
 
 /*
  * Static preemptive tasks. Create before rtos_start(); no delete.
+ * TCB, stack, and objects must have static storage: the first PendSV
+ * discards the MSP call chain from main().
  * User prio is 0..RTOS_PRIO_USER_LOWEST (14). 15 is idle.
- * budget_ticks is a per-job CPU cap; 0 means none.
+ * budget_ticks is a per-job CPU cap sampled at SysTick; 0 means none.
  * Link barestm::rtos_preempt. Do not link barestm::malloc in the same image.
  */
 
+#include <stddef.h>
 #include <stdint.h>
 
 #if defined(BAREST_HAS_MALLOC) && (BAREST_HAS_MALLOC)
@@ -24,18 +27,17 @@
 #define RTOS_PRIO_USER_LOWEST (RTOS_PRIO_LOWEST - 1U)
 #define RTOS_WAIT_FOREVER     UINT32_MAX
 
-#define RTOS_ST_INACTIVE  0U
-#define RTOS_ST_READY     1U
-#define RTOS_ST_RUNNING   2U
-#define RTOS_ST_DELAYED   3U
-#define RTOS_ST_WAITING   4U
+#define RTOS_ST_INACTIVE      0U
+#define RTOS_ST_READY         1U
+#define RTOS_ST_RUNNING       2U
+#define RTOS_ST_DELAYED       3U
+#define RTOS_ST_WAITING       4U
 
 struct rtos_mutex;
 
 typedef struct rtos_tcb {
     uint32_t *sp; /* saved PSP; first field for the PendSV port */
-    void (*fn)(void *);
-    void *arg;
+    uint32_t *stack_low;
     struct rtos_tcb *next;
     struct rtos_tcb *wait_next;
     struct rtos_tcb **wait_head;
@@ -49,6 +51,9 @@ typedef struct rtos_tcb {
     uint8_t state;
     uint8_t wait_result;
 } rtos_tcb_t;
+
+_Static_assert(offsetof(rtos_tcb_t, sp) == 0,
+               "PendSV loads saved PSP from the first TCB field");
 
 void rtos_task_create(rtos_tcb_t *tcb,
                       void (*fn)(void *),

@@ -6,6 +6,7 @@
  * Waiters are FIFO: design for one waiter. Shared data uses a mutex.
  * rtos_sem_give_from_isr may run from IRQ; it only pends PendSV.
  * Do not wait on a semaphore while holding a mutex.
+ * Do not delay, yield, or wait inside rtos_crit_enter.
  */
 
 #include <stdint.h>

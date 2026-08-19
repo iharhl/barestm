@@ -9,14 +9,14 @@ void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling)
 {
     if (mutex == 0) {
         system_halt();
+        return;
     }
-    if (ceiling >= RTOS_PRIO_COUNT) {
+    if (ceiling > RTOS_PRIO_USER_LOWEST) {
         system_halt();
+        return;
     }
     mutex->ceiling   = ceiling;
     mutex->owner     = 0;
-    mutex->wait_head = 0;
-    mutex->wait_tail = 0;
     mutex->held_next = 0;
 }
 
@@ -78,32 +78,26 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
     rtos_require_task_context();
     if (g_rtos_current->prio < mutex->ceiling) {
         system_halt();
+        rtos_crit_exit(key);
+        return;
     }
     if (mutex->owner == g_rtos_current) {
         system_halt();
-    }
-    if (mutex->owner == 0) {
-        mutex_take(mutex, g_rtos_current);
         rtos_crit_exit(key);
         return;
     }
-    if (g_rtos_current->held != 0) {
+    if (mutex->owner != 0) {
         system_halt();
         rtos_crit_exit(key);
         return;
     }
-    g_rtos_current->wait_result = 0U;
-    g_rtos_current->state       = RTOS_ST_WAITING;
-    g_rtos_current->delay_ticks = RTOS_WAIT_FOREVER;
-    rtos_wait_enqueue(&mutex->wait_head, &mutex->wait_tail, g_rtos_current);
-    rtos_port_pend_switch();
+    mutex_take(mutex, g_rtos_current);
     rtos_crit_exit(key);
 }
 
 void rtos_mutex_unlock(rtos_mutex_t *mutex)
 {
     uint32_t key;
-    rtos_tcb_t *waiter;
 
     if (mutex == 0) {
         system_halt();
@@ -114,12 +108,6 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
         system_halt();
     }
     mutex_drop(mutex, g_rtos_current);
-    waiter = rtos_wait_dequeue(&mutex->wait_head, &mutex->wait_tail);
-    if (waiter != 0) {
-        mutex_take(mutex, waiter);
-        waiter->wait_result = 1U;
-        rtos_make_ready(waiter);
-    }
     rtos_preempt_if_ready_higher();
     rtos_crit_exit(key);
 }

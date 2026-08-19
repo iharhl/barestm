@@ -3,9 +3,10 @@
 
 /*
  * Non-recursive mutex with immediate priority ceiling.
- * ceiling = highest (most urgent) base prio allowed to lock.
- * Never call from ISR. No timeout: lock waits until it is given.
- * Do not delay, yield, or wait (sem or another mutex) while holding.
+ * ceiling = highest (most urgent) base prio allowed to lock (0..14).
+ * Never call from ISR. Lock of a free mutex never waits; lock while
+ * owned is a ceiling/config bug and calls system_halt().
+ * Do not delay, yield, or wait on a semaphore while holding.
  * The kernel halts if you would block with a mutex held.
  */
 
@@ -16,8 +17,6 @@
 typedef struct rtos_mutex {
     uint8_t ceiling;
     rtos_tcb_t *owner;
-    rtos_tcb_t *wait_head;
-    rtos_tcb_t *wait_tail;
     struct rtos_mutex *held_next;
 } rtos_mutex_t;
 

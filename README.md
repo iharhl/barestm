@@ -105,11 +105,11 @@ cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag
 - `CRASH_DUMP_UART_ENABLE` - labeled hex crash dump on USART1 (PA0 TX).
 - `BOOTLOADER_DEBUG_LOG_ENABLE` - short `BL: ...` strings on USART1.
 
-With both on, the debug bootloader is ~2 KB / 4 KB flash (`build/debug-diag`);
-release with diagnostics ~2.1 KB. After a dump the bootloader always clears
-the SRAM magic (so the next reset is a fresh boot) and continues to
-verify/jump. UART is only the report path; it does not control whether
-magic is kept.
+Flash/SRAM of the bootloader (plain, debug log, USART update) and the
+malloc / RTOS example images: [docs/architecture.md](docs/architecture.md#image-sizes-stm32c011f6).
+After a dump the bootloader always clears the SRAM magic (so the next
+reset is a fresh boot) and continues to verify/jump. UART is only the
+report path; it does not control whether magic is kept.
 
 ### Tools
 
