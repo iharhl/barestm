@@ -11,6 +11,7 @@ void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling)
         system_halt();
         return;
     }
+    /* Ceiling is 0-14. Idle never locks, so 15 is not a legal ceiling. */
     if (ceiling > RTOS_PRIO_USER_LOWEST) {
         system_halt();
         return;
@@ -20,6 +21,11 @@ void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling)
     mutex->held_next = 0;
 }
 
+/*
+ * Unlock order can be nested and scrambled. Restoring "the prio from
+ * just before this lock" would leave a stale boost. Walk remaining
+ * held mutexes instead.
+ */
 static void mutex_recompute_run_prio(rtos_tcb_t *tcb)
 {
     const rtos_mutex_t *held;
@@ -40,6 +46,7 @@ static void mutex_take(rtos_mutex_t *mutex, rtos_tcb_t *tcb)
     mutex->owner     = tcb;
     mutex->held_next = tcb->held;
     tcb->held        = mutex;
+    /* Immediate ceiling: boost before anyone waits. */
     if (mutex->ceiling < tcb->run_prio) {
         tcb->run_prio = mutex->ceiling;
     }
@@ -76,16 +83,25 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
     }
     key = rtos_crit_enter();
     rtos_require_task_context();
+    /*
+     * Ceiling is the most urgent base prio allowed to lock this mutex.
+     * Smaller number wins, so prio < ceiling means this task is too urgent.
+     */
     if (g_rtos_current->prio < mutex->ceiling) {
         system_halt();
         rtos_crit_exit(key);
         return;
     }
+    /* Owner locking again: not recursive, this is a double-lock bug. */
     if (mutex->owner == g_rtos_current) {
         system_halt();
         rtos_crit_exit(key);
         return;
     }
+    /*
+     * Immediate ceiling plus "do not block while holding" means a legal
+     * contender never sees a busy mutex. This is a ceiling or config bug.
+     */
     if (mutex->owner != 0) {
         system_halt();
         rtos_crit_exit(key);
@@ -105,9 +121,10 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
     key = rtos_crit_enter();
     rtos_require_task_context();
     if (mutex->owner != g_rtos_current) {
-        system_halt();
+        system_halt(); /* unlock by a non-owner */
     }
     mutex_drop(mutex, g_rtos_current);
+    /* run_prio may have dropped; a ready task can now be more urgent. */
     rtos_preempt_if_ready_higher();
     rtos_crit_exit(key);
 }

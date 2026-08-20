@@ -135,8 +135,8 @@ IAP and diagnostics: [iap.md](iap.md). Footer magic for C011 images is ASCII
 `barestm::rtos_preempt` is an opt-in static-task kernel (MSP for kernel/ISRs,
 PSP for tasks, PendSV switch, 1 ms SysTick). Firmware that does not link it
 keeps the weak `isr_pendsv` / `isr_systick` halt aliases. It cannot share an
-image with `barestm::malloc`. API and rules: [rtos.md](rtos.md). Plan
-and decisions: [rtos-plan.md](rtos-plan.md).
+image with `barestm::malloc`. How it works: [rtos.md](rtos.md). Why
+those rules: [rtos-plan.md](rtos-plan.md).
 
 ## Vector table
 

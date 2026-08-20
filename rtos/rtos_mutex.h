@@ -15,9 +15,9 @@
 #include "rtos_task.h"
 
 typedef struct rtos_mutex {
-    uint8_t ceiling;
+    uint8_t ceiling; /* most urgent base prio allowed to lock, 0-14 */
     rtos_tcb_t *owner;
-    struct rtos_mutex *held_next;
+    struct rtos_mutex *held_next; /* per-task stack of owned mutexes */
 } rtos_mutex_t;
 
 void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling);

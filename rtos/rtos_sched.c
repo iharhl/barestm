@@ -19,6 +19,7 @@ static uint8_t s_registry_count;
 static uint8_t s_user_count;
 static uint8_t s_started;
 
+/* Ready bitmap: bit 0 is prio 0 (most urgent). First set bit wins. */
 static uint8_t prio_lowest_set(uint16_t bits)
 {
     uint8_t prio = 0U;
@@ -44,6 +45,7 @@ static void stack_check(const rtos_tcb_t *tcb)
         system_halt();
         return;
     }
+    /* Create paints 0xA5A5A5A5; a smashed bottom word means overflow. */
     if (tcb->stack_low[0] != RTOS_STACK_FILL) {
         system_halt();
     }
@@ -76,6 +78,7 @@ void rtos_ready_push_head(rtos_tcb_t *tcb)
     } else {
         tcb->next  = tail->next;
         tail->next = tcb;
+        /* Circular FIFO: head is tail->next. Leave tail so this is the head. */
     }
     s_ready_bitmap = (uint16_t)(s_ready_bitmap | (uint16_t)(1U << prio));
 }
@@ -112,6 +115,7 @@ void rtos_make_ready(rtos_tcb_t *tcb)
 
 void rtos_preempt_if_higher(const rtos_tcb_t *tcb)
 {
+    /* Preempt only if strictly more urgent. Same run_prio stays FIFO. */
     if (g_rtos_current != 0 && tcb->run_prio < g_rtos_current->run_prio) {
         rtos_port_pend_switch();
     }
@@ -202,11 +206,13 @@ rtos_tcb_t *rtos_sched_next(void)
     if (g_rtos_current != 0) {
         stack_check(g_rtos_current);
         if (g_rtos_current->state == RTOS_ST_RUNNING) {
+            /* Stolen, not blocked: put it back at the FIFO head. */
             g_rtos_current->state = RTOS_ST_READY;
             rtos_ready_push_head(g_rtos_current);
         }
     }
     if (s_ready_bitmap == 0U) {
+        /* Idle is always ready. An empty bitmap is a kernel bug. */
         system_halt();
         return g_rtos_current;
     }
@@ -236,6 +242,10 @@ void rtos_sched_tick(void)
         if (g_rtos_current->used_ticks == g_rtos_current->budget_ticks) {
             rtos_tcb_t *missed = g_rtos_current;
 
+            /*
+             * Hook runs from SysTick with IRQs unmasked. It must not
+             * delay, take a mutex, or otherwise block.
+             */
             rtos_crit_exit(key);
             rtos_on_deadline_miss(missed);
             key = rtos_crit_enter();
@@ -245,6 +255,11 @@ void rtos_sched_tick(void)
     for (i = 0U; i < s_registry_count; i++) {
         rtos_tcb_t *tcb = s_registry[i];
 
+        /*
+         * This TCB is still current until PendSV. If SysTick fires after
+         * rtos_delay(1) but before the switch, counting it down would
+         * complete the sleep without ever blocking.
+         */
         if (tcb == g_rtos_current) {
             continue;
         }
@@ -260,7 +275,7 @@ void rtos_sched_tick(void)
         }
         if (tcb->state == RTOS_ST_WAITING) {
             rtos_wait_unlink(tcb);
-            tcb->wait_result = 0U;
+            tcb->wait_result = 0U; /* timeout */
         }
         tcb->state = RTOS_ST_READY;
         rtos_ready_push(tcb);
@@ -277,6 +292,11 @@ void rtos_sched_tick(void)
 
 void rtos_require_task_context(void)
 {
+    /*
+     * Blocking APIs and mutex lock: a RUNNING task after rtos_start(),
+     * never from an ISR. A second block without a switch also hits this
+     * because state is already DELAYED or WAITING.
+     */
     if (s_started == 0U || g_rtos_current == 0 || rtos_port_in_isr() != 0U ||
         g_rtos_current->state != RTOS_ST_RUNNING) {
         system_halt();
@@ -285,6 +305,11 @@ void rtos_require_task_context(void)
 
 void rtos_require_switch_unmasked(uint32_t primask)
 {
+    /*
+     * Delay and blocking take pend PendSV then restore PRIMASK. If the
+     * caller already held rtos_crit_enter, that restore would skip the
+     * switch and return as if it had run.
+     */
     if (primask != 0U) {
         system_halt();
     }
@@ -292,6 +317,7 @@ void rtos_require_switch_unmasked(uint32_t primask)
 
 void rtos_budget_new_job(void)
 {
+    /* used_ticks is a per-job cap, reset on delay(n>0) and sem take. */
     g_rtos_current->used_ticks = 0U;
 }
 
@@ -309,6 +335,7 @@ uint8_t rtos_task_known(const rtos_tcb_t *tcb)
 
 void rtos_task_register(rtos_tcb_t *tcb, uint8_t user)
 {
+    /* First PendSV discards main()'s stack. Create only before start. */
     if (s_started != 0U) {
         system_halt();
         return;
@@ -322,6 +349,7 @@ void rtos_task_register(rtos_tcb_t *tcb, uint8_t user)
         return;
     }
     if (user != 0U) {
+        /* Idle is created by rtos_start() and is extra to this cap. */
         if (s_user_count >= RTOS_TASK_MAX) {
             system_halt();
             return;

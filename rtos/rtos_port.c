@@ -21,12 +21,13 @@
 #error "SysTick reload does not fit in 24 bits"
 #endif
 
-#define RTOS_EXC_PRIO_PENDSV  0xC0U
-#define RTOS_EXC_PRIO_SYSTICK 0x80U
+#define RTOS_EXC_PRIO_PENDSV  0xC0U /* least urgent: runs the switch */
+#define RTOS_EXC_PRIO_SYSTICK 0x80U /* above PendSV; tick only pends it */
 #define RTOS_XPSR_THUMB       0x01000000U
 
 extern uint32_t _estack;
 
+/* First PSP frame so PendSV can "return" into fn as if from an exception. */
 void rtos_port_stack_init(rtos_tcb_t *tcb,
                           void (*fn)(void *),
                           // cppcheck-suppress constParameterPointer
@@ -40,11 +41,11 @@ void rtos_port_stack_init(rtos_tcb_t *tcb,
     top = (uint32_t *)(void *)((uint8_t *)stack + stack_bytes);
 
     top--;
-    *top = RTOS_XPSR_THUMB;
+    *top = RTOS_XPSR_THUMB; /* xPSR: Thumb bit required on M0+ */
     top--;
-    *top = (uint32_t)fn | 1U;
+    *top = (uint32_t)fn | 1U; /* PC */
     top--;
-    *top = (uint32_t)rtos_task_exit | 1U;
+    *top = (uint32_t)rtos_task_exit | 1U; /* LR: returning from fn halts */
     top--;
     *top = 0U; /* r12 */
     top--;
@@ -66,7 +67,7 @@ void rtos_port_stack_init(rtos_tcb_t *tcb,
 
 void rtos_port_pend_switch(void)
 {
-    SCB_ICSR = SCB_ICSR_PENDSVSET;
+    SCB_ICSR = SCB_ICSR_PENDSVSET; /* request; switch runs in PendSV */
 }
 
 void rtos_port_idle(void)
@@ -78,12 +79,17 @@ uint32_t rtos_port_in_isr(void)
 {
     uint32_t ipsr;
 
+    /* Non-zero IPSR means handler mode. give_from_isr uses this. */
     __asm__ volatile("mrs %0, ipsr" : "=r"(ipsr));
     return ipsr;
 }
 
 static void exception_priority_init(void)
 {
+    /*
+     * If the switch ran inside SysTick, a device IRQ could preempt it
+     * and mutate the ready queues mid-move. Tick only pends PendSV.
+     */
     SCB_SHPR3 = (RTOS_EXC_PRIO_SYSTICK << 24) | (RTOS_EXC_PRIO_PENDSV << 16);
 }
 
@@ -100,6 +106,10 @@ void rtos_port_start(void)
     exception_priority_init();
     systick_init();
     rtos_port_pend_switch();
+    /*
+     * rtos_start() entered a crit and never exits. Arm the tick and first
+     * PendSV first, then unmask so that PendSV can run.
+     */
     __asm__ volatile("cpsie i" ::: "memory");
     for (;;) {
         __asm__ volatile("wfi");
@@ -116,8 +126,10 @@ void isr_systick(void)
  * priority than PendSV and would otherwise mutate the ready queues
  * inside rtos_sched_next. Cortex-M0+ has no BASEPRI.
  *
- * Rebase MSP to _estack before the C switcher so the first return
- * through PSP does not leave reset/main frames on the handler stack.
+ * Save r4-r11 on the outgoing PSP, rebase MSP to _estack so the first
+ * return through PSP does not leave reset/main frames on the handler
+ * stack, pick the next TCB, restore, return with EXC_RETURN 0xFFFFFFFD
+ * (thread mode, PSP).
  */
 __attribute__((naked)) void isr_pendsv(void)
 {

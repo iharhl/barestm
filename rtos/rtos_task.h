@@ -36,20 +36,20 @@
 struct rtos_mutex;
 
 typedef struct rtos_tcb {
-    uint32_t *sp; /* saved PSP; first field for the PendSV port */
-    uint32_t *stack_low;
-    struct rtos_tcb *next;
-    struct rtos_tcb *wait_next;
-    struct rtos_tcb **wait_head;
+    uint32_t *sp; /* saved PSP; PendSV loads this from offset 0 */
+    uint32_t *stack_low; /* lowest word is the 0xA5 overflow canary */
+    struct rtos_tcb *next; /* circular ready FIFO at this run_prio */
+    struct rtos_tcb *wait_next; /* semaphore waiter FIFO */
+    struct rtos_tcb **wait_head; /* so tick timeout can unlink this TCB */
     struct rtos_tcb **wait_tail;
-    struct rtos_mutex *held;
+    struct rtos_mutex *held; /* mutexes this task owns, most-recent first */
     uint32_t delay_ticks;
     uint32_t budget_ticks; /* per-job CPU cap in ticks; 0 = none */
     uint32_t used_ticks;
-    uint8_t prio;
-    uint8_t run_prio;
+    uint8_t prio; /* base; 0 = most urgent, 14 = lowest user */
+    uint8_t run_prio; /* prio, or the most urgent held mutex ceiling */
     uint8_t state;
-    uint8_t wait_result;
+    uint8_t wait_result; /* 1 = woken by give, 0 = timeout */
 } rtos_tcb_t;
 
 _Static_assert(offsetof(rtos_tcb_t, sp) == 0,

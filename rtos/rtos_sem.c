@@ -15,6 +15,7 @@ void rtos_sem_init(rtos_sem_t *sem, uint32_t initial)
     sem->wait_tail = 0;
 }
 
+/* Wake the oldest waiter, or bump the count if nobody is waiting. */
 static void sem_wake_or_count(rtos_sem_t *sem)
 {
     rtos_tcb_t *waiter;
@@ -47,14 +48,23 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
         return 1;
     }
     if (timeout_ticks == 0U) {
+        /* Failed try-once returns immediately. That is not a wait. */
         rtos_crit_exit(key);
         return 0;
     }
+    /*
+     * Waiting with a mutex held can deadlock: the other task may need
+     * that mutex before it can give this semaphore.
+     */
     if (g_rtos_current->held != 0) {
         system_halt();
         rtos_crit_exit(key);
         return 0;
     }
+    /*
+     * take must switch. If an outer rtos_crit_enter still has IRQs
+     * masked, restoring that PRIMASK would return before PendSV.
+     */
     rtos_require_switch_unmasked(key);
     if (key != 0U) {
         rtos_crit_exit(key);
@@ -66,6 +76,7 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     g_rtos_current->delay_ticks = timeout_ticks;
     rtos_wait_enqueue(&sem->wait_head, &sem->wait_tail, g_rtos_current);
     rtos_port_pend_switch();
+    /* ISB: PendSV writes wait_result; read it only after the switch. */
     rtos_crit_exit_sync(key);
     got = (int)g_rtos_current->wait_result;
     return got;
@@ -92,6 +103,7 @@ void rtos_sem_give_from_isr(rtos_sem_t *sem)
         system_halt();
     }
     if (rtos_port_in_isr() == 0U) {
+        /* Thread code must use rtos_sem_give. Mixing the two paths is a bug. */
         system_halt();
     }
     key = rtos_crit_enter();

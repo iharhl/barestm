@@ -14,6 +14,7 @@
 static rtos_tcb_t s_idle_tcb;
 static uint32_t s_idle_stack[64] __attribute__((aligned(8)));
 
+/* Task functions must not return. The initial PSP frame's LR points here. */
 void rtos_task_exit(void)
 {
     system_halt();
@@ -55,14 +56,17 @@ static void task_init(rtos_tcb_t *tcb,
         system_halt();
         return;
     }
+    /* 15 is the internal idle task. A user task at 15 could never preempt it. */
     if (user != 0U && prio > RTOS_PRIO_USER_LOWEST) {
         system_halt();
         return;
     }
+    /* Below 64 B there is no room for the exception frame plus r4-r11. */
     if (stack_bytes < RTOS_STACK_MIN) {
         system_halt();
         return;
     }
+    /* AAPCS: PSP frames are 8-byte aligned. */
     if ((((uintptr_t)stack) & 7U) != 0U) {
         system_halt();
         return;
@@ -71,6 +75,7 @@ static void task_init(rtos_tcb_t *tcb,
         system_halt();
         return;
     }
+    /* Reuse of an already-registered TCB would corrupt the ready FIFOs. */
     if (tcb->state != RTOS_ST_INACTIVE || rtos_task_known(tcb) != 0U) {
         system_halt();
         return;
@@ -109,10 +114,15 @@ void rtos_task_create(rtos_tcb_t *tcb,
 
 void rtos_start(void)
 {
+    /*
+     * Hold IRQs until SysTick and the first PendSV are armed. This lock is
+     * never exited; rtos_port_start() unmasks with cpsie i.
+     */
     (void)rtos_crit_enter();
     task_init(&s_idle_tcb, idle_fn, 0, s_idle_stack, sizeof(s_idle_stack),
               RTOS_PRIO_LOWEST, 0U, 0U);
     rtos_mark_started();
+    /* No running task yet; PendSV skips the save and just pops the first. */
     g_rtos_current = 0;
     rtos_port_start();
 }
@@ -123,17 +133,26 @@ void rtos_delay(uint32_t ticks)
 
     key = rtos_crit_enter();
     rtos_require_task_context();
+    /*
+     * Delay while holding a mutex: the owner is asleep, the ceiling does
+     * not run, and everyone else who needs the lock is stuck.
+     */
     if (g_rtos_current->held != 0) {
         system_halt();
         rtos_crit_exit(key);
         return;
     }
+    /*
+     * Delay must take PendSV. If an outer rtos_crit_enter still has IRQs
+     * masked, restoring that PRIMASK would return before the switch.
+     */
     rtos_require_switch_unmasked(key);
     if (key != 0U) {
         rtos_crit_exit(key);
         return;
     }
     if (ticks == 0U) {
+        /* Yield: leave the CPU but stay ready, behind anyone already queued. */
         g_rtos_current->state = RTOS_ST_READY;
         rtos_ready_push(g_rtos_current);
     } else {

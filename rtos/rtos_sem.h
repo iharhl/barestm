@@ -15,7 +15,7 @@
 
 typedef struct {
     uint32_t count;
-    rtos_tcb_t *wait_head;
+    rtos_tcb_t *wait_head; /* FIFO, arrival order */
     rtos_tcb_t *wait_tail;
 } rtos_sem_t;
 

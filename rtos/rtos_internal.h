@@ -9,13 +9,15 @@
 
 #include "rtos_task.h"
 
-#define RTOS_REGISTRY_MAX (RTOS_TASK_MAX + 1U)
-#define RTOS_STACK_MIN    64U
+#define RTOS_REGISTRY_MAX (RTOS_TASK_MAX + 1U) /* user tasks plus idle */
+#define RTOS_STACK_MIN    64U /* exception frame + r4-r11; AAPCS 8-byte */
 #define RTOS_STACK_FILL   0xA5A5A5A5U
 
 extern rtos_tcb_t *g_rtos_current;
 
+/* Yield and wake: append. Same-priority FIFO. */
 void rtos_ready_push(rtos_tcb_t *tcb);
+/* Preempted task still owned the CPU: put it back at the head. */
 void rtos_ready_push_head(rtos_tcb_t *tcb);
 void rtos_make_ready(rtos_tcb_t *tcb);
 void rtos_wait_enqueue(rtos_tcb_t **head, rtos_tcb_t **tail, rtos_tcb_t *tcb);

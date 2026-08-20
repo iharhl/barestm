@@ -20,6 +20,7 @@ void rtos_port_start(void) __attribute__((__noreturn__));
 void rtos_port_idle(void);
 uint32_t rtos_port_in_isr(void);
 
+/* Initial PSP LR. Returning from the task function lands here and halts. */
 void rtos_task_exit(void);
 
 #endif /* RTOS_PORT_H */
