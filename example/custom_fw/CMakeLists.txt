@@ -1,8 +1,9 @@
 # ------------------------------------------------------------------------------
 # Example: barestm::startup + custom linker script
 #
-# Built by the top-level ARM project so CI proves a FetchContent-style
-# consumer can link startup sources with its own MEMORY map.
+# Built by the top-level ARM project so CI compiles a custom MEMORY map
+# against barestm::startup. It does not exercise FetchContent; that path
+# is tests/consume/.
 # ------------------------------------------------------------------------------
 
 add_executable(custom_fw main.c)

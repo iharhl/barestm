@@ -10,9 +10,9 @@ truth: [`malloc.c`](../core/malloc.c) / [`malloc.h`](../core/malloc.h).
 target_link_libraries(my_fw PRIVATE barestm::malloc)
 ```
 
-That pulls in `malloc.c` and `memcpy.c` (`malloc` / `free` / `realloc` /
-`calloc` + `memcpy` / `memset`). Firmware that does not link
-this target has no heap and no dynamic allocation symbols.
+That pulls in `malloc.c` (`malloc` / `free` / `realloc` / `calloc`).
+Firmware that does not link this target has no heap and no dynamic
+allocation symbols.
 
 ## Where the heap lives
 
@@ -228,15 +228,15 @@ Finally `free_list_insert` puts the merged block back in address order.
 
 ## IRQ / concurrency model
 
-Heap mutations disable IRQs and re-enable on the way out. That protects
+Heap mutations save PRIMASK, mask IRQs, and restore PRIMASK on the way
+out. Nested thread-mode callers keep the outer mask. That protects
 **thread-mode** callers against preemption by normal interrupts.
 
 Limitations:
 
-- PRIMASK is not saved/restored - **do not call from interrupt context**
-  (nested disable would incorrectly re-enable IRQs on return).
-- `realloc`’s grow path releases IRQs before calling `malloc`/`free` again
-  (those take their own locks).
+- The heap is not reentrant. Do not call from interrupt context.
+- `realloc`’s grow path restores PRIMASK before calling `malloc`/`free`
+  again (those take their own locks).
 
 ## Corruption handling
 
@@ -257,5 +257,3 @@ They:
 - Override `MALLOC_HEAP_START` / `MALLOC_HEAP_END` onto a simulated buffer.
 - Compile with `-fno-builtin-malloc` (and friends) so the host does not
   rewrite calls to libc.
-- Use libc `memcpy`/`memset` (do not link `memcpy.c` into the host binary -
-  strong-symbol clash with libc).

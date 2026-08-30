@@ -65,9 +65,9 @@ void flash_lock(void)
     FLASH_CR |= FLASH_CR_LOCK;
 }
 
-static int flash_erase_page(uint32_t page)
+int flash_erase_page(uint32_t page)
 {
-    if (page < FLASH_FW_PAGE0 || page >= FLASH_PAGE_COUNT) {
+    if (page >= FLASH_PAGE_COUNT) {
         return 0;
     }
 
@@ -101,19 +101,9 @@ static int flash_erase_page(uint32_t page)
     return 1;
 }
 
-int flash_erase_fw(void)
-{
-    for (uint32_t page = FLASH_FW_PAGE0; page < FLASH_PAGE_COUNT; page++) {
-        if (!flash_erase_page(page)) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 int flash_program_dword(uint32_t addr, uint32_t lo, uint32_t hi)
 {
-    if ((addr < FW_BASE) || (addr + 8U) > (FW_BASE + FW_SIZE) ||
+    if ((addr < FLASH_BASE) || (addr + 8U) > (FLASH_BASE + FLASH_SIZE) ||
         (addr & 0x07U) != 0U) {
         return 0;
     }

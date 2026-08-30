@@ -4,15 +4,15 @@
 # External firmware consumers FetchContent this repository and link one of:
 #   barestm::firmware        - bootloader handoff
 #   barestm::firmware_direct - direct-reset layout
-#   barestm::startup         - vectors/C runtime/isr_reset + crash dump
-#                            (custom linker)
-#   barestm::malloc          - opt-in allocator + freestanding memcpy/memset
+#   barestm::startup         - vectors/C runtime/isr_reset + crash dump +
+#                              memcpy/memset (custom linker)
+#   barestm::malloc          - opt-in allocator
 #   barestm::drivers         - low-layer peripherals
 #
 # Optional USART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
 #   CRASH_DUMP_UART_ENABLE
-#   STARTUP_USART_BAUD_RATE / STARTUP_USART_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
+#   STARTUP_USART_BAUD_RATE / SYSTEM_CORE_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
 # ------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------
@@ -30,13 +30,13 @@ set(STARTUP_USART_POLL_LIMIT 100000 CACHE STRING
     "Per-wait polling budget for bounded UART crash output")
 
 # Clock default comes from the device pack (HSI48/4 on C011).
-if(NOT DEFINED STARTUP_USART_CLOCK_HZ)
+if(NOT DEFINED SYSTEM_CORE_CLOCK_HZ)
     message(FATAL_ERROR
-        "STARTUP_USART_CLOCK_HZ must be set by the device pack "
+        "SYSTEM_CORE_CLOCK_HZ must be set by the device pack "
         "(device/${STM32_DEVICE}/device.cmake)")
 endif()
 
-if(STARTUP_USART_BAUD_RATE LESS 1 OR STARTUP_USART_CLOCK_HZ LESS 1 OR
+if(STARTUP_USART_BAUD_RATE LESS 1 OR SYSTEM_CORE_CLOCK_HZ LESS 1 OR
    STARTUP_USART_POLL_LIMIT LESS 1)
     message(FATAL_ERROR
         "USART clock, baud rate, and poll limit must be positive")
@@ -45,11 +45,11 @@ endif()
 # Precompute USARTDIV at configure time so the firmware never needs a
 # software divider (especially costly under -O0 debug builds).
 math(EXPR STARTUP_USART_BRR
-     "(${STARTUP_USART_CLOCK_HZ} + ${STARTUP_USART_BAUD_RATE} / 2) / ${STARTUP_USART_BAUD_RATE}")
+     "(${SYSTEM_CORE_CLOCK_HZ} + ${STARTUP_USART_BAUD_RATE} / 2) / ${STARTUP_USART_BAUD_RATE}")
 if(STARTUP_USART_BRR LESS 1 OR STARTUP_USART_BRR GREATER 65535)
     message(FATAL_ERROR
         "USART BRR ${STARTUP_USART_BRR} is out of range for "
-        "${STARTUP_USART_CLOCK_HZ} Hz / ${STARTUP_USART_BAUD_RATE} baud")
+        "${SYSTEM_CORE_CLOCK_HZ} Hz / ${STARTUP_USART_BAUD_RATE} baud")
 endif()
 
 set(_BARESTM_CORE_LINKER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/linker)
@@ -65,6 +65,7 @@ target_sources(barestm_startup INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump.c
     ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump_entry.c
     ${CMAKE_CURRENT_SOURCE_DIR}/system.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/mem.c
     ${STM32_DEVICE_DIR}/vectors.c
 )
 if(CRASH_DUMP_UART_ENABLE)
@@ -77,6 +78,7 @@ target_include_directories(barestm_startup INTERFACE
     ${STM32_DEVICE_DIR}
 )
 target_link_libraries(barestm_startup INTERFACE barestm::compile_options)
+target_link_options(barestm_startup INTERFACE -lgcc)
 target_compile_definitions(barestm_startup INTERFACE
     CRASH_DUMP_UART_ENABLE=$<BOOL:${CRASH_DUMP_UART_ENABLE}>
     STARTUP_USART_BRR=${STARTUP_USART_BRR}U
@@ -98,7 +100,6 @@ add_library(barestm::malloc ALIAS barestm_malloc)
 
 target_sources(barestm_malloc INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/malloc.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/memcpy.c
 )
 target_include_directories(barestm_malloc INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -122,6 +123,7 @@ target_link_options(barestm_firmware INTERFACE
     -Wl,--gc-sections
     -Wl,--print-memory-usage
     -nostdlib
+    -lgcc
 )
 
 # ------------------------------------------------------------------------------
@@ -137,4 +139,5 @@ target_link_options(barestm_firmware_direct INTERFACE
     -Wl,--gc-sections
     -Wl,--print-memory-usage
     -nostdlib
+    -lgcc
 )

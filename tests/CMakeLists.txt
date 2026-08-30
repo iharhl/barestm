@@ -42,6 +42,7 @@ set(PROJECT_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(CORE_DIR ${PROJECT_ROOT}/core)
 set(DEVICE_DIR ${PROJECT_ROOT}/device/stm32c011xx)
 set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
+set(TEST_SANITIZERS -fsanitize=address,undefined -fno-omit-frame-pointer)
 
 enable_testing()
 
@@ -60,7 +61,8 @@ target_include_directories(fw_verify_test PRIVATE
     ${DEVICE_DIR}
     unit/helpers
 )
-target_compile_options(fw_verify_test PRIVATE ${TEST_WARNINGS})
+target_compile_options(fw_verify_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(fw_verify_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(fw_verify_test PRIVATE unity)
 
 add_test(NAME fw_verify COMMAND fw_verify_test)
@@ -77,7 +79,8 @@ target_include_directories(flash_test PRIVATE
     ${DEVICE_DIR}
 )
 target_compile_definitions(flash_test PRIVATE FLASH_HOST_TEST=1)
-target_compile_options(flash_test PRIVATE ${TEST_WARNINGS})
+target_compile_options(flash_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(flash_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(flash_test PRIVATE unity)
 
 add_test(NAME flash COMMAND flash_test)
@@ -100,7 +103,9 @@ target_include_directories(iap_test PRIVATE
     ${DEVICE_DIR}
     unit/helpers
 )
-target_compile_options(iap_test PRIVATE ${TEST_WARNINGS})
+target_compile_definitions(iap_test PRIVATE IAP_HOST_TEST=1)
+target_compile_options(iap_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(iap_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(iap_test PRIVATE unity)
 
 add_test(NAME iap COMMAND iap_test)
@@ -116,7 +121,8 @@ target_include_directories(crash_dump_test PRIVATE
     ${CORE_DIR}
     ${DEVICE_DIR}
 )
-target_compile_options(crash_dump_test PRIVATE ${TEST_WARNINGS})
+target_compile_options(crash_dump_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(crash_dump_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(crash_dump_test PRIVATE unity)
 
 add_test(NAME crash_dump COMMAND crash_dump_test)
@@ -139,7 +145,8 @@ target_compile_definitions(crash_dump_uart_test PRIVATE
     CRASH_DUMP_UART_ENABLE=1
     STARTUP_USART_POLL_LIMIT=32U
 )
-target_compile_options(crash_dump_uart_test PRIVATE ${TEST_WARNINGS})
+target_compile_options(crash_dump_uart_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(crash_dump_uart_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(crash_dump_uart_test PRIVATE unity)
 
 add_test(NAME crash_dump_uart COMMAND crash_dump_uart_test)
@@ -156,7 +163,8 @@ target_include_directories(crc_contract_test PRIVATE
     unit/helpers
     ${CMAKE_CURRENT_SOURCE_DIR}/helpers
 )
-target_compile_options(crc_contract_test PRIVATE ${TEST_WARNINGS})
+target_compile_options(crc_contract_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(crc_contract_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(crc_contract_test PRIVATE unity)
 
 add_test(NAME crc_contract COMMAND crc_contract_test)
@@ -177,12 +185,14 @@ target_compile_definitions(malloc_test PRIVATE
 )
 target_compile_options(malloc_test PRIVATE
     ${TEST_WARNINGS}
+    ${TEST_SANITIZERS}
     # Our API uses uint32_t sizes; disable libc builtins that expect size_t.
     -fno-builtin-malloc
     -fno-builtin-calloc
     -fno-builtin-realloc
     -fno-builtin-free
 )
+target_link_options(malloc_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(malloc_test PRIVATE unity)
 
 add_test(NAME malloc COMMAND malloc_test)

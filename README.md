@@ -14,7 +14,7 @@ part is a new directory under `device/`. See [docs/porting.md](docs/porting.md).
 | ---- | ---- | ----- |
 | Direct reset | `barestm::firmware_direct` | Full flash @ `0x08000000`, no bootloader |
 | Bootloader handoff | `barestm::firmware` (+ opt-in bootloader) | 4 KB bootloader @ `0x08000000`, firmware @ `0x08001000` with a CRC footer |
-| Custom layout | `barestm::startup` | Your `MEMORY` map; must `INCLUDE sections.ld` |
+| Custom layout | `barestm::startup` | Your `MEMORY` map; must `INCLUDE sections.ld` and `INCLUDE ivt.ld` |
 
 Opt-in: `barestm::malloc`, `barestm::drivers`.
 
@@ -61,30 +61,35 @@ extension pick it up automatically.
 
 ```bash
 clang-format -i path/to/file.c
-find bootloader core device drivers example tests \( -name '*.c' -o -name '*.h' \) \
+find bootloader core device drivers example tests rtos \( -name '*.c' -o -name '*.h' \) \
   | xargs clang-format -i
 ```
 
 ### Flash (J-Link)
 
+Requires `JLinkExe` on `PATH`. Without it, the `flash_*` / `erase` targets
+are not created.
+
 ```bash
 cmake --build --preset arm-gcc-debug --target flash_all
 ```
 
-Flashes `bootloader.bin` @ `0x08000000` and `stub_fw_packaged.bin` @ `0x08001000`.
+Flashes `bootloader_packaged.bin` @ `0x08000000` and `stub_fw_packaged.bin` @
+`0x08001000`. Consumers: `barestm_jlink_load(<target> <address> [PACKAGED])`.
 
 ### UART firmware update (opt-in)
 
-Off by default. Enable `BOOTLOADER_IAP_ENABLE`. USART1 PA0/PA1 at 115200 8N1
-listens briefly after reset (and forever if the image is invalid). Incoming
-major must be >= a still-valid installed major. Protocol, version gate, and
-recovery: [docs/iap.md](docs/iap.md).
+Off by default. Enable `BOOTLOADER_IAP_ENABLE` (preset `arm-gcc-release-iap`,
+or `-DBOOTLOADER_IAP_ENABLE=ON` on any ARM preset). USART1 PA0/PA1 at
+115200 8N1 listens briefly after reset (and forever if the image is invalid,
+or if firmware wrote `IAP_REQUEST_MAGIC` via `crash_dump_request_iap()`).
+Incoming major must be >= a still-valid installed major. Protocol, version
+gate, and recovery: [docs/iap.md](docs/iap.md).
 
 ```bash
-cmake --preset arm-gcc-debug -DBOOTLOADER_IAP_ENABLE=ON
-cmake --build --preset arm-gcc-debug
+cmake --preset arm-gcc-release-iap && cmake --build --preset arm-gcc-release-iap
 uv run --frozen fw-update --port /dev/cu.usbserial-XXXX \
-    build/debug/tests/stub_fw/stub_fw_packaged.bin
+    build/release-iap/tests/stub_fw/stub_fw_packaged.bin
 ```
 
 Reset the MCU while the tool waits for `K`. Details: [tools/README.md](tools/README.md).
@@ -97,11 +102,12 @@ cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag
 
 - `CRASH_DUMP_UART_ENABLE` - labeled hex crash dump on USART1 (PA0 TX).
 - `BOOTLOADER_DEBUG_LOG_ENABLE` - short `BL: ...` strings on USART1.
-- `BOOTLOADER_IAP_ENABLE` - UART firmware update (`fw-update`).
 
 With both on, the debug bootloader is ~2 KB / 4 KB flash (`build/debug-diag`);
-release with diagnostics ~2.1 KB. UART success clears dump magic (fresh boot
-next reset); without UART, magic persists for J-Link inspect.
+release with diagnostics ~2.1 KB. After a dump the bootloader always clears
+the SRAM magic (so the next reset is a fresh boot) and continues to
+verify/jump. UART is only the report path; it does not control whether
+magic is kept.
 
 ### Tools
 

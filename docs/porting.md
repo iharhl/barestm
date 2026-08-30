@@ -15,6 +15,7 @@ files with an F4/G0 pack unless the reference manual matches.
    - `STM32_JLINK_DEVICE`
    - `STM32_FLASH_BASE`, `STM32_FW_BASE`, `STM32_FLASH_SIZE`,
      `STM32_RAM_SIZE`, `STM32_BL_SIZE`, `STM32_DUMP_RESERVE`
+   - `SYSTEM_CORE_CLOCK_HZ`
    - `barestm::compile_options` (`-mcpu=${STM32_CPU} -mthumb` ...)
 4. Headers:
    - `device.h` - includes `layout.h` + the register map; defines
@@ -57,9 +58,9 @@ only C011 exists.
 
 1. **One source for partition numbers.** Flash/RAM/BL/dump sizes are copied
    in `device.cmake`, `layout.h`, linker MEMORY maps, and `tools/layout.py`.
-   Tests only pin `layout.h` == `layout.py`. Add a contract that also checks
-   CMake and `.ld` ORIGIN/LENGTH, or generate MEMORY maps with
-   `configure_file()` from the pack. Do not keep a fourth handwritten copy.
+   [`tests/integration/test_layout_contract.py`](../tests/integration/test_layout_contract.py)
+   checks `layout.h` against `layout.py`, `device.cmake` `STM32_*`, and
+   `.ld` ORIGIN/LENGTH. Do not add another handwritten copy.
 2. **Silicon vs product layout.** `FLASH_SIZE` / `SRAM_SIZE` are the part.
    `BL_SIZE`, footer, and crash-dump reserve are bootloader product policy
    and may stay shared. Split `layout.h` only when a new part needs a

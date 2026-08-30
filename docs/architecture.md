@@ -101,6 +101,7 @@ IAP and diagnostics: [iap.md](iap.md). Footer magic for C011 images is ASCII
 Core exception aliases (`isr_nmi`, `isr_hardfault`, ...) live in
 [core/startup.c](../core/startup.c). The device IRQ table is
 [device/stm32c011xx/vectors.c](../device/stm32c011xx/vectors.c).
-Crash dump provides strong `isr_hardfault` / `isr_nmi`.
+Crash dump provides weak `isr_hardfault` / `isr_nmi` (override with a
+strong symbol).
 IVT size and 128-byte VTOR alignment are asserted in
 [device/stm32c011xx/linker/ivt.ld](../device/stm32c011xx/linker/ivt.ld).

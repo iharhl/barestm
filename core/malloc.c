@@ -1,6 +1,7 @@
 #include "malloc.h"
 
 #include "interrupts.h"
+#include "mem.h"
 #include "system.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
@@ -360,7 +361,7 @@ void *malloc(uint32_t size)
         return NULL;
     }
 
-    irq_disable();
+    const uint32_t primask = irq_save();
 
     heap_init();
 
@@ -368,7 +369,7 @@ void *malloc(uint32_t size)
     uint32_t needed = align_up(size) + HEADER_SIZE;
     if (needed < size || needed > SIZE_MASK) {
         /* align_up or addition overflowed - size is too large. */
-        irq_enable();
+        irq_restore(primask);
         return NULL;
     }
     if (needed < MIN_BLOCK_SIZE) {
@@ -384,7 +385,7 @@ void *malloc(uint32_t size)
     while (cur != NULL) {
         if (!block_magic_ok(cur)) {
             heap_corruption();
-            irq_enable();
+            irq_restore(primask);
             return NULL;
         }
 
@@ -436,7 +437,7 @@ void *malloc(uint32_t size)
                 }
             }
 
-            irq_enable();
+            irq_restore(primask);
             return data_from_block(cur);
         }
 
@@ -446,7 +447,7 @@ void *malloc(uint32_t size)
     }
 
     /* No free block is large enough - out of memory. */
-    irq_enable();
+    irq_restore(primask);
     return NULL;
 }
 
@@ -456,10 +457,10 @@ void free(void *ptr)
         return;
     }
 
-    irq_disable();
+    const uint32_t primask = irq_save();
 
     if (!heap_ready) {
-        irq_enable();
+        irq_restore(primask);
         return;
     }
 
@@ -467,14 +468,14 @@ void free(void *ptr)
 
     /* Silently ignore pointers that don't belong to our heap. */
     if (!is_within_heap(b)) {
-        irq_enable();
+        irq_restore(primask);
         return;
     }
 
     /* Halt on corrupt header or double-free. */
     if (!block_magic_ok(b) || !block_size_sane(b) || block_free(b)) {
         heap_corruption();
-        irq_enable();
+        irq_restore(primask);
         return;
     }
 
@@ -482,7 +483,7 @@ void free(void *ptr)
     b->hdr &= ~USED_FLAG;
     coalesce(b);
 
-    irq_enable();
+    irq_restore(primask);
 }
 
 void *realloc(void *ptr, uint32_t size)
@@ -496,10 +497,10 @@ void *realloc(void *ptr, uint32_t size)
         return NULL;
     }
 
-    irq_disable();
+    const uint32_t primask = irq_save();
 
     if (!heap_ready) {
-        irq_enable();
+        irq_restore(primask);
         return NULL;
     }
 
@@ -507,14 +508,14 @@ void *realloc(void *ptr, uint32_t size)
 
     /* Silently return NULL for pointers that don't belong to our heap. */
     if (!is_within_heap(b)) {
-        irq_enable();
+        irq_restore(primask);
         return NULL;
     }
 
     /* Halt on corrupt header or double-free. */
     if (!block_magic_ok(b) || !block_size_sane(b) || block_free(b)) {
         heap_corruption();
-        irq_enable();
+        irq_restore(primask);
         return NULL;
     }
 
@@ -523,22 +524,22 @@ void *realloc(void *ptr, uint32_t size)
 
     if (aligned < size) {
         /* align_up overflowed - size is too large. */
-        irq_enable();
+        irq_restore(primask);
         return NULL;
     }
 
     /* Already fits. */
     if (aligned <= data_size) {
-        irq_enable();
+        irq_restore(primask);
         return ptr;
     }
 
     /*
-     * Need a bigger block. Re-enable IRQs before calling malloc/free
+     * Need a bigger block. Restore PRIMASK before calling malloc/free
      * - each of them does its own IRQ gate, and we want to keep the
      * critical section as short as possible.
      */
-    irq_enable();
+    irq_restore(primask);
 
     void *new_ptr = malloc(size);
     if (new_ptr == NULL) {

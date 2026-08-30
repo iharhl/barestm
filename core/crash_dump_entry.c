@@ -9,9 +9,10 @@ extern uint32_t _estack;
 
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
-                        uint32_t fault_type) __attribute__((noreturn, used));
+                        uint32_t fault_type)
+    __attribute__((__noreturn__, used));
 
-__attribute__((naked, noinline, noreturn)) void crash_dump_save(
+__attribute__((naked, noinline, __noreturn__)) void crash_dump_save(
     const uint32_t *frame __attribute__((unused)),
     uint32_t exc_return __attribute__((unused)),
     uint32_t fault_type __attribute__((unused)))
@@ -25,7 +26,7 @@ __attribute__((naked, noinline, noreturn)) void crash_dump_save(
 }
 
 #define CRASH_FAULT_HANDLER(name, fault_code)                                            \
-    __attribute__((naked)) void name(void)                                               \
+    __attribute__((weak, naked)) void name(void)                                         \
     {                                                                                    \
         __asm__ __volatile__(                                                            \
             "mov   r1, lr              \n" /* Copy EXC_RETURN before reusing lr. */      \

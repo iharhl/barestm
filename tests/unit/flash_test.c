@@ -47,97 +47,95 @@ void test_unlock_clears_lock(void)
     TEST_ASSERT_EQUAL_UINT32(0U, fake_cr & FLASH_CR_LOCK);
 }
 
-void test_erase_fw_clears_fw_pages_only(void)
+void test_erase_page_zero_clears_bootloader_page(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
-    TEST_ASSERT_TRUE(flash_erase_fw());
-
-    TEST_ASSERT_EACH_EQUAL_UINT8(0xA5, flash_host_mem, BL_SIZE);
-    TEST_ASSERT_EACH_EQUAL_UINT8(0xFF, flash_host_mem + BL_SIZE, FW_SIZE);
+    TEST_ASSERT_TRUE(flash_erase_page(0U));
+    TEST_ASSERT_EACH_EQUAL_UINT8(0xFF, flash_host_mem, FLASH_PAGE_SIZE);
+    TEST_ASSERT_EQUAL_UINT8(0xA5, flash_host_mem[FLASH_PAGE_SIZE]);
 }
 
-void test_program_dword_writes_fw_slot(void)
+void test_erase_page_past_array_rejected(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
-    TEST_ASSERT_TRUE(flash_erase_fw());
-    TEST_ASSERT_TRUE(flash_program_dword(FW_BASE, 0x01020304U, 0x05060708U));
-
-    TEST_ASSERT_EQUAL_UINT32(0x01020304U,
-                             *(uint32_t *)(void *)(flash_host_mem + BL_SIZE));
-    TEST_ASSERT_EQUAL_UINT32(
-        0x05060708U, *(uint32_t *)(void *)(flash_host_mem + BL_SIZE + 4U));
+    TEST_ASSERT_FALSE(flash_erase_page(FLASH_PAGE_COUNT));
 }
 
-void test_program_bootloader_region_rejected(void)
+void test_program_dword_writes_flash_base(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
-    TEST_ASSERT_FALSE(flash_program_dword(BL_BASE, 1U, 2U));
-    TEST_ASSERT_EQUAL_UINT8(0xA5, flash_host_mem[0]);
+    TEST_ASSERT_TRUE(flash_erase_page(0U));
+    TEST_ASSERT_TRUE(flash_program_dword(FLASH_BASE, 0x01020304U, 0x05060708U));
+
+    TEST_ASSERT_EQUAL_UINT32(0x01020304U, *(uint32_t *)(void *)flash_host_mem);
+    TEST_ASSERT_EQUAL_UINT32(0x05060708U,
+                             *(uint32_t *)(void *)(flash_host_mem + 4U));
 }
 
 void test_program_unaligned_rejected(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
-    TEST_ASSERT_TRUE(flash_erase_fw());
-    TEST_ASSERT_FALSE(flash_program_dword(FW_BASE + 4U, 1U, 2U));
+    TEST_ASSERT_TRUE(flash_erase_page(0U));
+    TEST_ASSERT_FALSE(flash_program_dword(FLASH_BASE + 4U, 1U, 2U));
 }
 
-void test_program_past_fw_end_rejected(void)
+void test_program_past_flash_end_rejected(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
-    TEST_ASSERT_FALSE(flash_program_dword(FW_BASE + FW_SIZE - 4U, 1U, 2U));
+    TEST_ASSERT_FALSE(
+        flash_program_dword(FLASH_BASE + FLASH_SIZE - 4U, 1U, 2U));
 }
 
 void test_program_while_locked_rejected(void)
 {
-    TEST_ASSERT_FALSE(flash_program_dword(FW_BASE, 1U, 2U));
-    TEST_ASSERT_EQUAL_UINT8(0xA5, flash_host_mem[BL_SIZE]);
+    TEST_ASSERT_FALSE(flash_program_dword(FLASH_BASE, 1U, 2U));
+    TEST_ASSERT_EQUAL_UINT8(0xA5, flash_host_mem[0]);
 }
 
 void test_erase_while_locked_rejected(void)
 {
-    TEST_ASSERT_FALSE(flash_erase_fw());
-    TEST_ASSERT_EQUAL_UINT8(0xA5, flash_host_mem[BL_SIZE]);
+    TEST_ASSERT_FALSE(flash_erase_page(0U));
+    TEST_ASSERT_EQUAL_UINT8(0xA5, flash_host_mem[0]);
 }
 
 void test_program_sr_error_rejected(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
-    TEST_ASSERT_TRUE(flash_erase_fw());
+    TEST_ASSERT_TRUE(flash_erase_page(0U));
     flash_host_sr_or = FLASH_SR_PROGERR;
-    TEST_ASSERT_FALSE(flash_program_dword(FW_BASE, 1U, 2U));
+    TEST_ASSERT_FALSE(flash_program_dword(FLASH_BASE, 1U, 2U));
 }
 
 void test_erase_sr_error_rejected(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
     flash_host_sr_or = FLASH_SR_PROGERR;
-    TEST_ASSERT_FALSE(flash_erase_fw());
+    TEST_ASSERT_FALSE(flash_erase_page(0U));
 }
 
 void test_program_busy_timeout(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
     fake_sr = FLASH_SR_BSY1;
-    TEST_ASSERT_FALSE(flash_program_dword(FW_BASE, 1U, 2U));
+    TEST_ASSERT_FALSE(flash_program_dword(FLASH_BASE, 1U, 2U));
 }
 
 void test_erase_busy_timeout(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
     fake_sr = FLASH_SR_BSY1;
-    TEST_ASSERT_FALSE(flash_erase_fw());
+    TEST_ASSERT_FALSE(flash_erase_page(0U));
 }
 
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_unlock_clears_lock);
-    RUN_TEST(test_erase_fw_clears_fw_pages_only);
-    RUN_TEST(test_program_dword_writes_fw_slot);
-    RUN_TEST(test_program_bootloader_region_rejected);
+    RUN_TEST(test_erase_page_zero_clears_bootloader_page);
+    RUN_TEST(test_erase_page_past_array_rejected);
+    RUN_TEST(test_program_dword_writes_flash_base);
     RUN_TEST(test_program_unaligned_rejected);
-    RUN_TEST(test_program_past_fw_end_rejected);
+    RUN_TEST(test_program_past_flash_end_rejected);
     RUN_TEST(test_program_while_locked_rejected);
     RUN_TEST(test_erase_while_locked_rejected);
     RUN_TEST(test_program_sr_error_rejected);

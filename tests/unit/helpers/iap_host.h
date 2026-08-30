@@ -23,6 +23,8 @@ typedef struct {
     int erase_ok;
     int program_ok;
     int fail_program_after;
+    uint32_t erase_min_page;
+    uint32_t erase_max_page;
     uint32_t syst_csr;
     uint32_t syst_rvr;
     uint32_t syst_cvr;

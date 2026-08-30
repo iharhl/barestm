@@ -32,6 +32,7 @@ Build trees:
 | `arm-gcc-debug-diag` | `build/debug-diag/` |
 | `arm-gcc-release` | `build/release/` |
 | `arm-gcc-release-diag` | `build/release-diag/` |
+| `arm-gcc-release-iap` | `build/release-iap/` |
 | `host-tests` | `build/host-tests/` |
 
 On-target debug launch configs always use `build/debug/`.
@@ -59,6 +60,7 @@ Command Palette entries (names may vary slightly by CMake Tools version):
 | ARM GCC Debug + diagnostics | Debug + USART crash dump + bootloader debug log |
 | ARM GCC Release | Size-optimized (`-Os -DRELEASE`) |
 | ARM GCC Release + diagnostics | Release + diagnostics |
+| ARM GCC Release + IAP | Release + `BOOTLOADER_IAP_ENABLE` |
 | Host Unit Tests | Host Unity runners (no ARM toolchain) |
 
 ### Workflow presets (**CMake: Run Workflow**)
@@ -107,7 +109,7 @@ for a preset.
 
 | Task | Prompts | Effect |
 | --- | --- | --- |
-| **ARM: Build** | ARM preset (5 options) | `cmake --preset ... && cmake --build --preset ...` |
+| **ARM: Build** | ARM preset (6 options) | `cmake --preset ... && cmake --build --preset ...` |
 | **ARM: Build (debug)** | - | Fixed `arm-gcc-debug` (Cortex-Debug preLaunch) |
 | **ARM: Test** | debug or release | Configure + build + integration tests for that preset |
 | **ARM: Cppcheck** | - | Builds debug, then runs `cppcheck` |
@@ -162,7 +164,8 @@ point a custom launch config at `build/debug-o0/...` (stock configs stay on
 | Debug stub firmware | Run and Debug -> **Debug stub_fw via bootloader (J-Link)** |
 | Debug bootloader | Run and Debug -> **Debug bootloader (J-Link)** |
 | Inspect a running chip | Run and Debug -> **Attach (J-Link)** |
-| Diag UART image | Preset `arm-gcc-debug-diag` or `arm-gcc-release-diag`, then Build (workflow `arm-debug-diag` skips tests) |
+| Diag UART image | Preset `arm-gcc-debug-diag` or `arm-gcc-release-diag`, then Build |
+| IAP-enabled image | Preset `arm-gcc-release-iap`, then Build |
 
 ---
 

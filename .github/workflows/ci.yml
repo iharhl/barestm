@@ -30,7 +30,7 @@ jobs:
 
       - name: Check formatting
         run: |
-          find bootloader core device drivers example tests \
+          find bootloader core device drivers example tests rtos \
             \( -name '*.c' -o -name '*.h' \) -print0 \
             | xargs -0 clang-format-22 --dry-run --Werror
 
@@ -60,6 +60,8 @@ jobs:
             test: true
           - preset: arm-gcc-release-diag
             test: false
+          - preset: arm-gcc-release-iap
+            test: false
     steps:
       - uses: actions/checkout@v5
 
@@ -84,3 +86,24 @@ jobs:
       - name: Test
         if: ${{ matrix.test }}
         run: ctest --preset ${{ matrix.preset }} --output-on-failure
+
+  consume:
+    name: Nested consume
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install ARM toolchain and Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi ninja-build
+
+      - name: Configure nested consumer
+        run: |
+          cmake -S tests/consume -B build/consume -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/cmake/toolchain.cmake \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build nested consumer
+        run: cmake --build build/consume
+
