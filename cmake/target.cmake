@@ -22,7 +22,10 @@
 # ------------------------------------------------------------------------------
 
 get_filename_component(BARESTM_PACKAGE_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
-set(BARESTM_CORE_LINKER_DIR "${BARESTM_PACKAGE_ROOT}/core/linker")
+set(BARESTM_PACKAGE_ROOT "${BARESTM_PACKAGE_ROOT}" CACHE INTERNAL
+    "Root of the barestm source package")
+set(BARESTM_CORE_LINKER_DIR "${BARESTM_PACKAGE_ROOT}/core/linker" CACHE INTERNAL
+    "Path to core/linker (sections.ld)")
 
 option(BOOTLOADER_DEBUG_LOG_ENABLE
        "Enable bootloader debug logging over USART1" OFF)
@@ -47,6 +50,17 @@ function(barestm_target_image target)
     if(ARG_PAD_TO AND ARG_FOOTER)
         message(FATAL_ERROR
             "barestm_target_image(${target}): PAD_TO and FOOTER are mutually exclusive")
+    endif()
+
+    # Refuse handoff firmware with no footer.
+    get_target_property(_link_libs ${target} LINK_LIBRARIES)
+    if(NOT ARG_FOOTER AND _link_libs)
+        foreach(_lib ${_link_libs})
+            if(_lib STREQUAL "barestm::firmware" OR _lib STREQUAL "barestm_firmware")
+                message(FATAL_ERROR
+                    "barestm_target_image(${target}): handoff images require FOOTER")
+            endif()
+        endforeach()
     endif()
 
     set_target_properties(${target} PROPERTIES

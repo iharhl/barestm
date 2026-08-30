@@ -19,16 +19,23 @@ Enable with:
   when IAP, the diag log, or crash-dump UART is enabled
   (`STARTUP_USART_EARLY_INIT`).
 - The bootloader does not change the reset clock: HSI48 / HSIDIV=4
-  -> 12 MHz. IAP SysTick (1 ms) and USART BRR both assume that.
+  -> 12 MHz (`SYSTEM_CORE_CLOCK_HZ`). IAP SysTick (1 ms) and USART BRR
+  both use that one CMake value.
 
 ## State machine
 
 ```mermaid
 flowchart TD
-    boot["reset: isr_reset (usart_console_init)"] --> dump{crash dump?}
-    dump -->|yes| dumpOut["report if UART, clear, halt"]
+    boot["reset: isr_reset (usart_console_init)"] --> iapReq{IAP request?}
+    iapReq -->|yes| clearReq["clear iap_request"]
+    iapReq -->|no| dump{crash dump?}
+    clearReq --> dump
+    dump -->|yes| dumpOut["report if UART, always clear magic"]
+    dumpOut --> initHw
     dump -->|no| initHw[crc_init]
-    initHw --> window{"magic within 200 ms?"}
+    initHw --> forced{"IAP request?"}
+    forced -->|yes| listenForever
+    forced -->|no| window{"magic within 200 ms?"}
     window -->|yes| preVerify["fw_verify installed slot"]
     preVerify --> update["iap_update(slot_ok): gate, erase, ACK, receive, program"]
     window -->|no| verify
@@ -37,13 +44,20 @@ flowchart TD
     reportOk --> jump[fw_jump]
     verify -->|error| reportNak["iap_report NAK if host waiting"]
     reportNak --> logFail[log fail code]
-    logFail --> listen{"iap_listen forever"}
-    listen -->|magic| updateBad["iap_update(0): skip gate, erase, ACK, receive, program"]
+    logFail --> listenForever{"iap_listen forever"}
+    listenForever -->|magic| updateBad["iap_update(0): skip gate, erase, ACK, receive, program"]
     updateBad --> verify
 ```
 
-A still-valid image is only catchable during the 200 ms window after reset
-(~200 ms extra boot latency). An invalid image waits forever.
+After reset, bootloader establishes a 200 ms window during which the host
+can send an update request. Firmware can skip the 200 ms window by writing
+`IAP_REQUEST_MAGIC` and resetting (`crash_dump_request_iap()`). The
+bootloader honors that before the dump report, then listens forever. An
+invalid image also waits forever.
+
+Dump magic is always cleared after the report attempt so an unattended
+board does not stay bricked on the dump marker. Boot then continues to
+verify/jump (a crashing image can reset-loop).
 
 ## Protocol
 
@@ -110,9 +124,27 @@ That keeps the IAP state machine small. Errors surface only at the
 final image CRC (or a flash status bit), so a dropped byte costs a
 full 28 KB retransmit.
 
-**Software bounds only.** `flash_erase_fw()` / `flash_program_dword()`
-reject addresses below `FW_BASE`. The bootloader pages are not write 
-protected by option bytes (WRP).
+**Software bounds only.** `iap_erase_fw()` / `iap_program_dword()`
+in [`bootloader/fw_iap.c`](../bootloader/fw_iap.c) reject pages below
+`FLASH_FW_PAGE0` and addresses outside `[FW_BASE, FW_BASE+FW_SIZE)`.
+The bootloader pages are not write protected by option bytes (WRP).
 
-**12 MHz reset clock.** Tick reload and USART BRR are compiled for that
-rate. HSIDIV should not be changed in the bootloader at runtime.
+To lock bootloader pages 0–1 (2 KB pages, 4 KB) from a host, program
+`FLASH_WRP1AR` with start page 0 and end page 1 (`WRP1A_STRT=0`,
+`WRP1A_END=1`, typically `0xFF01FF00` with unused bits left 1). SEGGER
+Device Provisioner (J-Link pack `PCode_DevPro_ST_STM32C0.pex`):
+
+```
+DevPro -operation WriteOptionBytes -if SWD -speed 4000 \
+  -SetConfigVal "OptionName=FLASH_WRP1AR" \
+  -SetConfigVal "Value=0xFF01FF00" \
+  -ScriptFile PCode_DevPro_ST_STM32C0.pex
+```
+
+STM32CubeProgrammer: WRP area A, start page 0, end page 1. Mass-erase and
+`flash_all` fail while those pages are protected; clear WRP (or
+`PerformUnlock`) before rewriting the bootloader.
+
+**12 MHz reset clock.** Tick reload and USART BRR are compiled from
+`SYSTEM_CORE_CLOCK_HZ`. HSIDIV should not be changed in the bootloader at
+runtime.

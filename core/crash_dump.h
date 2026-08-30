@@ -15,6 +15,9 @@
 /* 0x31504D44 = ASCII "DMP1" as a little-endian 32-bit value. */
 #define CRASH_DUMP_MAGIC         0x31504D44U
 
+/* 0x31504149 = ASCII "IAP1" - sticky IAP request. */
+#define IAP_REQUEST_MAGIC        0x31504149U
+
 /* fault_type values written by the capture entry points. */
 #define CRASH_FAULT_HARDFAULT    1U
 #define CRASH_FAULT_NMI          2U
@@ -31,11 +34,21 @@ typedef struct {
     uint32_t fault_sp;     /* stacked frame base              */
     uint32_t frame[8];     /* r0,r1,r2,r3,r12,lr,pc,xpsr      */
     uint32_t frame_status; /* CRASH_DUMP_FRAME_*              */
-    uint32_t reserved[2];  /* reserved (=0)                   */
+    uint32_t iap_request;  /* IAP_REQUEST_MAGIC or 0          */
+    uint32_t reserved;     /* reserved (=0)                   */
 } crash_dump_t;
 
 _Static_assert(sizeof(crash_dump_t) == CRASH_DUMP_SIZE,
                "crash_dump_t must occupy the complete reserved region");
+
+/* Guard for host tests which can return from the stubbed functions */
+#ifndef CRASH_DUMP_NORETURN
+#define CRASH_DUMP_NORETURN __attribute__((__noreturn__))
+#endif
+
+void crash_dump_capture(const uint32_t *frame,
+                        uint32_t exc_return,
+                        uint32_t fault_type) CRASH_DUMP_NORETURN;
 
 /* Committed dump is present at CRASH_DUMP_BASE. */
 int crash_dump_present(void);
@@ -45,6 +58,12 @@ int crash_dump_present(void);
  * The captured fields remain readable; only the magic is cleared.
  */
 void crash_dump_clear(void);
+
+int crash_dump_iap_requested(void);
+void crash_dump_clear_iap_request(void);
+
+/* Reqeust IAP and reset the system. */
+void crash_dump_request_iap(void) CRASH_DUMP_NORETURN;
 
 #if CRASH_DUMP_UART_ENABLE
 /* Transmit one complete record. */

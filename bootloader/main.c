@@ -17,23 +17,29 @@ int main(void)
     fw_status_t status;
 #if BOOTLOADER_IAP_ENABLE
     int report_to_host = 0;
+    int iap_forced     = 0;
 #endif
 
     DEBUG_LOG_TEXT("BL: boot\r\n");
 
-    /* Pending SRAM dump from a prior fault: retry UART if enabled, then halt. */
+#if BOOTLOADER_IAP_ENABLE
+    /* Firmware wrote IAP_REQUEST_MAGIC then reset. Honor it before dump report. */
+    if (crash_dump_iap_requested()) {
+        crash_dump_clear_iap_request();
+        iap_forced = 1;
+        DEBUG_LOG_TEXT("BL: iap request\r\n");
+    }
+#endif
+
+    /* Pending SRAM dump from a prior fault: report if UART, then continue. */
     if (crash_dump_present()) {
         DEBUG_LOG_TEXT("BL: crash dump\r\n");
 #if CRASH_DUMP_UART_ENABLE
-        if (crash_dump_uart_report(
-                (const volatile crash_dump_t *)CRASH_DUMP_BASE)) {
-            crash_dump_clear();
-        }
-#else
-        crash_dump_clear();
+        (void)crash_dump_uart_report(
+            (const volatile crash_dump_t *)CRASH_DUMP_BASE);
 #endif
+        crash_dump_clear();
         DEBUG_LOG_FLUSH();
-        system_halt();
     }
 
     /* Init the CRC peripheral. */
@@ -41,9 +47,8 @@ int main(void)
     crc_init();
 
 #if BOOTLOADER_IAP_ENABLE
-    /* Short window so a host can catch a still-valid image. */
-    if (iap_listen(IAP_LISTEN_MS)) {
-        /* Check validity of existing firmware. */
+    /* Forced request: listen forever. Otherwise a short window. */
+    if (iap_listen(iap_forced ? 0U : IAP_LISTEN_MS)) {
         status         = fw_verify(&handoff);
         report_to_host = (iap_update(status == FW_OK) == FW_OK);
     }

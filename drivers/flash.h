@@ -7,11 +7,6 @@
 
 #define FLASH_PAGE_SIZE  2048U
 #define FLASH_PAGE_COUNT (FLASH_SIZE / FLASH_PAGE_SIZE)
-/* Page no. where the firmware slot begins. */
-#define FLASH_FW_PAGE0   (BL_SIZE / FLASH_PAGE_SIZE)
-
-_Static_assert((FW_SIZE % 8U) == 0U,
-               "IAP programs the firmware slot in 64-bit words");
 
 /*
  * Unlock the flash programming interface.
@@ -25,14 +20,14 @@ int flash_unlock(void);
 void flash_lock(void);
 
 /*
- * Erase every page of the firmware slot.
- * Returns 1 on success.
+ * Erase one 2 KB flash page. page is a silicon page index
+ * (0 .. FLASH_PAGE_COUNT-1). Returns 1 on success.
  */
-int flash_erase_fw(void);
+int flash_erase_page(uint32_t page);
 
 /*
  * Program one 64-bit flash word at an 8-byte-aligned address inside the
- * firmware slot. Returns 1 on success.
+ * flash array. Returns 1 on success.
  */
 int flash_program_dword(uint32_t addr, uint32_t lo, uint32_t hi);
 

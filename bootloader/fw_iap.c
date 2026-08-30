@@ -4,13 +4,20 @@
 #include "usart.h"
 #include "fw_iap.h"
 #include "debug_log.h"
+
+#include <stddef.h>
 #include <stdint.h>
 
-/* 1 ms tick at SYSTEM_CORE_CLOCK_HZ (12 MHz HSISYS reset clock). */
+/* 1 ms tick at SYSTEM_CORE_CLOCK_HZ (HSISYS reset clock). */
 #define IAP_SYSTICK_RELOAD  ((SYSTEM_CORE_CLOCK_HZ / 1000U) - 1U)
 #define IAP_BYTE_TIMEOUT_MS 500U /* 87 us/byte at 115200 */
 
+/* First firmware-slot page. */
+#define FLASH_FW_PAGE0      (BL_SIZE / FLASH_PAGE_SIZE)
+
 _Static_assert(IAP_SYSTICK_RELOAD <= 0x00FFFFFFU, "SysTick reload is 24-bit");
+_Static_assert((FW_SIZE % 8U) == 0U,
+               "IAP programs the firmware slot in 64-bit words");
 
 static void iap_systick_start(void)
 {
@@ -183,6 +190,27 @@ static int iap_major_accepted(unsigned want)
     return want >= have;
 }
 
+static int iap_erase_fw(void)
+{
+    uint32_t page;
+
+    for (page = FLASH_FW_PAGE0; page < FLASH_PAGE_COUNT; page++) {
+        if (!flash_erase_page(page)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int iap_program_dword(uintptr_t addr, uint32_t lo, uint32_t hi)
+{
+    if ((addr < (uintptr_t)FW_BASE) ||
+        (addr + 8U) > ((uintptr_t)FW_BASE + FW_SIZE)) {
+        return 0;
+    }
+    return flash_program_dword((uint32_t)addr, lo, hi);
+}
+
 fw_status_t iap_update(int slot_ok)
 {
     char incoming[FW_VERSION_LEN];
@@ -215,7 +243,7 @@ fw_status_t iap_update(int slot_ok)
     irq_disable();
 
     /* Unlock flash and erase installed firmware. */
-    if (!flash_unlock() || !flash_erase_fw()) {
+    if (!flash_unlock() || !iap_erase_fw()) {
         return iap_fail(FW_ERR_FLASH, 1);
     }
 
@@ -232,7 +260,7 @@ fw_status_t iap_update(int slot_ok)
         if (!iap_read_dword(&lo, &hi)) {
             return iap_fail(FW_ERR_TIMEOUT, 1);
         }
-        if (!flash_program_dword(FW_BASE + offset, lo, hi)) {
+        if (!iap_program_dword(FW_BASE + offset, lo, hi)) {
             return iap_fail(FW_ERR_FLASH, 1);
         }
     }
@@ -253,3 +281,15 @@ void iap_report(fw_status_t status)
     (void)usart_write_byte(IAP_ACK, 0U);
     (void)usart_flush(0U);
 }
+
+#ifdef IAP_HOST_TEST
+int iap_erase_fw_for_test(void)
+{
+    return iap_erase_fw();
+}
+
+int iap_program_dword_for_test(uintptr_t addr, uint32_t lo, uint32_t hi)
+{
+    return iap_program_dword(addr, lo, hi);
+}
+#endif

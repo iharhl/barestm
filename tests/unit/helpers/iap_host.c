@@ -81,6 +81,8 @@ void iap_host_reset(void)
     iap_host.erase_ok           = 1;
     iap_host.program_ok         = 1;
     iap_host.fail_program_after = -1;
+    iap_host.erase_min_page     = 0xFFFFFFFFU;
+    iap_host.erase_max_page     = 0U;
 
     usart_host_reset();
     usart_host.on_tx_byte  = iap_on_tx_byte;
@@ -125,14 +127,27 @@ int flash_unlock(void)
 
 void flash_lock(void) {}
 
-int flash_erase_fw(void)
+int flash_erase_page(uint32_t page)
 {
-    iap_host.erase_calls++;
-    if (!iap_host.erase_ok) {
+    const uint32_t fw_page0 = BL_SIZE / FLASH_PAGE_SIZE;
+
+    if (page < fw_page0 || page >= FLASH_PAGE_COUNT) {
         return 0;
     }
-    memset(iap_host.flash, 0xFF, FW_SIZE);
-    return 1;
+    if (page < iap_host.erase_min_page) {
+        iap_host.erase_min_page = page;
+    }
+    if (page > iap_host.erase_max_page) {
+        iap_host.erase_max_page = page;
+    }
+    if (page == fw_page0) {
+        iap_host.erase_calls++;
+        if (!iap_host.erase_ok) {
+            return 0;
+        }
+        memset(iap_host.flash, 0xFF, FW_SIZE);
+    }
+    return iap_host.erase_ok;
 }
 
 int flash_program_dword(uint32_t addr, uint32_t lo, uint32_t hi)

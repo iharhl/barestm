@@ -12,19 +12,19 @@
 /* ------------------------------------------------------------------ */
 /*  Peripheral base addresses                                         */
 /* ------------------------------------------------------------------ */
-#define PERIPH_BASE          0x40000000U
-#define RCC_BASE             (PERIPH_BASE + 0x00021000U)
-#define FLASH_REG_BASE       (PERIPH_BASE + 0x00022000U)
-#define CRC_BASE             (PERIPH_BASE + 0x00023000U)
-#define USART1_BASE          (PERIPH_BASE + 0x00013800U)
+#define PERIPH_BASE    0x40000000U
+#define RCC_BASE       (PERIPH_BASE + 0x00021000U)
+#define FLASH_REG_BASE (PERIPH_BASE + 0x00022000U)
+#define CRC_BASE       (PERIPH_BASE + 0x00023000U)
+#define USART1_BASE    (PERIPH_BASE + 0x00013800U)
 
 /* I/O port registers live on the separate IOPORT bus. */
-#define GPIOA_BASE           0x50000000U
+#define GPIOA_BASE     0x50000000U
 
 /* Private-peripheral bus (SCB, NVIC, SysTick). */
-#define SCB_BASE             0xE000E000U
-#define NVIC_BASE            0xE000E100U
-#define SYSTICK_BASE         0xE000E010U
+#define SCB_BASE       0xE000E000U
+#define NVIC_BASE      0xE000E100U
+#define SYSTICK_BASE   0xE000E010U
 
 /* ------------------------------------------------------------------ */
 /*  RCC - Reset & Clock Control                                       */
@@ -32,16 +32,20 @@
 /*
  * After reset the HSI48 oscillator is selected as HSISYS. The reset value
  * of HSIDIV is /4, so the core starts at 12 MHz. This project does not
- * change the clock source during bootloader startup.
+ * change the clock source during bootloader startup. CMake
+ * SYSTEM_CORE_CLOCK_HZ is the source of truth; this fallback is for
+ * host tests that include the map without the package compile definition.
  */
+#ifndef SYSTEM_CORE_CLOCK_HZ
 #define SYSTEM_CORE_CLOCK_HZ 12000000U
+#endif
 
-#define RCC_CR_OFFSET        0x00U
-#define RCC_IOPENR_OFFSET    0x34U
-#define RCC_AHBENR_OFFSET    0x38U
-#define RCC_APBENR2_OFFSET   0x40U
+#define RCC_CR_OFFSET      0x00U
+#define RCC_IOPENR_OFFSET  0x34U
+#define RCC_AHBENR_OFFSET  0x38U
+#define RCC_APBENR2_OFFSET 0x40U
 
-#define RCC_CR               (*(volatile uint32_t *)(RCC_BASE + RCC_CR_OFFSET))
+#define RCC_CR             (*(volatile uint32_t *)(RCC_BASE + RCC_CR_OFFSET))
 #define RCC_IOPENR       (*(volatile uint32_t *)(RCC_BASE + RCC_IOPENR_OFFSET))
 #define RCC_AHBENR       (*(volatile uint32_t *)(RCC_BASE + RCC_AHBENR_OFFSET))
 #define RCC_APBENR2      (*(volatile uint32_t *)(RCC_BASE + RCC_APBENR2_OFFSET))
@@ -126,12 +130,20 @@
 #define GPIOA_MODER_OFFSET     0x00U
 #define GPIOA_OTYPER_OFFSET    0x04U
 #define GPIOA_PUPDR_OFFSET     0x0CU
+#define GPIOA_IDR_OFFSET       0x10U
+#define GPIOA_ODR_OFFSET       0x14U
+#define GPIOA_BSRR_OFFSET      0x18U
 #define GPIOA_AFRL_OFFSET      0x20U
+#define GPIOA_AFRH_OFFSET      0x24U
 
 #define GPIOA_MODER  (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_MODER_OFFSET))
 #define GPIOA_OTYPER (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_OTYPER_OFFSET))
 #define GPIOA_PUPDR  (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_PUPDR_OFFSET))
+#define GPIOA_IDR    (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_IDR_OFFSET))
+#define GPIOA_ODR    (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_ODR_OFFSET))
+#define GPIOA_BSRR   (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_BSRR_OFFSET))
 #define GPIOA_AFRL   (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_AFRL_OFFSET))
+#define GPIOA_AFRH   (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_AFRH_OFFSET))
 
 #define GPIO_MODER_INPUT     0U
 #define GPIO_MODER_OUTPUT    1U
@@ -178,51 +190,98 @@
 #define USART_CR1_UE (1U << 0)
 #define USART_CR1_RE (1U << 2)
 #define USART_CR1_TE (1U << 3)
-#define USART_CR1_FIFOEN   (1U << 29)
+#define USART_CR1_RXNEIE      (1U << 5)
+#define USART_CR1_FIFOEN      (1U << 29)
 
 /* USART_ISR status bits. */
-#define USART_ISR_PE       (1U << 0)
-#define USART_ISR_FE       (1U << 1)
-#define USART_ISR_NE       (1U << 2)
-#define USART_ISR_ORE      (1U << 3)
-#define USART_ISR_RXNE     (1U << 5)
-#define USART_ISR_TC       (1U << 6)
-#define USART_ISR_TXE      (1U << 7)
+#define USART_ISR_PE          (1U << 0)
+#define USART_ISR_FE          (1U << 1)
+#define USART_ISR_NE          (1U << 2)
+#define USART_ISR_ORE         (1U << 3)
+#define USART_ISR_RXNE        (1U << 5)
+#define USART_ISR_TC          (1U << 6)
+#define USART_ISR_TXE         (1U << 7)
 
 /* USART_ICR write-one-to-clear bits. */
-#define USART_ICR_PECF     (1U << 0)
-#define USART_ICR_FECF     (1U << 1)
-#define USART_ICR_NECF     (1U << 2)
-#define USART_ICR_ORECF    (1U << 3)
-#define USART_ICR_TCCF     (1U << 6)
+#define USART_ICR_PECF        (1U << 0)
+#define USART_ICR_FECF        (1U << 1)
+#define USART_ICR_NECF        (1U << 2)
+#define USART_ICR_ORECF       (1U << 3)
+#define USART_ICR_TCCF        (1U << 6)
+
+/* ------------------------------------------------------------------ */
+/*  EXTI                                                              */
+/* ------------------------------------------------------------------ */
+#define EXTI_BASE             (PERIPH_BASE + 0x00021800U)
+#define EXTI_RTSR1            (*(volatile uint32_t *)(EXTI_BASE + 0x00U))
+#define EXTI_FTSR1            (*(volatile uint32_t *)(EXTI_BASE + 0x04U))
+#define EXTI_SWIER1           (*(volatile uint32_t *)(EXTI_BASE + 0x08U))
+#define EXTI_RPR1             (*(volatile uint32_t *)(EXTI_BASE + 0x0CU))
+#define EXTI_FPR1             (*(volatile uint32_t *)(EXTI_BASE + 0x10U))
+#define EXTI_EXTICR1          (*(volatile uint32_t *)(EXTI_BASE + 0x60U))
+#define EXTI_IMR1             (*(volatile uint32_t *)(EXTI_BASE + 0x80U))
 
 /* ------------------------------------------------------------------ */
 /*  NVIC - Nested Vectored Interrupt Controller                       */
 /* ------------------------------------------------------------------ */
 /* The M0+ has 1 word per function (ISER/ICER/ISPR/ICPR, covering all
-   32 IRQ lines 0-31 in a single 32-bit register) and 8 IPR registers.*/
-#define NVIC_ICER          ((volatile uint32_t *)(NVIC_BASE + 0x080))
-#define NVIC_ICPR          ((volatile uint32_t *)(NVIC_BASE + 0x180))
+   32 IRQ lines 0-31 in a single 32-bit register) and 8 IPR registers. */
+#define NVIC_ISER             ((volatile uint32_t *)(NVIC_BASE + 0x000))
+#define NVIC_ICER             ((volatile uint32_t *)(NVIC_BASE + 0x080))
+#define NVIC_ISPR             ((volatile uint32_t *)(NVIC_BASE + 0x100))
+#define NVIC_ICPR             ((volatile uint32_t *)(NVIC_BASE + 0x180))
+
+// TODO: revisit in RTOS branch
+// /* Device IRQ numbers. Match device/stm32c011xx/vectors.c. */
+// #define WWDG_IRQn                0U
+// #define RTC_IRQn                 2U
+// #define FLASH_IRQn               3U
+// #define RCC_IRQn                 4U
+// #define EXTI0_1_IRQn             5U
+// #define EXTI2_3_IRQn             6U
+// #define EXTI4_15_IRQn            7U
+// #define DMA1_CH1_IRQn            9U
+// #define DMA1_CH2_3_IRQn          10U
+// #define DMAMUX_IRQn              11U
+// #define ADC_IRQn                 12U
+// #define TIM1_BRK_UP_TRG_COM_IRQn 13U
+// #define TIM1_CC_IRQn             14U
+// #define TIM3_IRQn                16U
+// #define TIM14_IRQn               19U
+// #define TIM16_IRQn               21U
+// #define TIM17_IRQn               22U
+// #define I2C1_IRQn                23U
+// #define SPI1_IRQn                25U
+// #define USART1_IRQn              27U
+// #define USART2_IRQn              28U
+
+// static inline void nvic_enable_irq(uint32_t irqn)
+// {
+//     NVIC_ISER[0] = (1U << irqn);
+// }
 
 /* ------------------------------------------------------------------ */
 /*  SCB - System Control Block                                        */
 /* ------------------------------------------------------------------ */
-#define SCB_VTOR           (*(volatile uint32_t *)(SCB_BASE + 0xD08))
-#define SCB_ICSR           (*(volatile uint32_t *)(SCB_BASE + 0xD04))
+#define SCB_VTOR              (*(volatile uint32_t *)(SCB_BASE + 0xD08))
+#define SCB_ICSR              (*(volatile uint32_t *)(SCB_BASE + 0xD04))
+#define SCB_AIRCR             (*(volatile uint32_t *)(SCB_BASE + 0xD0C))
 
-#define SCB_ICSR_PENDSTCLR (1U << 25) /* Clear SysTick pending */
-#define SCB_ICSR_PENDSVCLR (1U << 27) /* Clear PendSV pending  */
+#define SCB_ICSR_PENDSTCLR    (1U << 25) /* Clear SysTick pending */
+#define SCB_ICSR_PENDSVCLR    (1U << 27) /* Clear PendSV pending  */
+#define SCB_AIRCR_VECTKEY     (0x5FAU << 16)
+#define SCB_AIRCR_SYSRESETREQ (1U << 2)
 
 /* ------------------------------------------------------------------ */
 /*  SysTick - 24-bit system tick timer                                */
 /* ------------------------------------------------------------------ */
-#define SYST_CSR           (*(volatile uint32_t *)(SYSTICK_BASE + 0x00))
-#define SYST_RVR           (*(volatile uint32_t *)(SYSTICK_BASE + 0x04))
-#define SYST_CVR           (*(volatile uint32_t *)(SYSTICK_BASE + 0x08))
+#define SYST_CSR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x00))
+#define SYST_RVR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x04))
+#define SYST_CVR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x08))
 
-#define SYST_CSR_ENABLE    (1U << 0)
-#define SYST_CSR_TICKINT   (1U << 1) /* Interrupt on wraparound */
-#define SYST_CSR_CLKSOURCE (1U << 2) /* 0 = external, 1 = core  */
-#define SYST_CSR_COUNTFLAG (1U << 16)
+#define SYST_CSR_ENABLE       (1U << 0)
+#define SYST_CSR_TICKINT      (1U << 1) /* Interrupt on wraparound */
+#define SYST_CSR_CLKSOURCE    (1U << 2) /* 0 = external, 1 = core  */
+#define SYST_CSR_COUNTFLAG    (1U << 16)
 
 #endif /* STM32C011XX_H */

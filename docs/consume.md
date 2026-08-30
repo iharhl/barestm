@@ -99,17 +99,17 @@ target_link_libraries(app PRIVATE barestm::firmware)
 barestm_target_image(app FOOTER)
 ```
 
-Pin `GIT_TAG` to a commit SHA until tagged releases exist.
+Until tagged releases exist, pin `GIT_TAG` to `master`.
 
 ## Targets
 
 | Target | What you get |
 | ------ | ------------ |
-| `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, warnings, C11 (pulled in by the others) |
-| `barestm::startup` | Vector table, `isr_reset`, C runtime, crash dump. **No** linker script |
+| `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, `-fno-builtin-memcpy/memset`, warnings, C11, libgcc |
+| `barestm::startup` | Vector table, `isr_reset`, C runtime, crash dump, `memcpy`/`memset`. **No** linker script |
 | `barestm::firmware` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |
 | `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
-| `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` + `memcpy`/`memset` |
+| `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
 | `barestm::drivers` | USART, RCC, FLASH, CRC |
 
 `barestm_target_image(<name> [LINKER_SCRIPT ...] [FOOTER] [PAD_TO ...] [DISASM] [SIZE_REPORT ...])`
@@ -119,10 +119,23 @@ ELF VMAs). `PAD_TO` / `FOOTER` also write `_packaged.bin` and
 `STM32_FW_BASE`). Use the packaged hex to program a debugger; the ELF hex
 does not include padding or the CRC footer.
 
+Handoff images (`barestm::firmware`) **require** `FOOTER`. Without the CRC
+footer the bootloader will not jump. `barestm_target_image` fails configure
+if that target is linked without `FOOTER`. Direct-reset
+(`barestm::firmware_direct`) does not use a footer.
+
 `FOOTER` runs `uv run --frozen --project <this-repo> append-footer`. The
 consumer needs [uv](https://docs.astral.sh/uv/) on `PATH`; it uses this
 repo's `pyproject.toml` from the fetched/submodule tree. Packaging does
 **not** require building this repo as CMake root.
+
+Flash a consumer image with J-Link
+([`cmake/jlink.cmake`](../cmake/jlink.cmake); no-op without `JLinkExe`):
+
+```cmake
+barestm_jlink_load(app ${STM32_FLASH_BASE})              # .bin
+barestm_jlink_load(app ${STM32_FW_BASE} PACKAGED)        # _packaged.bin
+```
 
 ## Bootloader (opt-in)
 
@@ -154,6 +167,16 @@ void isr_usart1(void)
 ```
 
 C011 IRQ names live in [device/stm32c011xx/vectors.c](../device/stm32c011xx/vectors.c).
+`isr_hardfault` and `isr_nmi` from the crash-dump entry are **weak**; a
+consumer strong `isr_hardfault` replaces the dump capture.
+
+Firmware can request the bootloader IAP listen loop without a fault:
+
+```c
+#include "crash_dump.h"
+
+crash_dump_request_iap(); /* writes IAP_REQUEST_MAGIC, then system_reset() */
+```
 
 ## Cache options
 
@@ -164,8 +187,8 @@ Set before FetchContent / `add_subdirectory`.
 | `STM32_DEVICE` | `stm32c011xx` | Device pack under `device/` |
 | `BARESTM_BUILD_BOOTLOADER` | OFF (FetchContent only) | Build `bootloader`; ignored when this repo is CMake root |
 | `CRASH_DUMP_UART_ENABLE` | OFF | USART crash dump; pulls `barestm::drivers` into startup |
-| `STARTUP_USART_BAUD_RATE` | 115200 | With clock, precomputes BRR |
-| `STARTUP_USART_CLOCK_HZ` | 12000000 | Device-pack reset clock (HSI48 / 4 on C011) |
+| `STARTUP_USART_BAUD_RATE` | 115200 | With `SYSTEM_CORE_CLOCK_HZ`, precomputes BRR |
+| `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `STARTUP_USART_POLL_LIMIT` | 100000 | UART poll budget |
 | `MALLOC_STACK_MARGIN` | 256 | Heap/stack gap ([malloc.md](malloc.md)) |
 | `BOOTLOADER_IAP_ENABLE` | OFF | UART firmware update |
@@ -177,7 +200,7 @@ That option is ignored unless this repo is the CMake root.
 ## Headers
 
 Public APIs: `"usart.h"`, `"flash.h"`, `"rcc.h"`, `"crc.h"`, `"malloc.h"`,
-`"system.h"`, `"startup.h"`, `"crash_dump.h"`. The register map is
+`"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`. The register map is
 `"device.h"` (selected pack). Do not include a part name from application
 code unless you are extending that pack.
 

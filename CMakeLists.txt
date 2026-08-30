@@ -52,6 +52,7 @@ if(NOT BARESTM_IS_TOP_LEVEL)
     if(BARESTM_BUILD_BOOTLOADER)
         add_subdirectory(bootloader)
     endif()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/jlink.cmake)
     return()
 endif()
 

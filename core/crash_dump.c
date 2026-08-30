@@ -41,8 +41,8 @@ void crash_dump_capture(const uint32_t *frame,
     dump->exc_return   = exc_return;
     dump->fault_sp     = (uint32_t)fault_sp;
     dump->frame_status = frame_status;
-    dump->reserved[0]  = 0U;
-    dump->reserved[1]  = 0U;
+    dump->iap_request  = 0U;
+    dump->reserved     = 0U;
 
     /* Publish the complete payload before exposing the magic. */
     CRASH_DUMP_DMB(); /* Order payload writes before magic. */
@@ -73,4 +73,29 @@ void crash_dump_clear(void)
     /* Invalidate first; leave the captured payload available to a debugger. */
     v[0] = 0U;
     CRASH_DUMP_DSB(); /* Ensure invalidation reaches SRAM. */
+}
+
+int crash_dump_iap_requested(void)
+{
+    const volatile crash_dump_t *dump =
+        (const volatile crash_dump_t *)CRASH_DUMP_BASE;
+
+    return dump->iap_request == IAP_REQUEST_MAGIC;
+}
+
+void crash_dump_clear_iap_request(void)
+{
+    volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
+
+    dump->iap_request = 0U;
+    CRASH_DUMP_DSB();
+}
+
+void crash_dump_request_iap(void)
+{
+    volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
+
+    dump->iap_request = IAP_REQUEST_MAGIC;
+    CRASH_DUMP_DSB();
+    system_reset();
 }

@@ -10,6 +10,7 @@
  *   - unit/stubs/system.h shadows the firmware header
  *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> simulated SRAM
  *   - CRASH_DUMP_DMB / CRASH_DUMP_DSB -> no-ops
+ *   - CRASH_DUMP_NORETURN empty so capture/request_iap can return
  *   - system_halt() records a call and returns
  *
  * ARM fault entry (naked handlers) lives in crash_dump_entry.c and is
@@ -28,8 +29,14 @@ static volatile int halt_count;
 
 #define CRASH_DUMP_DMB()
 #define CRASH_DUMP_DSB()
+#define CRASH_DUMP_NORETURN
 
 void system_halt(void)
+{
+    halt_count++;
+}
+
+void system_reset(void)
 {
     halt_count++;
 }
@@ -118,8 +125,8 @@ void test_capture_valid_frame(void)
     TEST_ASSERT_EQUAL_UINT32(0xFFFFFFF9U, dump->exc_return);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(uintptr_t)frame, dump->fault_sp);
     TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_VALID, dump->frame_status);
-    TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved[0]);
-    TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved[1]);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->iap_request);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved);
     for (unsigned i = 0; i < 8U; i++) {
         TEST_ASSERT_EQUAL_UINT32(0x1000U + i, dump->frame[i]);
     }
@@ -145,6 +152,22 @@ void test_capture_invalid_frame_zeros_payload(void)
     TEST_ASSERT_EQUAL_UINT32(0U, dump->frame[7]);
 }
 
+void test_iap_request_sets_magic_without_dump(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+
+    crash_dump_request_iap();
+
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_FALSE(crash_dump_present());
+    TEST_ASSERT_TRUE(crash_dump_iap_requested());
+    TEST_ASSERT_EQUAL_UINT32(IAP_REQUEST_MAGIC, dump->iap_request);
+
+    crash_dump_clear_iap_request();
+    TEST_ASSERT_FALSE(crash_dump_iap_requested());
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->iap_request);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -153,5 +176,6 @@ int main(void)
     RUN_TEST(test_clear_only_wipes_magic);
     RUN_TEST(test_capture_valid_frame);
     RUN_TEST(test_capture_invalid_frame_zeros_payload);
+    RUN_TEST(test_iap_request_sets_magic_without_dump);
     return UNITY_END();
 }

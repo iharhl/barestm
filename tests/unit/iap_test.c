@@ -30,8 +30,12 @@
 #define SYST_CVR iap_host.syst_cvr
 
 #include "fw_iap.h"
+#include "flash.h"
 #include "fw_verify.c"
 #include "fw_iap.c"
+
+int iap_erase_fw_for_test(void);
+int iap_program_dword_for_test(uintptr_t addr, uint32_t lo, uint32_t hi);
 
 static void assert_nak(fw_status_t status)
 {
@@ -204,6 +208,29 @@ void test_report_failure_naks_with_status(void)
     assert_nak(FW_ERR_CRC);
 }
 
+void test_erase_fw_skips_bootloader_pages(void)
+{
+    const uint32_t fw_page0 = BL_SIZE / FLASH_PAGE_SIZE;
+
+    TEST_ASSERT_TRUE(iap_erase_fw_for_test());
+    TEST_ASSERT_EQUAL_UINT32(fw_page0, iap_host.erase_min_page);
+    TEST_ASSERT_EQUAL_UINT32(FLASH_PAGE_COUNT - 1U, iap_host.erase_max_page);
+}
+
+void test_program_dword_rejects_below_slot(void)
+{
+    TEST_ASSERT_FALSE(
+        iap_program_dword_for_test((uintptr_t)FW_BASE - 8U, 1U, 2U));
+    TEST_ASSERT_EQUAL_INT(0, iap_host.program_calls);
+}
+
+void test_program_dword_rejects_past_slot(void)
+{
+    TEST_ASSERT_FALSE(
+        iap_program_dword_for_test((uintptr_t)FW_BASE + FW_SIZE, 1U, 2U));
+    TEST_ASSERT_EQUAL_INT(0, iap_host.program_calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -223,5 +250,8 @@ int main(void)
     RUN_TEST(test_erase_failure_naks_without_ack);
     RUN_TEST(test_flash_error_mid_transfer);
     RUN_TEST(test_report_failure_naks_with_status);
+    RUN_TEST(test_erase_fw_skips_bootloader_pages);
+    RUN_TEST(test_program_dword_rejects_below_slot);
+    RUN_TEST(test_program_dword_rejects_past_slot);
     return UNITY_END();
 }

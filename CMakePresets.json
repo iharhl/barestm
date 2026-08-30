@@ -59,6 +59,15 @@
             }
         },
         {
+            "name": "arm-gcc-release-iap",
+            "displayName": "ARM GCC Release + IAP",
+            "inherits": "arm-gcc-release",
+            "binaryDir": "${sourceDir}/build/release-iap",
+            "cacheVariables": {
+                "BOOTLOADER_IAP_ENABLE": "ON"
+            }
+        },
+        {
             "name": "host-tests",
             "displayName": "Host Unit Tests",
             "description": "Host-compiled Unity unit tests (no ARM toolchain).",
@@ -90,6 +99,10 @@
         {
             "name": "arm-gcc-release-diag",
             "configurePreset": "arm-gcc-release-diag"
+        },
+        {
+            "name": "arm-gcc-release-iap",
+            "configurePreset": "arm-gcc-release-iap"
         },
         {
             "name": "host-tests",

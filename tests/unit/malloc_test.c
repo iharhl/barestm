@@ -11,8 +11,10 @@
  *   - MALLOC_HEAP_START / MALLOC_HEAP_END redirect onto host_ram[]
  *   - system_halt() records a call and returns
  *   - malloc_host_reset() clears allocator statics between cases
+ *   - malloc.c renames malloc/free/realloc/calloc so this binary does
+ *     not replace host libc / ASan (ELF global namespace on Linux CI)
  *
- * memcpy/memset come from host libc. Do not compile core/memcpy.c into
+ * memcpy/memset come from host libc. Do not compile core/mem.c into
  * this binary: libc already provides those strong symbols (and this test
  * suite targets allocator logic).
  */
@@ -33,8 +35,8 @@ void malloc_host_reset(void);
 #define MALLOC_HEAP_START (host_ram)
 #define MALLOC_HEAP_END   (host_ram + HOST_RAM_SIZE)
 
-/* Darwin string.h turns memcpy/memset into macros; drop them so malloc.h
-   can declare the libc function symbols our realloc/calloc calls use. */
+/* Darwin string.h turns memcpy/memset into macros; drop them so mem.h
+   (pulled in by malloc.c) can declare the libc symbols. */
 #undef memcpy
 #undef memset
 
