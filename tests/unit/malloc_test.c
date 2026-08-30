@@ -11,6 +11,8 @@
  *   - MALLOC_HEAP_START / MALLOC_HEAP_END redirect onto host_ram[]
  *   - system_halt() records a call and returns
  *   - malloc_host_reset() clears allocator statics between cases
+ *   - malloc.c renames malloc/free/realloc/calloc so this binary does
+ *     not replace host libc / ASan (ELF global namespace on Linux CI)
  *
  * memcpy/memset come from host libc. Do not compile core/mem.c into
  * this binary: libc already provides those strong symbols (and this test

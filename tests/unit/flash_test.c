@@ -12,7 +12,7 @@
 
 #include "device.h"
 
-uint8_t flash_host_mem[FLASH_SIZE];
+uint8_t flash_host_mem[FLASH_SIZE] = { 0 };
 uint32_t flash_host_sr_or;
 
 static uint32_t fake_keyr;

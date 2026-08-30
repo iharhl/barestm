@@ -257,3 +257,5 @@ They:
 - Override `MALLOC_HEAP_START` / `MALLOC_HEAP_END` onto a simulated buffer.
 - Compile with `-fno-builtin-malloc` (and friends) so the host does not
   rewrite calls to libc.
+- `MALLOC_HOST_TEST` renames `malloc` / `free` / `realloc` / `calloc` so
+  the test binary does not replace host libc (Linux CI + ASan).

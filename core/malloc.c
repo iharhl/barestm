@@ -1,3 +1,11 @@
+#if defined(MALLOC_HOST_TEST)
+/* Host Unity + ASan/libc must keep the real malloc. */
+#define malloc  malloc_under_test
+#define free    free_under_test
+#define realloc realloc_under_test
+#define calloc  calloc_under_test
+#endif
+
 #include "malloc.h"
 
 #include "interrupts.h"
