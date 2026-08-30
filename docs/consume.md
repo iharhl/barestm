@@ -105,8 +105,8 @@ Until tagged releases exist, pin `GIT_TAG` to `master`.
 
 | Target | What you get |
 | ------ | ------------ |
-| `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, `-fno-builtin-memcpy/memset`, warnings, C11 (pulled in by the others) |
-| `barestm::startup` | Vector table, `isr_reset`, C runtime, crash dump, `memcpy`/`memset`. Links `-lgcc` (compiler arithmetic helpers such as `__aeabi_uidiv`). **No** linker script |
+| `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, `-fno-builtin-memcpy/memset`, warnings, C11, libgcc |
+| `barestm::startup` | Vector table, `isr_reset`, C runtime, crash dump, `memcpy`/`memset`. **No** linker script |
 | `barestm::firmware` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |
 | `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |

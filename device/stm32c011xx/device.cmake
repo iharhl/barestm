@@ -49,3 +49,10 @@ target_compile_options(barestm_compile_options INTERFACE
     -Wextra
     -Wpedantic
 )
+
+# Link `gcc` lib for compiler arithmetic helpers such as `__aeabi_uidiv`
+target_link_libraries(barestm_compile_options INTERFACE
+    -mcpu=${STM32_CPU}
+    -mthumb
+    gcc
+)

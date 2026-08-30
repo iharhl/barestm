@@ -77,7 +77,6 @@ function(barestm_target_image target)
         -Wl,--gc-sections
         -Wl,--print-memory-usage
         -nostdlib
-        -lgcc
     )
 
     # Always depend on shared SECTIONS + device MEMORY maps so edits relink

@@ -78,7 +78,6 @@ target_include_directories(barestm_startup INTERFACE
     ${STM32_DEVICE_DIR}
 )
 target_link_libraries(barestm_startup INTERFACE barestm::compile_options)
-target_link_options(barestm_startup INTERFACE -lgcc)
 target_compile_definitions(barestm_startup INTERFACE
     CRASH_DUMP_UART_ENABLE=$<BOOL:${CRASH_DUMP_UART_ENABLE}>
     STARTUP_USART_BRR=${STARTUP_USART_BRR}U
@@ -123,7 +122,6 @@ target_link_options(barestm_firmware INTERFACE
     -Wl,--gc-sections
     -Wl,--print-memory-usage
     -nostdlib
-    -lgcc
 )
 
 # ------------------------------------------------------------------------------
@@ -139,5 +137,4 @@ target_link_options(barestm_firmware_direct INTERFACE
     -Wl,--gc-sections
     -Wl,--print-memory-usage
     -nostdlib
-    -lgcc
 )
