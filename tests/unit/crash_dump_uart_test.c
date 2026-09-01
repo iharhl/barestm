@@ -30,6 +30,7 @@ void test_complete_dump_is_labeled_hex(void)
     for (unsigned i = 0U; i < 8U; i++) {
         dump.frame[i] = 0x1000U + i;
     }
+    dump.aux = 0x20000123U;
 
     TEST_ASSERT_TRUE(
         crash_dump_uart_report((const volatile crash_dump_t *)&dump));
@@ -44,6 +45,7 @@ void test_complete_dump_is_labeled_hex(void)
     TEST_ASSERT_NOT_NULL(strstr(out, "r3=0x00001003\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "r12=0x00001004\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "xpsr=0x00001007\r\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "aux=0x20000123\r\n"));
     TEST_ASSERT_NULL(strstr(out, "magic="));
     TEST_ASSERT_NULL(strstr(out, "timestamp="));
 }

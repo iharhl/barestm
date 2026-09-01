@@ -215,7 +215,8 @@ target_compile_definitions(rtos_test PRIVATE
     RTOS_TASK_MAX=16
     RTOS_TICK_HZ=1000
 )
-target_compile_options(rtos_test PRIVATE ${TEST_WARNINGS})
+target_compile_options(rtos_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(rtos_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(rtos_test PRIVATE unity)
 
 add_test(NAME rtos COMMAND rtos_test)

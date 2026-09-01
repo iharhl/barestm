@@ -61,7 +61,7 @@ static void task_init(rtos_tcb_t *tcb,
         system_halt();
         return;
     }
-    /* Below 64 B there is no room for the exception frame plus r4-r11. */
+    /* Stack size too small. */
     if (stack_bytes < RTOS_STACK_MIN) {
         system_halt();
         return;
@@ -132,12 +132,18 @@ void rtos_delay(uint32_t ticks)
     uint32_t key;
 
     key = rtos_crit_enter();
-    rtos_require_task_context();
+    rtos_require_running_task();
     /*
      * Delay while holding a mutex: the owner is asleep, the ceiling does
      * not run, and everyone else who needs the lock is stuck.
      */
     if (g_rtos_current->held != 0) {
+        system_halt();
+        rtos_crit_exit(key);
+        return;
+    }
+    /* Delay FOREVER - task has no wake path. */
+    if (ticks == RTOS_WAIT_FOREVER) {
         system_halt();
         rtos_crit_exit(key);
         return;

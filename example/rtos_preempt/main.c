@@ -8,8 +8,6 @@
 #include "rtos_sem.h"
 #include "rtos_task.h"
 
-#define EXTI0_1_IRQn 5U
-
 static rtos_tcb_t hard_tcb;
 static rtos_tcb_t bg_tcb;
 static uint32_t hard_stack[96] __attribute__((aligned(8)));
@@ -58,6 +56,6 @@ int main(void)
                      0U, 0U);
     rtos_task_create(&bg_tcb, bg_task, 0, bg_stack, sizeof(bg_stack), 5U, 0U);
 
-    NVIC_ISER[0] = (1U << EXTI0_1_IRQn);
+    nvic_enable_irq(EXTI0_1_IRQn);
     rtos_start();
 }

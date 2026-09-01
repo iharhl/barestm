@@ -15,6 +15,7 @@ static const struct {
     { "r0=", DUMP_WORD(frame) + 0U },   { "r1=", DUMP_WORD(frame) + 1U },
     { "r2=", DUMP_WORD(frame) + 2U },   { "r3=", DUMP_WORD(frame) + 3U },
     { "r12=", DUMP_WORD(frame) + 4U },  { "xpsr=", DUMP_WORD(frame) + 7U },
+    { "aux=", DUMP_WORD(aux) },
 };
 
 int crash_dump_uart_report(const volatile crash_dump_t *dump)

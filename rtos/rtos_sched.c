@@ -290,12 +290,11 @@ void rtos_sched_tick(void)
     rtos_crit_exit(key);
 }
 
-void rtos_require_task_context(void)
+void rtos_require_running_task(void)
 {
     /*
-     * Blocking APIs and mutex lock: a RUNNING task after rtos_start(),
-     * never from an ISR. A second block without a switch also hits this
-     * because state is already DELAYED or WAITING.
+     * The caller must be the RUNNING task after start, not an ISR.
+     * A wait that has not switched yet is already DELAYED or WAITING.
      */
     if (s_started == 0U || g_rtos_current == 0 || rtos_port_in_isr() != 0U ||
         g_rtos_current->state != RTOS_ST_RUNNING) {

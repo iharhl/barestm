@@ -82,6 +82,7 @@ Use **CMake: Build Target** after selecting an ARM configure preset.
 | `stub_fw` | Stub firmware + CRC-packaged `_packaged.{bin,hex}` (`append-footer`) |
 | `direct_fw` | Example: full-flash image (`barestm::firmware_direct`) |
 | `custom_fw` | Example: custom linker + `barestm::startup` |
+| `rtos_preempt_fw` | Example: preemptive kernel (`barestm::rtos_preempt`) |
 | `cppcheck` | Project cppcheck custom target |
 | `size` | `arm-none-eabi-size` on bootloader + stub_fw |
 | `flash_bootloader` | J-Link: bootloader @ `0x08000000` |
@@ -122,8 +123,9 @@ for a preset.
 | **Format: clang-format** | - | Formats of all the project's `.c`/`.h` files |
 | **Test All (ARM + Host)** | ARM test preset | Runs **ARM: Test** and **Host: Test (unit)** in parallel (default test task) |
 
-There is no Task for every preset or for `direct_fw` / `custom_fw`. Use
-**ARM: Build** (picker) or CMake Tools **Build Target**.
+There is no Task for every preset or for `direct_fw` / `custom_fw` /
+`rtos_preempt_fw`. Use **ARM: Build** (picker) or CMake Tools **Build
+Target**.
 
 ---
 
@@ -151,7 +153,7 @@ point a custom launch config at `build/debug-o0/...` (stock configs stay on
 | --- | --- |
 | Default ARM debug build | Task **ARM: Build** -> `arm-gcc-debug`, or CMake Tools + that preset + Build |
 | Release / o0 / diag build | Task **ARM: Build** -> pick preset, or Select Configure Preset + Build |
-| Build only stub_fw / examples | CMake Tools -> ARM preset -> **Build Target** -> `stub_fw` / `direct_fw` / `custom_fw` |
+| Build only stub_fw / examples | CMake Tools -> ARM preset -> **Build Target** -> `stub_fw` / `direct_fw` / `custom_fw` / `rtos_preempt_fw` |
 | Integration tests | Task **ARM: Test**, or workflow `arm-debug` / `arm-release`, or CMake Test on ARM preset |
 | Host unit tests | Task **Host: Test (unit)**, or preset Host Unit Tests + Test, or workflow `host-tests` |
 | Everything testable | Task **Test All (ARM + Host)** |

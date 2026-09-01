@@ -115,7 +115,7 @@ void test_capture_valid_frame(void)
     /* Stale magic must be cleared before republish. */
     dump->magic = CRASH_DUMP_MAGIC;
 
-    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT);
+    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U);
 
     TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_TRUE(crash_dump_present());
@@ -126,7 +126,7 @@ void test_capture_valid_frame(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(uintptr_t)frame, dump->fault_sp);
     TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_VALID, dump->frame_status);
     TEST_ASSERT_EQUAL_UINT32(0U, dump->iap_request);
-    TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->aux);
     for (unsigned i = 0; i < 8U; i++) {
         TEST_ASSERT_EQUAL_UINT32(0x1000U + i, dump->frame[i]);
     }
@@ -140,7 +140,7 @@ void test_capture_invalid_frame_zeros_payload(void)
 
     dump->frame[0] = 0xDEADBEEFU;
 
-    crash_dump_capture(bogus, 0xFFFFFFFDU, CRASH_FAULT_NMI);
+    crash_dump_capture(bogus, 0xFFFFFFFDU, CRASH_FAULT_NMI, 0U);
 
     TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_TRUE(crash_dump_present());
@@ -150,6 +150,18 @@ void test_capture_invalid_frame_zeros_payload(void)
     TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_INVALID, dump->frame_status);
     TEST_ASSERT_EQUAL_UINT32(0U, dump->frame[0]);
     TEST_ASSERT_EQUAL_UINT32(0U, dump->frame[7]);
+}
+
+void test_capture_stores_aux(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+    uint32_t *frame             = valid_frame_slot();
+
+    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_DEADLINE, 0x20000123U);
+
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_DEADLINE, dump->fault_type);
+    TEST_ASSERT_EQUAL_UINT32(0x20000123U, dump->aux);
 }
 
 void test_iap_request_sets_magic_without_dump(void)
@@ -176,6 +188,7 @@ int main(void)
     RUN_TEST(test_clear_only_wipes_magic);
     RUN_TEST(test_capture_valid_frame);
     RUN_TEST(test_capture_invalid_frame_zeros_payload);
+    RUN_TEST(test_capture_stores_aux);
     RUN_TEST(test_iap_request_sets_magic_without_dump);
     return UNITY_END();
 }

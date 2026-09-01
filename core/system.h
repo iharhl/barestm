@@ -14,6 +14,4 @@ void system_halt(void) __attribute__((__noreturn__, noinline));
 /* Request a system reset. */
 void system_reset(void) __attribute__((__noreturn__, noinline));
 
-void system_reset(void) __attribute__((noreturn, noinline));
-
 #endif /* SYSTEM_H */

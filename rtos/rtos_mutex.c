@@ -80,9 +80,10 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
 
     if (mutex == 0) {
         system_halt();
+        return;
     }
     key = rtos_crit_enter();
-    rtos_require_task_context();
+    rtos_require_running_task();
     /*
      * Ceiling is the most urgent base prio allowed to lock this mutex.
      * Smaller number wins, so prio < ceiling means this task is too urgent.
@@ -117,11 +118,14 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
 
     if (mutex == 0) {
         system_halt();
+        return;
     }
     key = rtos_crit_enter();
-    rtos_require_task_context();
+    rtos_require_running_task();
     if (mutex->owner != g_rtos_current) {
         system_halt(); /* unlock by a non-owner */
+        rtos_crit_exit(key);
+        return;
     }
     mutex_drop(mutex, g_rtos_current);
     /* run_prio may have dropped; a ready task can now be more urgent. */

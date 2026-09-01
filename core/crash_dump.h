@@ -36,20 +36,21 @@ typedef struct {
     uint32_t frame[8];     /* r0,r1,r2,r3,r12,lr,pc,xpsr      */
     uint32_t frame_status; /* CRASH_DUMP_FRAME_*              */
     uint32_t iap_request;  /* IAP_REQUEST_MAGIC or 0          */
-    uint32_t reserved;     /* reserved (=0)                   */
+    uint32_t aux;          /* 0, or missed TCB on deadline miss */
 } crash_dump_t;
 
 _Static_assert(sizeof(crash_dump_t) == CRASH_DUMP_SIZE,
                "crash_dump_t must occupy the complete reserved region");
 
-/* Guard for host tests which can return from the stubbed functions */
+/* Guard for host tests that return from the stubbed functions */
 #ifndef CRASH_DUMP_NORETURN
 #define CRASH_DUMP_NORETURN __attribute__((__noreturn__))
 #endif
 
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
-                        uint32_t fault_type) CRASH_DUMP_NORETURN;
+                        uint32_t fault_type,
+                        uint32_t aux) CRASH_DUMP_NORETURN;
 
 /* Committed dump is present at CRASH_DUMP_BASE. */
 int crash_dump_present(void);

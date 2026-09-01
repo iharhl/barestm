@@ -8,6 +8,4 @@
 void system_halt(void);
 void system_reset(void);
 
-void system_reset(void);
-
 #endif /* SYSTEM_H */

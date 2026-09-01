@@ -3,6 +3,7 @@
 
 /*
  * Counting semaphore. take timeout 0 tries once.
+ * RTOS_WAIT_FOREVER waits without a tick countdown.
  * Waiters are FIFO: design for one waiter. Shared data uses a mutex.
  * rtos_sem_give_from_isr may run from IRQ; it only pends PendSV.
  * Do not wait on a semaphore while holding a mutex.

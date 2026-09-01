@@ -9,8 +9,8 @@ extern uint32_t _estack;
 
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
-                        uint32_t fault_type)
-    __attribute__((__noreturn__, used));
+                        uint32_t fault_type,
+                        uint32_t aux) __attribute__((__noreturn__, used));
 
 __attribute__((naked, noinline, __noreturn__)) void crash_dump_save(
     const uint32_t *frame __attribute__((unused)),
@@ -21,6 +21,7 @@ __attribute__((naked, noinline, __noreturn__)) void crash_dump_save(
         /* C needs a valid stack before it can validate or read r0. */
         "ldr   r3, =_estack         \n" /* Load the linker-defined stack top. */
         "mov   sp, r3               \n" /* Replace the faulted MSP with it. */
+        "movs  r3, #0               \n" /* Clean r3 so aux does not take its value. */
         "b     crash_dump_capture   \n" /* Tail-call C while preserving r0-r2. */
     );
 }

@@ -45,6 +45,8 @@ void rtos_on_deadline_miss(rtos_tcb_t *tcb)
 #include "rtos_sem.c"
 #include "rtos_mutex.c"
 
+// TODO: export stubs into separate file?
+
 void rtos_port_stack_init(rtos_tcb_t *tcb,
                           void (*fn)(void *),
                           void *arg,
@@ -61,7 +63,7 @@ void rtos_port_pend_switch(void) {}
 void rtos_port_start(void)
 {
     system_halt();
-    for (;;) {}
+    for (;;) {}  // TODO: weird thing for host test... find other solution
 }
 
 void rtos_port_idle(void) {}
@@ -657,6 +659,151 @@ void test_tick_scan_many_tasks(void)
     TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
+void test_delay_forever_halts(void)
+{
+    make_task(&tcb_a, stack_a, 0U, 0U);
+    make_task(&tcb_b, stack_b, 1U, 0U);
+    rtos_host_start();
+
+    rtos_delay(RTOS_WAIT_FOREVER);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_RUNNING, tcb_a.state);
+}
+
+void test_sem_null_pointer_halts(void)
+{
+    rtos_sem_init(0, 0U);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+
+    halt_count = 0;
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(0, 0U));
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+
+    halt_count = 0;
+    rtos_sem_give(0);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+
+    halt_count = 0;
+    rtos_sem_give_from_isr(0);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+}
+
+void test_mutex_null_pointer_halts(void)
+{
+    rtos_mutex_init(0, 0U);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+
+    halt_count = 0;
+    rtos_mutex_lock(0);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+
+    halt_count = 0;
+    rtos_mutex_unlock(0);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+}
+
+void test_create_after_start_halts(void)
+{
+    make_task(&tcb_a, stack_a, 0U, 0U);
+    rtos_host_start();
+    halt_count = 0;
+    rtos_task_create(&tcb_b, dummy_fn, 0, stack_b,
+                     sizeof(uint32_t) * STACK_WORDS, 1U, 0U);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+}
+
+void test_give_from_isr_from_thread_halts(void)
+{
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 0U, 0U);
+    rtos_sem_init(&sem, 0U);
+    rtos_host_start();
+
+    rtos_sem_give_from_isr(&sem);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_EQUAL_UINT32(0U, sem.count);
+}
+
+void test_sem_waiters_wake_fifo_order(void)
+{
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 0U, 0U);
+    make_task(&tcb_b, stack_b, 1U, 0U);
+    make_task(&tcb_c, stack_c, 2U, 0U);
+    rtos_sem_init(&sem, 0U);
+    rtos_host_start();
+
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 8U));
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 8U));
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_b.state);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
+
+    rtos_sem_give(&sem);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(1U, tcb_a.wait_result);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(0U, tcb_b.wait_result);
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
+
+    rtos_sem_give(&sem);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(1U, tcb_b.wait_result);
+    TEST_ASSERT_NULL(sem.wait_head);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+void test_sem_give_saturates_at_max(void)
+{
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 0U, 0U);
+    rtos_sem_init(&sem, UINT32_MAX);
+    rtos_host_start();
+
+    rtos_sem_give(&sem);
+    TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, sem.count);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+void test_miss_hook_fires_once_per_job(void)
+{
+    make_task(&tcb_a, stack_a, 0U, 2U);
+    make_task(&tcb_b, stack_b, 7U, 0U);
+    rtos_host_start();
+
+    rtos_sched_tick();
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_INT(1, miss_count);
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_INT(1, miss_count);
+    TEST_ASSERT_EQUAL_UINT32(3U, tcb_a.used_ticks);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+void test_stack_min_rejects_64_accepts_72(void)
+{
+    static uint32_t stack64[16] __attribute__((aligned(8)));
+    static uint32_t stack72[18] __attribute__((aligned(8)));
+
+    rtos_task_create(&tcb_a, dummy_fn, 0, stack64, sizeof(stack64), 0U, 0U);
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_EQUAL_UINT16(0U, rtos_ready_bitmap());
+
+    halt_count = 0;
+    memset(&tcb_a, 0, sizeof(tcb_a));
+    rtos_task_create(&tcb_a, dummy_fn, 0, stack72, sizeof(stack72), 0U, 0U);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)(1U << 0), rtos_ready_bitmap());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -688,5 +835,14 @@ int main(void)
     RUN_TEST(test_mutex_busy_lock_halts);
     RUN_TEST(test_stack_guard_corrupt_halts_on_switch);
     RUN_TEST(test_tick_scan_many_tasks);
+    RUN_TEST(test_delay_forever_halts);
+    RUN_TEST(test_sem_null_pointer_halts);
+    RUN_TEST(test_mutex_null_pointer_halts);
+    RUN_TEST(test_create_after_start_halts);
+    RUN_TEST(test_give_from_isr_from_thread_halts);
+    RUN_TEST(test_sem_waiters_wake_fifo_order);
+    RUN_TEST(test_sem_give_saturates_at_max);
+    RUN_TEST(test_miss_hook_fires_once_per_job);
+    RUN_TEST(test_stack_min_rejects_64_accepts_72);
     return UNITY_END();
 }

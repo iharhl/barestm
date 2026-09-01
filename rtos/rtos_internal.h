@@ -10,7 +10,7 @@
 #include "rtos_task.h"
 
 #define RTOS_REGISTRY_MAX (RTOS_TASK_MAX + 1U) /* user tasks plus idle */
-#define RTOS_STACK_MIN    64U /* exception frame + r4-r11; AAPCS 8-byte */
+#define RTOS_STACK_MIN    72U /* frame + r4-r11 + guard word; 8-byte aligned */
 #define RTOS_STACK_FILL   0xA5A5A5A5U
 
 extern rtos_tcb_t *g_rtos_current;
@@ -29,7 +29,7 @@ void rtos_preempt_if_ready_higher(void);
 rtos_tcb_t *rtos_sched_next(void);
 void rtos_sched_tick(void);
 
-void rtos_require_task_context(void);
+void rtos_require_running_task(void);
 void rtos_require_switch_unmasked(uint32_t primask);
 void rtos_budget_new_job(void);
 uint8_t rtos_task_known(const rtos_tcb_t *tcb);

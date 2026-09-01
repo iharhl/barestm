@@ -13,7 +13,8 @@
 
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
-                        uint32_t fault_type)
+                        uint32_t fault_type,
+                        uint32_t aux)
 {
     volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
     const uintptr_t fault_sp    = (uintptr_t)frame;
@@ -42,7 +43,7 @@ void crash_dump_capture(const uint32_t *frame,
     dump->fault_sp     = (uint32_t)fault_sp;
     dump->frame_status = frame_status;
     dump->iap_request  = 0U;
-    dump->reserved     = 0U;
+    dump->aux          = aux;
 
     /* Publish the complete payload before exposing the magic. */
     CRASH_DUMP_DMB(); /* Order payload writes before magic. */
