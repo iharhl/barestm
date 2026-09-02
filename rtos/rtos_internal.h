@@ -17,23 +17,20 @@ extern rtos_tcb_t *g_rtos_current;
 
 /* Yield and wake: append. Same-priority FIFO. */
 void rtos_ready_push(rtos_tcb_t *tcb);
-/* Preempted task still owned the CPU: put it back at the head. */
-void rtos_ready_push_head(rtos_tcb_t *tcb);
 void rtos_make_ready(rtos_tcb_t *tcb);
 void rtos_wait_enqueue(rtos_tcb_t **head, rtos_tcb_t **tail, rtos_tcb_t *tcb);
 rtos_tcb_t *rtos_wait_dequeue(rtos_tcb_t **head, rtos_tcb_t **tail);
-void rtos_wait_unlink(rtos_tcb_t *tcb);
-void rtos_preempt_if_higher(const rtos_tcb_t *tcb);
 void rtos_preempt_if_ready_higher(void);
 
 rtos_tcb_t *rtos_sched_next(void);
 void rtos_sched_tick(void);
 
 void rtos_require_running_task(void);
-void rtos_require_switch_unmasked(uint32_t primask);
+/* 1 if this task may pend PendSV. Halts on a held mutex or nested crit. */
+uint8_t rtos_block_ok(uint32_t primask);
 void rtos_budget_new_job(void);
 uint8_t rtos_task_known(const rtos_tcb_t *tcb);
-void rtos_task_register(rtos_tcb_t *tcb, uint8_t user);
+void rtos_task_register(rtos_tcb_t *tcb);
 void rtos_mark_started(void);
 
 #if defined(RTOS_HOST_TEST)

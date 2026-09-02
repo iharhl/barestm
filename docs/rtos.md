@@ -19,8 +19,8 @@ target_link_libraries(my_fw PRIVATE
 )
 ```
 
-That pulls in the scheduler, the Cortex-M0+ port, 1 ms SysTick, and
-strong `isr_pendsv` / `isr_systick`.
+That pulls in the scheduler, SysTick, and strong `isr_pendsv` /
+`isr_systick`.
 
 Do not link `barestm::malloc` in the same image. Both targets define
 `BAREST_HAS_RTOS` / `BAREST_HAS_MALLOC` and `#error` if the other is
@@ -513,7 +513,7 @@ flowchart TB
 | `"rtos_mutex.h"` | init with ceiling, lock, unlock |
 | `"rtos_miss.h"` | miss hook |
 | `"rtos_crit.h"` | nest-safe PRIMASK save/restore |
-| `"rtos_port.h"` | ARM switch, SysTick, idle. Application code should not include this. |
+| `"rtos_port.h"` | CPU seam: switch, tick, idle. Application code should not include this. Implementation is in `rtos_port_*.c`. |
 | `"rtos_internal.h"` | Ready FIFOs, tick, registry. Application code should not include this. |
 
 ## When the kernel halts

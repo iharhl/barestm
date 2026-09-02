@@ -11,7 +11,7 @@
  * Host setup (mirrors malloc_test):
  *   - unit/stubs/{rtos_crit,system}.h shadow the firmware headers
  *   - rtos_port_* and rtos_on_deadline_miss are supplied here
- *   - ARM rtos_port.c / rtos_miss.c are not compiled
+ *   - ARM rtos_port_cm0plus.c / rtos_miss.c are not compiled
  *   - rtos_host_reset() clears scheduler statics between cases
  */
 

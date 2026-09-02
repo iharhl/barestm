@@ -2,8 +2,8 @@
 #define RTOS_PORT_H
 
 /*
- * Architecture port. ARM implements context switch, SysTick, and idle WFI.
- * Host tests supply stubs.
+ * CPU port: context switch, SysTick, idle WFI. Host tests stub it.
+ * The linked .c is chosen from STM32_CPU.
  */
 
 #include <stdint.h>

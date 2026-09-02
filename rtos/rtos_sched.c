@@ -16,7 +16,6 @@ static uint16_t s_ready_bitmap;
 
 static rtos_tcb_t *s_registry[RTOS_REGISTRY_MAX];
 static uint8_t s_registry_count;
-static uint8_t s_user_count;
 static uint8_t s_started;
 
 /* Ready bitmap: bit 0 is prio 0 (most urgent). First set bit wins. */
@@ -37,37 +36,26 @@ static uint8_t prio_lowest_set(uint16_t bits)
 
 static void stack_check(const rtos_tcb_t *tcb)
 {
-    if (tcb->stack_low == 0 || tcb->sp == 0) {
-        system_halt();
-        return;
-    }
-    if (tcb->sp < tcb->stack_low) {
-        system_halt();
-        return;
-    }
     /* Create paints 0xA5A5A5A5; a smashed bottom word means overflow. */
-    if (tcb->stack_low[0] != RTOS_STACK_FILL) {
+    if (tcb->stack_low == 0 || tcb->sp == 0 || tcb->sp < tcb->stack_low ||
+        tcb->stack_low[0] != RTOS_STACK_FILL) {
         system_halt();
     }
 }
 
-void rtos_ready_push(rtos_tcb_t *tcb)
+static inline void ready_bit_set(uint8_t prio)
 {
-    const uint8_t prio = tcb->run_prio;
-    rtos_tcb_t *tail   = s_ready_tail[prio];
-
-    if (tail == 0) {
-        tcb->next          = tcb;
-        s_ready_tail[prio] = tcb;
-        s_ready_bitmap = (uint16_t)(s_ready_bitmap | (uint16_t)(1U << prio));
-    } else {
-        tcb->next          = tail->next;
-        tail->next         = tcb;
-        s_ready_tail[prio] = tcb;
-    }
+    s_ready_bitmap = (uint16_t)(s_ready_bitmap | (uint16_t)(1U << prio));
 }
 
-void rtos_ready_push_head(rtos_tcb_t *tcb)
+static inline void ready_bit_clear(uint8_t prio)
+{
+    s_ready_bitmap =
+        (uint16_t)(s_ready_bitmap & (uint16_t)~(uint16_t)(1U << prio));
+}
+
+/* New node becomes head of the circular FIFO at tcb->run_prio. */
+static inline void ready_insert_head(rtos_tcb_t *tcb)
 {
     const uint8_t prio = tcb->run_prio;
     rtos_tcb_t *tail   = s_ready_tail[prio];
@@ -78,9 +66,15 @@ void rtos_ready_push_head(rtos_tcb_t *tcb)
     } else {
         tcb->next  = tail->next;
         tail->next = tcb;
-        /* Circular FIFO: head is tail->next. Leave tail so this is the head. */
     }
-    s_ready_bitmap = (uint16_t)(s_ready_bitmap | (uint16_t)(1U << prio));
+    ready_bit_set(prio);
+}
+
+void rtos_ready_push(rtos_tcb_t *tcb)
+{
+    ready_insert_head(tcb);
+    /* Circular FIFO: the node after tail is head. This node is the new tail. */
+    s_ready_tail[tcb->run_prio] = tcb;
 }
 
 static rtos_tcb_t *ready_pop(uint8_t prio)
@@ -96,8 +90,7 @@ static rtos_tcb_t *ready_pop(uint8_t prio)
 
     if (tcb == tail) {
         s_ready_tail[prio] = 0;
-        s_ready_bitmap =
-            (uint16_t)(s_ready_bitmap & (uint16_t)~(uint16_t)(1U << prio));
+        ready_bit_clear(prio);
     } else {
         tail->next = tcb->next;
     }
@@ -105,18 +98,25 @@ static rtos_tcb_t *ready_pop(uint8_t prio)
     return tcb;
 }
 
-void rtos_make_ready(rtos_tcb_t *tcb)
+static inline uint8_t preempts_current(const rtos_tcb_t *tcb)
+{
+    return (g_rtos_current != 0 && tcb->run_prio < g_rtos_current->run_prio)
+               ? 1U
+               : 0U;
+}
+
+static inline void ready_wake(rtos_tcb_t *tcb)
 {
     tcb->state       = RTOS_ST_READY;
     tcb->delay_ticks = 0U;
     rtos_ready_push(tcb);
-    rtos_preempt_if_higher(tcb);
 }
 
-void rtos_preempt_if_higher(const rtos_tcb_t *tcb)
+void rtos_make_ready(rtos_tcb_t *tcb)
 {
+    ready_wake(tcb);
     /* Preempt only if strictly more urgent. Same run_prio stays FIFO. */
-    if (g_rtos_current != 0 && tcb->run_prio < g_rtos_current->run_prio) {
+    if (preempts_current(tcb) != 0U) {
         rtos_port_pend_switch();
     }
 }
@@ -165,7 +165,7 @@ rtos_tcb_t *rtos_wait_dequeue(rtos_tcb_t **head, rtos_tcb_t **tail)
     return tcb;
 }
 
-void rtos_wait_unlink(rtos_tcb_t *tcb)
+static void wait_unlink(rtos_tcb_t *tcb)
 {
     rtos_tcb_t *prev = 0;
     rtos_tcb_t *cur;
@@ -200,15 +200,16 @@ void rtos_wait_unlink(rtos_tcb_t *tcb)
 
 rtos_tcb_t *rtos_sched_next(void)
 {
-    uint8_t prio;
+    rtos_tcb_t *cur = g_rtos_current;
     rtos_tcb_t *next;
+    uint8_t prio;
 
-    if (g_rtos_current != 0) {
-        stack_check(g_rtos_current);
-        if (g_rtos_current->state == RTOS_ST_RUNNING) {
+    if (cur != 0) {
+        stack_check(cur);
+        if (cur->state == RTOS_ST_RUNNING) {
             /* Stolen, not blocked: put it back at the FIFO head. */
-            g_rtos_current->state = RTOS_ST_READY;
-            rtos_ready_push_head(g_rtos_current);
+            cur->state = RTOS_ST_READY;
+            ready_insert_head(cur);
         }
     }
     if (s_ready_bitmap == 0U) {
@@ -230,29 +231,25 @@ rtos_tcb_t *rtos_sched_next(void)
 
 void rtos_sched_tick(void)
 {
-    uint32_t key;
-    uint8_t i;
     uint8_t need_switch = 0U;
 
-    key = rtos_crit_enter();
+    uint32_t key    = rtos_crit_enter();
+    rtos_tcb_t *cur = g_rtos_current;
 
-    if (g_rtos_current != 0 && g_rtos_current->state == RTOS_ST_RUNNING &&
-        g_rtos_current->budget_ticks != 0U) {
-        g_rtos_current->used_ticks++;
-        if (g_rtos_current->used_ticks == g_rtos_current->budget_ticks) {
-            rtos_tcb_t *missed = g_rtos_current;
-
+    if (cur != 0 && cur->state == RTOS_ST_RUNNING && cur->budget_ticks != 0U) {
+        cur->used_ticks++;
+        if (cur->used_ticks == cur->budget_ticks) {
             /*
              * Hook runs from SysTick with IRQs unmasked. It must not
              * delay, take a mutex, or otherwise block.
              */
             rtos_crit_exit(key);
-            rtos_on_deadline_miss(missed);
+            rtos_on_deadline_miss(cur);
             key = rtos_crit_enter();
         }
     }
 
-    for (i = 0U; i < s_registry_count; i++) {
+    for (uint8_t i = 0U; i < s_registry_count; i++) {
         rtos_tcb_t *tcb = s_registry[i];
 
         /*
@@ -274,12 +271,11 @@ void rtos_sched_tick(void)
             continue;
         }
         if (tcb->state == RTOS_ST_WAITING) {
-            rtos_wait_unlink(tcb);
+            wait_unlink(tcb);
             tcb->wait_result = 0U; /* timeout */
         }
-        tcb->state = RTOS_ST_READY;
-        rtos_ready_push(tcb);
-        if (g_rtos_current != 0 && tcb->run_prio < g_rtos_current->run_prio) {
+        ready_wake(tcb);
+        if (preempts_current(tcb) != 0U) {
             need_switch = 1U;
         }
     }
@@ -302,16 +298,18 @@ void rtos_require_running_task(void)
     }
 }
 
-void rtos_require_switch_unmasked(uint32_t primask)
+uint8_t rtos_block_ok(uint32_t primask)
 {
     /*
-     * Delay and blocking take pend PendSV then restore PRIMASK. If the
-     * caller already held rtos_crit_enter, that restore would skip the
-     * switch and return as if it had run.
+     * Blocking paths pend PendSV and restore PRIMASK. A held mutex
+     * leaves the ceiling asleep on delay, or can deadlock a giver on
+     * sem take. A nested rtos_crit_enter would skip the switch.
      */
-    if (primask != 0U) {
+    if (g_rtos_current->held != 0 || primask != 0U) {
         system_halt();
+        return 0U;
     }
+    return 1U;
 }
 
 void rtos_budget_new_job(void)
@@ -332,7 +330,7 @@ uint8_t rtos_task_known(const rtos_tcb_t *tcb)
     return 0U;
 }
 
-void rtos_task_register(rtos_tcb_t *tcb, uint8_t user)
+void rtos_task_register(rtos_tcb_t *tcb)
 {
     /* First PendSV discards main()'s stack. Create only before start. */
     if (s_started != 0U) {
@@ -347,13 +345,10 @@ void rtos_task_register(rtos_tcb_t *tcb, uint8_t user)
         system_halt();
         return;
     }
-    if (user != 0U) {
-        /* Idle is created by rtos_start() and is extra to this cap. */
-        if (s_user_count >= RTOS_TASK_MAX) {
-            system_halt();
-            return;
-        }
-        s_user_count++;
+    /* User creates fill RTOS_TASK_MAX. Idle at prio 15 is the extra slot. */
+    if (s_registry_count >= RTOS_TASK_MAX && tcb->prio != RTOS_PRIO_LOWEST) {
+        system_halt();
+        return;
     }
     s_registry[s_registry_count] = tcb;
     s_registry_count++;
@@ -372,7 +367,6 @@ void rtos_host_reset(void)
     g_rtos_current   = 0;
     s_ready_bitmap   = 0U;
     s_registry_count = 0U;
-    s_user_count     = 0U;
     s_started        = 0U;
     for (i = 0U; i < RTOS_PRIO_COUNT; i++) {
         s_ready_tail[i] = 0;

@@ -40,6 +40,8 @@ files with an F4/G0 pack unless the reference manual matches.
 10. Host tests: point `DEVICE_DIR` at the new pack (or parameterize it).
     Integration tests that encode reserved IRQ holes stay next to that
     pack's facts.
+11. If `STM32_CPU` is not `cortex-m0plus`, add a matching `rtos_port_<cpu>.c`
+    and a branch in [`rtos/CMakeLists.txt`](../rtos/CMakeLists.txt).
 
 Core files (`isr_reset`, CRT, crash dump, malloc, `sections.ld`) should
 not name a part. The pack implements a core interface (`ivt_entry_t` stays

@@ -2,7 +2,6 @@
 
 #include "rtos_crit.h"
 #include "rtos_internal.h"
-#include "rtos_port.h"
 #include "system.h"
 
 void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling)
@@ -22,9 +21,8 @@ void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling)
 }
 
 /*
- * Unlock order can be nested and scrambled. Restoring "the prio from
- * just before this lock" would leave a stale boost. Walk remaining
- * held mutexes instead.
+ * Nested unlock can be in any order. run_prio is the most urgent
+ * remaining ceiling, or the task's base prio if none are held.
  */
 static void mutex_recompute_run_prio(rtos_tcb_t *tcb)
 {
@@ -85,25 +83,14 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
     key = rtos_crit_enter();
     rtos_require_running_task();
     /*
-     * Ceiling is the most urgent base prio allowed to lock this mutex.
-     * Smaller number wins, so prio < ceiling means this task is too urgent.
+     * Check two halt conditions (ceiling or config bug):
+     * 1) Legal lock is a free mutex whose ceiling is at least as urgent
+     *    as this task's base prio, so if prio < ceiling - this task
+     *    is too urgent.
+     * 2) Busy mutex is a double-lock or a contender that ran while the
+     *    holder still owned it.
      */
-    if (g_rtos_current->prio < mutex->ceiling) {
-        system_halt();
-        rtos_crit_exit(key);
-        return;
-    }
-    /* Owner locking again: not recursive, this is a double-lock bug. */
-    if (mutex->owner == g_rtos_current) {
-        system_halt();
-        rtos_crit_exit(key);
-        return;
-    }
-    /*
-     * Immediate ceiling plus "do not block while holding" means a legal
-     * contender never sees a busy mutex. This is a ceiling or config bug.
-     */
-    if (mutex->owner != 0) {
+    if (g_rtos_current->prio < mutex->ceiling || mutex->owner != 0) {
         system_halt();
         rtos_crit_exit(key);
         return;
@@ -123,7 +110,7 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
     key = rtos_crit_enter();
     rtos_require_running_task();
     if (mutex->owner != g_rtos_current) {
-        system_halt(); /* unlock by a non-owner */
+        system_halt();
         rtos_crit_exit(key);
         return;
     }

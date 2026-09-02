@@ -1,7 +1,5 @@
 #include "rtos_task.h"
 
-#include <stddef.h>
-
 #include "rtos_crit.h"
 #include "rtos_internal.h"
 #include "rtos_port.h"
@@ -39,44 +37,42 @@ static void stack_fill(void *stack, uint32_t stack_bytes)
     }
 }
 
+static uint8_t task_create_ok(const rtos_tcb_t *tcb,
+                              void (*fn)(void *),
+                              const void *stack,
+                              uint32_t stack_bytes)
+{
+    /* Invalid pointers. */
+    if (tcb == 0 || fn == 0 || stack == 0) {
+        return 0U;
+    }
+    /* Stack size too small. */
+    if (stack_bytes < RTOS_STACK_MIN) {
+        return 0U;
+    }
+    /* AAPCS: PSP frames are 8-byte aligned. */
+    if ((((uintptr_t)stack) & 7U) != 0U) {
+        return 0U;
+    }
+    if ((stack_bytes & 7U) != 0U) {
+        return 0U;
+    }
+    /* Reuse of an already-registered TCB would corrupt the ready FIFOs. */
+    if (tcb->state != RTOS_ST_INACTIVE || rtos_task_known(tcb) != 0U) {
+        return 0U;
+    }
+    return 1U;
+}
+
 static void task_init(rtos_tcb_t *tcb,
                       void (*fn)(void *),
                       void *arg,
                       void *stack,
                       uint32_t stack_bytes,
                       uint8_t prio,
-                      uint32_t budget_ticks,
-                      uint8_t user)
+                      uint32_t budget_ticks)
 {
-    if (tcb == 0 || fn == 0 || stack == 0) {
-        system_halt();
-        return;
-    }
-    if (prio >= RTOS_PRIO_COUNT) {
-        system_halt();
-        return;
-    }
-    /* 15 is the internal idle task. A user task at 15 could never preempt it. */
-    if (user != 0U && prio > RTOS_PRIO_USER_LOWEST) {
-        system_halt();
-        return;
-    }
-    /* Stack size too small. */
-    if (stack_bytes < RTOS_STACK_MIN) {
-        system_halt();
-        return;
-    }
-    /* AAPCS: PSP frames are 8-byte aligned. */
-    if ((((uintptr_t)stack) & 7U) != 0U) {
-        system_halt();
-        return;
-    }
-    if ((stack_bytes & 7U) != 0U) {
-        system_halt();
-        return;
-    }
-    /* Reuse of an already-registered TCB would corrupt the ready FIFOs. */
-    if (tcb->state != RTOS_ST_INACTIVE || rtos_task_known(tcb) != 0U) {
+    if (task_create_ok(tcb, fn, stack, stack_bytes) == 0U) {
         system_halt();
         return;
     }
@@ -97,7 +93,7 @@ static void task_init(rtos_tcb_t *tcb,
 
     stack_fill(stack, stack_bytes);
     rtos_port_stack_init(tcb, fn, arg, stack, stack_bytes);
-    rtos_task_register(tcb, user);
+    rtos_task_register(tcb);
     rtos_ready_push(tcb);
 }
 
@@ -109,7 +105,12 @@ void rtos_task_create(rtos_tcb_t *tcb,
                       uint8_t prio,
                       uint32_t budget_ticks)
 {
-    task_init(tcb, fn, arg, stack, stack_bytes, prio, budget_ticks, 1U);
+    /* 15 is the internal idle task. */
+    if (prio > RTOS_PRIO_USER_LOWEST) {
+        system_halt();
+        return;
+    }
+    task_init(tcb, fn, arg, stack, stack_bytes, prio, budget_ticks);
 }
 
 void rtos_start(void)
@@ -120,7 +121,7 @@ void rtos_start(void)
      */
     (void)rtos_crit_enter();
     task_init(&s_idle_tcb, idle_fn, 0, s_idle_stack, sizeof(s_idle_stack),
-              RTOS_PRIO_LOWEST, 0U, 0U);
+              RTOS_PRIO_LOWEST, 0U);
     rtos_mark_started();
     /* No running task yet; PendSV skips the save and just pops the first. */
     g_rtos_current = 0;
@@ -133,27 +134,13 @@ void rtos_delay(uint32_t ticks)
 
     key = rtos_crit_enter();
     rtos_require_running_task();
-    /*
-     * Delay while holding a mutex: the owner is asleep, the ceiling does
-     * not run, and everyone else who needs the lock is stuck.
-     */
-    if (g_rtos_current->held != 0) {
-        system_halt();
-        rtos_crit_exit(key);
-        return;
-    }
-    /* Delay FOREVER - task has no wake path. */
+    /* Delay FOREVER: task has no wake path. */
     if (ticks == RTOS_WAIT_FOREVER) {
         system_halt();
         rtos_crit_exit(key);
         return;
     }
-    /*
-     * Delay must take PendSV. If an outer rtos_crit_enter still has IRQs
-     * masked, restoring that PRIMASK would return before the switch.
-     */
-    rtos_require_switch_unmasked(key);
-    if (key != 0U) {
+    if (rtos_block_ok(key) == 0U) {
         rtos_crit_exit(key);
         return;
     }

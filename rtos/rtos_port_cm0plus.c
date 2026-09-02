@@ -35,33 +35,16 @@ void rtos_port_stack_init(rtos_tcb_t *tcb,
                           void *stack,
                           uint32_t stack_bytes)
 {
-    uint32_t *top;
-    uint32_t i;
-
-    top = (uint32_t *)(void *)((uint8_t *)stack + stack_bytes);
-
-    top--;
-    *top = RTOS_XPSR_THUMB; /* xPSR: Thumb bit required on M0+ */
-    top--;
-    *top = (uint32_t)fn | 1U; /* PC */
-    top--;
-    *top = (uint32_t)rtos_task_exit | 1U; /* LR: returning from fn halts */
-    top--;
-    *top = 0U; /* r12 */
-    top--;
-    *top = 0U; /* r3 */
-    top--;
-    *top = 0U; /* r2 */
-    top--;
-    *top = 0U; /* r1 */
-    top--;
-    *top = (uint32_t)arg; /* r0 */
-
-    for (i = 0U; i < 8U; i++) {
-        top--;
-        *top = 0U; /* r4-r11 */
+    /* PSP: r4-r11 at [0..7], then r0 r1 r2 r3 r12 LR PC xPSR. */
+    uint32_t *top = (uint32_t *)(void *)((uint8_t *)stack + stack_bytes);
+    top -= 16U;
+    for (uint32_t i = 0U; i < 16U; i++) {
+        top[i] = 0U;
     }
-
+    top[8]  = (uint32_t)arg;                 /* r0 */
+    top[13] = (uint32_t)rtos_task_exit | 1U; /* LR: returning from fn halts */
+    top[14] = (uint32_t)fn | 1U;             /* PC */
+    top[15] = RTOS_XPSR_THUMB; /* xPSR: Thumb bit required on M0+ */
     tcb->sp = top;
 }
 
