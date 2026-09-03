@@ -26,8 +26,8 @@ rtos_tcb_t *rtos_sched_next(void);
 void rtos_sched_tick(void);
 
 void rtos_require_running_task(void);
-/* 1 if this task may pend PendSV. Halts on a held mutex or nested crit. */
-uint8_t rtos_block_ok(uint32_t primask);
+/* Halts on a held mutex or nested crit. */
+void rtos_require_can_block(uint32_t primask);
 void rtos_budget_new_job(void);
 uint8_t rtos_task_known(const rtos_tcb_t *tcb);
 void rtos_task_register(rtos_tcb_t *tcb);

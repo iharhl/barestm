@@ -1,6 +1,7 @@
 #ifndef FW_JUMP_H
 #define FW_JUMP_H
 
+#include "compiler.h"
 #include "fw_verify.h"
 
 /*
@@ -19,6 +20,6 @@
  * Must only be called with a handoff produced by fw_verify().
  */
 
-void fw_jump(const fw_handoff_t *handoff) __attribute__((noreturn));
+void fw_jump(const fw_handoff_t *handoff) NORETURN;
 
 #endif /* FW_JUMP_H */

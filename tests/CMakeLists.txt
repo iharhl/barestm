@@ -44,6 +44,8 @@ set(DEVICE_DIR ${PROJECT_ROOT}/device/stm32c011xx)
 set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
 set(TEST_SANITIZERS -fsanitize=address,undefined -fno-omit-frame-pointer)
 
+add_compile_definitions(HOST_TESTS=1)
+
 enable_testing()
 
 # ------------------------------------------------------------------------------
@@ -211,7 +213,7 @@ target_include_directories(rtos_test PRIVATE
 )
 target_compile_definitions(rtos_test PRIVATE
     RTOS_HOST_TEST=1
-    BAREST_HAS_RTOS=1
+    BARESTM_HAS_RTOS=1
     RTOS_TASK_MAX=16
     RTOS_TICK_HZ=1000
 )

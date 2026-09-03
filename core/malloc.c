@@ -12,7 +12,7 @@
 #include "mem.h"
 #include "system.h"
 
-#if defined(BAREST_HAS_RTOS) && (BAREST_HAS_RTOS)
+#if defined(BARESTM_HAS_RTOS) && (BARESTM_HAS_RTOS)
 #error "barestm::malloc cannot be linked with barestm::rtos_preempt"
 #endif
 
@@ -163,16 +163,6 @@ static int is_within_heap(const void *p)
            (const uint8_t *)p < heap_end_ptr;
 }
 
-/*
- * Called on magic / size corruption. Halts so a debugger can inspect SRAM.
- * On-device system_halt() never returns; host tests stub it to return, so
- * every caller must return immediately afterward.
- */
-static void heap_corruption(void)
-{
-    system_halt();
-}
-
 /* True if size is a legal physical step that stays inside the heap. */
 static int block_size_sane(const block_t *b)
 {
@@ -203,7 +193,7 @@ static block_t *prev_phys(block_t *b)
 
     while ((uint8_t *)cur < (uint8_t *)b && is_within_heap(cur)) {
         if (!block_magic_ok(cur) || !block_size_sane(cur)) {
-            heap_corruption();
+            system_halt();
             return NULL;
         }
         prev = cur;
@@ -228,7 +218,7 @@ static void free_list_insert(block_t *b)
 
     while (cur != NULL && (uint8_t *)cur < (uint8_t *)b) {
         if (!block_magic_ok(cur)) {
-            heap_corruption();
+            system_halt();
             return;
         }
         prev = cur;
@@ -253,7 +243,7 @@ static void free_list_remove(block_t *b)
 
     while (cur != NULL && cur != b) {
         if (!block_magic_ok(cur)) {
-            heap_corruption();
+            system_halt();
             return;
         }
         prev = cur;
@@ -286,7 +276,7 @@ static void coalesce(block_t *b)
 {
     /* Validate b before next_phys - a bad size can hang or mis-merge. */
     if (!block_size_sane(b)) {
-        heap_corruption();
+        system_halt();
         return;
     }
 
@@ -298,7 +288,7 @@ static void coalesce(block_t *b)
      */
     if (is_within_heap(next) && block_free(next)) {
         if (!block_magic_ok(next) || !block_size_sane(next)) {
-            heap_corruption();
+            system_halt();
             return;
         }
         free_list_remove(next);
@@ -396,7 +386,7 @@ void *malloc(uint32_t size)
 
     while (cur != NULL) {
         if (!block_magic_ok(cur)) {
-            heap_corruption();
+            system_halt();
             irq_restore(primask);
             return NULL;
         }
@@ -486,7 +476,7 @@ void free(void *ptr)
 
     /* Halt on corrupt header or double-free. */
     if (!block_magic_ok(b) || !block_size_sane(b) || block_free(b)) {
-        heap_corruption();
+        system_halt();
         irq_restore(primask);
         return;
     }
@@ -526,7 +516,7 @@ void *realloc(void *ptr, uint32_t size)
 
     /* Halt on corrupt header or double-free. */
     if (!block_magic_ok(b) || !block_size_sane(b) || block_free(b)) {
-        heap_corruption();
+        system_halt();
         irq_restore(primask);
         return NULL;
     }

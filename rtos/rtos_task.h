@@ -13,7 +13,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(BAREST_HAS_MALLOC) && (BAREST_HAS_MALLOC)
+#include "compiler.h"
+
+#if defined(BARESTM_HAS_MALLOC) && (BARESTM_HAS_MALLOC)
 #error "barestm::rtos_preempt cannot be linked with barestm::malloc"
 #endif
 
@@ -63,7 +65,7 @@ void rtos_task_create(rtos_tcb_t *tcb,
                       uint8_t prio,
                       uint32_t budget_ticks);
 
-void rtos_start(void) __attribute__((__noreturn__));
+void rtos_start(void) NORETURN;
 
 void rtos_delay(uint32_t ticks);
 void rtos_yield(void);

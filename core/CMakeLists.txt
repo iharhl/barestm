@@ -107,7 +107,7 @@ target_include_directories(barestm_malloc INTERFACE
 )
 target_link_libraries(barestm_malloc INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_malloc INTERFACE
-    BAREST_HAS_MALLOC=1
+    BARESTM_HAS_MALLOC=1
     MALLOC_STACK_MARGIN=${MALLOC_STACK_MARGIN}U
 )
 

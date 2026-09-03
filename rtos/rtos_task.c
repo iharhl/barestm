@@ -5,7 +5,7 @@
 #include "rtos_port.h"
 #include "system.h"
 
-#if defined(BAREST_HAS_MALLOC) && (BAREST_HAS_MALLOC)
+#if defined(BARESTM_HAS_MALLOC) && (BARESTM_HAS_MALLOC)
 #error "barestm::rtos_preempt cannot be linked with barestm::malloc"
 #endif
 
@@ -140,10 +140,7 @@ void rtos_delay(uint32_t ticks)
         rtos_crit_exit(key);
         return;
     }
-    if (rtos_block_ok(key) == 0U) {
-        rtos_crit_exit(key);
-        return;
-    }
+    rtos_require_can_block(key);
     if (ticks == 0U) {
         /* Yield: leave the CPU but stay ready, behind anyone already queued. */
         g_rtos_current->state = RTOS_ST_READY;

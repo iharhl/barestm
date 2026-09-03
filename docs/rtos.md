@@ -23,7 +23,7 @@ That pulls in the scheduler, SysTick, and strong `isr_pendsv` /
 `isr_systick`.
 
 Do not link `barestm::malloc` in the same image. Both targets define
-`BAREST_HAS_RTOS` / `BAREST_HAS_MALLOC` and `#error` if the other is
+`BARESTM_HAS_RTOS` / `BARESTM_HAS_MALLOC` and `#error` if the other is
 present. The heap grows toward `_estack`, which the kernel wants for
 the handler stack. A switch in the middle of a heap call would tear
 the freelist. A hard task has no business allocating on the real-time

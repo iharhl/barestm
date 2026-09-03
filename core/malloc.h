@@ -17,7 +17,7 @@
 
 #include <stdint.h>
 
-#if defined(BAREST_HAS_RTOS) && (BAREST_HAS_RTOS)
+#if defined(BARESTM_HAS_RTOS) && (BARESTM_HAS_RTOS)
 #error "barestm::malloc cannot be linked with barestm::rtos_preempt"
 #endif
 

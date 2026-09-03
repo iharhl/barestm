@@ -10,7 +10,8 @@
  *   - unit/stubs/system.h shadows the firmware header
  *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> simulated SRAM
  *   - CRASH_DUMP_DMB / CRASH_DUMP_DSB -> no-ops
- *   - CRASH_DUMP_NORETURN empty so capture/request_iap can return
+ *   - HOST_TESTS strips NORETURN so capture/request_iap
+ *     can return
  *   - system_halt() records a call and returns
  *
  * ARM fault entry (naked handlers) lives in crash_dump_entry.c and is
@@ -29,7 +30,6 @@ static volatile int halt_count;
 
 #define CRASH_DUMP_DMB()
 #define CRASH_DUMP_DSB()
-#define CRASH_DUMP_NORETURN
 
 void system_halt(void)
 {

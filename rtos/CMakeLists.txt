@@ -46,7 +46,7 @@ target_include_directories(barestm_rtos_preempt INTERFACE
 )
 target_link_libraries(barestm_rtos_preempt INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_rtos_preempt INTERFACE
-    BAREST_HAS_RTOS=1
+    BARESTM_HAS_RTOS=1
     RTOS_TASK_MAX=${RTOS_TASK_MAX}U
     RTOS_TICK_HZ=${RTOS_TICK_HZ}U
 )

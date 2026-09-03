@@ -49,14 +49,11 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
         return 1;
     }
     if (timeout_ticks == 0U) {
-        /* Failed try-once returns immediately. */
+        /* Try-once does not wait, so a held mutex or nested crit is fine. */
         rtos_crit_exit(key);
         return 0;
     }
-    if (rtos_block_ok(key) == 0U) {
-        rtos_crit_exit(key);
-        return 0;
-    }
+    rtos_require_can_block(key);
     rtos_budget_new_job();
     g_rtos_current->wait_result = 0U;
     g_rtos_current->state       = RTOS_ST_WAITING;

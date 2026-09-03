@@ -298,7 +298,7 @@ void rtos_require_running_task(void)
     }
 }
 
-uint8_t rtos_block_ok(uint32_t primask)
+void rtos_require_can_block(uint32_t primask)
 {
     /*
      * Blocking paths pend PendSV and restore PRIMASK. A held mutex
@@ -307,9 +307,7 @@ uint8_t rtos_block_ok(uint32_t primask)
      */
     if (g_rtos_current->held != 0 || primask != 0U) {
         system_halt();
-        return 0U;
     }
-    return 1U;
 }
 
 void rtos_budget_new_job(void)

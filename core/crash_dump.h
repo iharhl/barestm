@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "compiler.h"
 #include "layout.h"
 
 /*
@@ -42,15 +43,10 @@ typedef struct {
 _Static_assert(sizeof(crash_dump_t) == CRASH_DUMP_SIZE,
                "crash_dump_t must occupy the complete reserved region");
 
-/* Guard for host tests that return from the stubbed functions */
-#ifndef CRASH_DUMP_NORETURN
-#define CRASH_DUMP_NORETURN __attribute__((__noreturn__))
-#endif
-
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
                         uint32_t fault_type,
-                        uint32_t aux) CRASH_DUMP_NORETURN;
+                        uint32_t aux) NORETURN;
 
 /* Committed dump is present at CRASH_DUMP_BASE. */
 int crash_dump_present(void);
@@ -65,7 +61,7 @@ int crash_dump_iap_requested(void);
 void crash_dump_clear_iap_request(void);
 
 /* Reqeust IAP and reset the system. */
-void crash_dump_request_iap(void) CRASH_DUMP_NORETURN;
+void crash_dump_request_iap(void) NORETURN;
 
 #if CRASH_DUMP_UART_ENABLE
 /* Transmit one complete record. */

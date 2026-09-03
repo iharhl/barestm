@@ -7,12 +7,7 @@
 
 extern uint32_t _estack;
 
-void crash_dump_capture(const uint32_t *frame,
-                        uint32_t exc_return,
-                        uint32_t fault_type,
-                        uint32_t aux) __attribute__((__noreturn__, used));
-
-__attribute__((naked, noinline, __noreturn__)) void crash_dump_save(
+__attribute__((naked, noinline)) NORETURN void crash_dump_save(
     const uint32_t *frame __attribute__((unused)),
     uint32_t exc_return __attribute__((unused)),
     uint32_t fault_type __attribute__((unused)))

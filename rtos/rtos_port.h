@@ -16,11 +16,11 @@ void rtos_port_stack_init(rtos_tcb_t *tcb,
                           void *stack,
                           uint32_t stack_bytes);
 void rtos_port_pend_switch(void);
-void rtos_port_start(void) __attribute__((__noreturn__));
+void rtos_port_start(void) NORETURN;
 void rtos_port_idle(void);
 uint32_t rtos_port_in_isr(void);
 
 /* Initial PSP LR. Returning from the task function lands here and halts. */
-void rtos_task_exit(void);
+void rtos_task_exit(void) NORETURN;
 
 #endif /* RTOS_PORT_H */
