@@ -346,21 +346,18 @@ rtos_sem_give_from_isr(&sem);
 ```
 
 `give` increments the count, saturating at `UINT32_MAX`. `take` waits
-until it can decrement. Timeout 0 tries once and returns. Waiters sit
-in one FIFO, arrival order. `give` wakes the head.
+until it can decrement. Timeout 0 tries once and returns. Waiters are
+ordered by `run_prio` (smaller first). Same priority stays FIFO.
+`give` wakes the head.
 
 `rtos_sem_give_from_isr` only pends PendSV when the woken task's
 `run_prio` is strictly smaller than whoever is current. Calling
 `give_from_isr` from thread context, or `give` / `take` / `delay` /
 `lock` from an ISR, halts. Short ISRs should only wake tasks.
 
-- **Counting semaphore, waiter FIFO (ships).** Typical use is an ISR
-  posting and a task waiting. Priority is ignored on that line. If
-  two priorities wait and the less urgent one arrived first, it wakes
-  first. That is the hole. Design for one waiter. Shared data uses a
-  mutex.
-- **Wake-highest (later, not v1).** A short walk. Add it when someone
-  has several waiters on one event.
+- **Counting semaphore, priority waiters (ships).** Typical use is an
+  ISR posting and a task waiting. Several waiters on one event are fine:
+  the most urgent runs after the give. Shared data uses a mutex.
 - **Message queues (rejected).** Copy bytes into a buffer. That costs
   RAM we do not have. A counting semaphore plus a static slot in the
   application is enough to start.

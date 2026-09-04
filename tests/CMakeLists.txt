@@ -183,7 +183,7 @@ target_include_directories(malloc_test PRIVATE
 )
 target_compile_definitions(malloc_test PRIVATE
     MALLOC_HOST_TEST=1
-    MALLOC_STACK_MARGIN=64U
+    STACK_MARGIN=64U
 )
 target_compile_options(malloc_test PRIVATE
     ${TEST_WARNINGS}

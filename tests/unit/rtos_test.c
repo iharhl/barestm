@@ -19,6 +19,7 @@ static volatile int halt_count;
 static volatile int miss_count;
 static rtos_tcb_t *miss_tcb;
 static uint32_t host_in_isr;
+static uint8_t s_switch_pending;
 
 void system_halt(void)
 {
@@ -45,7 +46,21 @@ void rtos_on_deadline_miss(rtos_tcb_t *tcb)
 #include "rtos_sem.c"
 #include "rtos_mutex.c"
 
-// TODO: export stubs into separate file?
+/*
+ * Host port: pend records a flag; rtos_host_switch() takes it.
+ * Crit-exit does not auto-switch. This checks pend-vs-take ordering, not
+ * PendSV / PSP / register frames.
+ */
+
+void rtos_host_clear_pend(void)
+{
+    s_switch_pending = 0U;
+}
+
+static uint8_t host_switch_pending(void)
+{
+    return s_switch_pending;
+}
 
 void rtos_port_stack_init(rtos_tcb_t *tcb,
                           void (*fn)(void *),
@@ -58,7 +73,10 @@ void rtos_port_stack_init(rtos_tcb_t *tcb,
     tcb->sp = (uint32_t *)(void *)((uint8_t *)stack + stack_bytes);
 }
 
-void rtos_port_pend_switch(void) {}
+void rtos_port_pend_switch(void)
+{
+    s_switch_pending = 1U;
+}
 
 void rtos_port_start(void)
 {
@@ -97,10 +115,11 @@ static void make_task(rtos_tcb_t *tcb,
 
 void setUp(void)
 {
-    halt_count  = 0;
-    miss_count  = 0;
-    miss_tcb    = 0;
-    host_in_isr = 0U;
+    halt_count       = 0;
+    miss_count       = 0;
+    miss_tcb         = 0;
+    host_in_isr      = 0U;
+    s_switch_pending = 0U;
     memset(&tcb_a, 0, sizeof(tcb_a));
     memset(&tcb_b, 0, sizeof(tcb_b));
     memset(&tcb_c, 0, sizeof(tcb_c));
@@ -137,7 +156,10 @@ void test_same_prio_fifo_yield(void)
 
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
     rtos_yield();
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
     rtos_host_switch();
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
     rtos_yield();
     rtos_host_switch();
@@ -152,9 +174,12 @@ void test_delay_list_wakes_after_ticks(void)
     rtos_host_start();
 
     rtos_delay(3U);
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
     TEST_ASSERT_EQUAL_UINT8(RTOS_ST_DELAYED, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT32(3U, tcb_a.delay_ticks);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
     rtos_host_switch();
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
 
     rtos_sched_tick();
@@ -180,11 +205,15 @@ void test_sem_try_give_and_isr_wake(void)
     rtos_host_start();
 
     TEST_ASSERT_EQUAL_INT(1, rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
     TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
 
     TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 4U));
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
     TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT32(4U, tcb_a.delay_ticks);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
     rtos_host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
 
@@ -720,38 +749,166 @@ void test_give_from_isr_from_thread_halts(void)
     TEST_ASSERT_EQUAL_UINT32(0U, sem.count);
 }
 
-void test_sem_waiters_wake_fifo_order(void)
+/*
+ * Checks that give wakes the most urgent waiter, even when that waiter
+ * arrived second.
+ */
+void test_sem_urgent_waiter_wakes_first(void)
 {
     rtos_sem_t sem;
 
-    make_task(&tcb_a, stack_a, 0U, 0U);
+    make_task(&tcb_a, stack_a, 2U, 0U);
+    make_task(&tcb_b, stack_b, 1U, 0U);
+    make_task(&tcb_c, stack_c, 3U, 0U);
+    rtos_sem_init(&sem, 0U);
+    rtos_host_start();
+
+    /* B starts, delays 1 tick -> switch to A. */
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+    rtos_delay(1U);
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+
+    /* A blocks forever. Alone on the list -> wait_head == A. */
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
+
+    /* Switch to C. */
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
+
+    /* One tick: B's delay ends -> switch to B. */
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_b.state);
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+
+    /* B blocks forever. B is more urgent, so insert puts B ahead of A: B -> A. */
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_b.state);
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, tcb_b.wait_next);
+
+    /* Switch to C. give wakes the head. */
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
+    rtos_sem_give(&sem);
+
+    /* Assert:
+     * - B is READY with wait_result == 1;
+     * - A still WAITING with wait_result == 0;
+     * - wait_head == A.
+     */
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(1U, tcb_b.wait_result);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+/*
+ * Checks that equal run_prio still wakes in arrival order
+ * (FIFO among equals).
+ */
+void test_sem_same_prio_waiters_fifo(void)
+{
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 1U, 0U);
     make_task(&tcb_b, stack_b, 1U, 0U);
     make_task(&tcb_c, stack_c, 2U, 0U);
     rtos_sem_init(&sem, 0U);
     rtos_host_start();
 
+    /* A starts (same prio as B; A was created first, so A runs first).
+       Then blocks -> wait_head == A. */
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
     TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 8U));
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
+
+    /* Switch to B. B blocks. Same prio, so B goes after A: A -> B. */
     rtos_host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
-
     TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 8U));
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_b.state);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, tcb_a.wait_next);
+
+    /* Switch to C. give wakes the head. */
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
+    rtos_sem_give(&sem);
+
+    /* Assert: A is READY, B still WAITING, wait_head == B. */
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_b.state);
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
+    TEST_ASSERT_EQUAL_INT(0, halt_count);
+}
+
+/*
+ * Checks that a timeout can remove a waiter that is not at the head of the
+ * semaphore wait list, without breaking the remaining list.
+ * With priority-ordered waiters, that matters: the waiter that times out may
+ * sit in the middle or at the tail, not at wait_head. wait_unlink has to splice
+ * that node out and leave the rest intact.
+ */
+void test_sem_timeout_unlinks_non_head(void)
+{
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 2U, 0U);
+    make_task(&tcb_b, stack_b, 1U, 0U);
+    make_task(&tcb_c, stack_c, 3U, 0U);
+    rtos_sem_init(&sem, 0U);
+    rtos_host_start();
+
+    /* B starts, delays 1 tick -> switch to A. */
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+    rtos_delay(1U);
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+
+    /* A blocks on the empty sem with timeout 4.
+       A is the only waiter -> wait_head == A. */
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 4U));
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
+
+    /* Switch to C. */
     rtos_host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
 
-    rtos_sem_give(&sem);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT8(1U, tcb_a.wait_result);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_b.state);
-    TEST_ASSERT_EQUAL_UINT8(0U, tcb_b.wait_result);
-    TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
-
-    rtos_sem_give(&sem);
+    /* One tick: B's delay ends (READY), A’s countdown is 3. */
+    rtos_sched_tick();
     TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_b.state);
-    TEST_ASSERT_EQUAL_UINT8(1U, tcb_b.wait_result);
-    TEST_ASSERT_NULL(sem.wait_head);
+    TEST_ASSERT_EQUAL_UINT32(3U, tcb_a.delay_ticks);
+
+    /* Switch to B. */
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+
+    /* B blocks with RTOS_WAIT_FOREVER. B is more urgent, so the list is B -> A. */
+    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, tcb_b.wait_next);
+
+    /* Switch back to C. Three more ticks finish A's timeout. */
+    rtos_host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
+    rtos_sched_tick();
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    rtos_sched_tick();
+
+    /* Assert:
+     * - A is READY with wait_result == 0 (timeout);
+     * - list is only B (wait_head == B, wait_next == NULL).
+     */
+    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
+    TEST_ASSERT_NULL(tcb_b.wait_next);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
@@ -835,7 +992,9 @@ int main(void)
     RUN_TEST(test_mutex_null_pointer_halts);
     RUN_TEST(test_create_after_start_halts);
     RUN_TEST(test_give_from_isr_from_thread_halts);
-    RUN_TEST(test_sem_waiters_wake_fifo_order);
+    RUN_TEST(test_sem_urgent_waiter_wakes_first);
+    RUN_TEST(test_sem_same_prio_waiters_fifo);
+    RUN_TEST(test_sem_timeout_unlinks_non_head);
     RUN_TEST(test_sem_give_saturates_at_max);
     RUN_TEST(test_miss_hook_fires_once_per_job);
     RUN_TEST(test_stack_min_rejects_64_accepts_72);

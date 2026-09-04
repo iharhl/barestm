@@ -2,9 +2,10 @@
 #define RTOS_SEM_H
 
 /*
- * Counting semaphore. take timeout 0 tries once.
+ * Counting semaphore. take with timeout 0 tries once.
  * RTOS_WAIT_FOREVER waits without a tick countdown.
- * Waiters are FIFO: design for one waiter. Shared data uses a mutex.
+ * Waiters are ordered by run_prio (smaller first); same prio stays FIFO.
+ * Shared data uses a mutex.
  * rtos_sem_give_from_isr may run from IRQ; it only pends PendSV.
  * Do not wait on a semaphore while holding a mutex.
  * Do not delay, yield, or wait inside rtos_crit_enter.
@@ -16,7 +17,7 @@
 
 typedef struct {
     uint32_t count;
-    rtos_tcb_t *wait_head; /* FIFO, arrival order */
+    rtos_tcb_t *wait_head; /* prio order; same prio = FIFO */
     rtos_tcb_t *wait_tail;
 } rtos_sem_t;
 

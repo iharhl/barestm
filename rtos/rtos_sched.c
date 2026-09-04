@@ -139,12 +139,27 @@ void rtos_wait_enqueue(rtos_tcb_t **head, rtos_tcb_t **tail, rtos_tcb_t *tcb)
     tcb->wait_next = 0;
     tcb->wait_head = head;
     tcb->wait_tail = tail;
-    if (*tail == 0) {
+    if (*head == 0) {
         *head = tcb;
         *tail = tcb;
+        return;
+    }
+    /* Smaller prio first. Equal prio stays FIFO (insert after equals). */
+    rtos_tcb_t *prev = 0;
+    rtos_tcb_t *cur  = *head;
+    while (cur != 0 && cur->run_prio <= tcb->run_prio) {
+        prev = cur;
+        cur  = cur->wait_next;
+    }
+    if (prev == 0) {
+        tcb->wait_next = *head;
+        *head          = tcb;
     } else {
-        (*tail)->wait_next = tcb;
-        *tail              = tcb;
+        tcb->wait_next  = prev->wait_next;
+        prev->wait_next = tcb;
+    }
+    if (tcb->wait_next == 0) {
+        *tail = tcb;
     }
 }
 
@@ -366,6 +381,7 @@ void rtos_host_reset(void)
     s_ready_bitmap   = 0U;
     s_registry_count = 0U;
     s_started        = 0U;
+    rtos_host_clear_pend();
     for (i = 0U; i < RTOS_PRIO_COUNT; i++) {
         s_ready_tail[i] = 0;
     }
@@ -383,6 +399,7 @@ void rtos_host_start(void)
 
 void rtos_host_switch(void)
 {
+    rtos_host_clear_pend();
     (void)rtos_sched_next();
 }
 

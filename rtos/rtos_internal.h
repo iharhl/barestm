@@ -37,6 +37,7 @@ void rtos_mark_started(void);
 void rtos_host_reset(void);
 void rtos_host_start(void);
 void rtos_host_switch(void);
+void rtos_host_clear_pend(void);
 uint16_t rtos_ready_bitmap(void);
 rtos_tcb_t *rtos_ready_head(uint8_t prio);
 uint8_t rtos_started(void);

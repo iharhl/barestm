@@ -22,8 +22,8 @@
 #pragma GCC diagnostic ignored "-Wanalyzer-use-after-free"
 #endif
 
-#ifndef MALLOC_STACK_MARGIN
-#define MALLOC_STACK_MARGIN 256U
+#ifndef STACK_MARGIN
+#define STACK_MARGIN 256U
 #endif
 
 /* Heap bounds. Firmware uses linker symbols; host tests may override
@@ -332,8 +332,8 @@ static void heap_init(void)
     end   = (uintptr_t)MALLOC_HEAP_END;
 
     /* Reserve stack headroom at the top of RAM. */
-    if (end > start + MALLOC_STACK_MARGIN) {
-        end -= MALLOC_STACK_MARGIN;
+    if (end > start + STACK_MARGIN) {
+        end -= STACK_MARGIN;
     } else {
         end = start; /* RAM too small for both heap and stack margin */
     }

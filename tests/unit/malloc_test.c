@@ -20,7 +20,7 @@
  */
 
 #define HOST_HEAP_USABLE 1024U
-#define HOST_RAM_SIZE    (HOST_HEAP_USABLE + MALLOC_STACK_MARGIN)
+#define HOST_RAM_SIZE    (HOST_HEAP_USABLE + STACK_MARGIN)
 
 static uint8_t host_ram[HOST_RAM_SIZE] __attribute__((aligned(8)));
 static volatile int halt_count;

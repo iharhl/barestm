@@ -16,6 +16,9 @@
 #   STARTUP_USART_BAUD_RATE / SYSTEM_CORE_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
 # ------------------------------------------------------------------------------
 
+set(STACK_MARGIN 256 CACHE STRING
+    "Bytes reserved below _estack for MSP")
+
 # ------------------------------------------------------------------------------
 # Optional USART crash-dump diagnostics
 # ------------------------------------------------------------------------------
@@ -52,8 +55,6 @@ if(STARTUP_USART_BRR LESS 1 OR STARTUP_USART_BRR GREATER 65535)
         "USART BRR ${STARTUP_USART_BRR} is out of range for "
         "${SYSTEM_CORE_CLOCK_HZ} Hz / ${STARTUP_USART_BAUD_RATE} baud")
 endif()
-
-set(_BARESTM_CORE_LINKER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/linker)
 
 # ------------------------------------------------------------------------------
 # barestm::startup - vectors, isr_reset, C runtime, crash dump
@@ -93,8 +94,6 @@ endif()
 # ------------------------------------------------------------------------------
 # barestm::malloc - lightweight allocator (opt-in)
 # ------------------------------------------------------------------------------
-set(MALLOC_STACK_MARGIN 256 CACHE STRING "Stack margin above heap (bytes)")
-
 add_library(barestm_malloc INTERFACE)
 add_library(barestm::malloc ALIAS barestm_malloc)
 
@@ -108,7 +107,7 @@ target_include_directories(barestm_malloc INTERFACE
 target_link_libraries(barestm_malloc INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_malloc INTERFACE
     BARESTM_HAS_MALLOC=1
-    MALLOC_STACK_MARGIN=${MALLOC_STACK_MARGIN}U
+    STACK_MARGIN=${STACK_MARGIN}U
 )
 
 # ------------------------------------------------------------------------------
@@ -119,8 +118,9 @@ add_library(barestm::firmware ALIAS barestm_firmware)
 target_link_libraries(barestm_firmware INTERFACE barestm_startup)
 target_link_options(barestm_firmware INTERFACE
     -T ${STM32_DEVICE_LINKER_DIR}/handoff.ld
-    -L${_BARESTM_CORE_LINKER_DIR}
+    -L${BARESTM_CORE_LINKER_DIR}
     -L${STM32_DEVICE_LINKER_DIR}
+    -Wl,--defsym=_stack_margin=${STACK_MARGIN}
     -Wl,--gc-sections
     -Wl,--print-memory-usage
     -nostdlib
@@ -134,8 +134,9 @@ add_library(barestm::firmware_direct ALIAS barestm_firmware_direct)
 target_link_libraries(barestm_firmware_direct INTERFACE barestm_startup)
 target_link_options(barestm_firmware_direct INTERFACE
     -T ${STM32_DEVICE_LINKER_DIR}/direct.ld
-    -L${_BARESTM_CORE_LINKER_DIR}
+    -L${BARESTM_CORE_LINKER_DIR}
     -L${STM32_DEVICE_LINKER_DIR}
+    -Wl,--defsym=_stack_margin=${STACK_MARGIN}
     -Wl,--gc-sections
     -Wl,--print-memory-usage
     -nostdlib

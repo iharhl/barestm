@@ -191,7 +191,7 @@ Set before FetchContent / `add_subdirectory`.
 | `STARTUP_USART_BAUD_RATE` | 115200 | With `SYSTEM_CORE_CLOCK_HZ`, precomputes BRR |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `STARTUP_USART_POLL_LIMIT` | 100000 | UART poll budget |
-| `MALLOC_STACK_MARGIN` | 256 | Heap/stack gap ([malloc.md](malloc.md)) |
+| `STACK_MARGIN` | 256 | Bytes below `_estack` for MSP; heap ends at the same gap ([malloc.md](malloc.md), [rtos.md](rtos.md)) |
 | `RTOS_TASK_MAX` | 16 | User tasks for `barestm::rtos_preempt` (1..16; idle is extra) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `BOOTLOADER_IAP_ENABLE` | OFF | UART firmware update |
