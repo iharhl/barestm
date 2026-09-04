@@ -4,8 +4,8 @@ MEMORY
        bootloader. */
     FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 32K
 
-    /* 6 KB SRAM. The first 64 bytes are the crash-dump region. */
-    RAM   (rwx): ORIGIN = 0x20000040, LENGTH = 6K - 64
+    /* 6 KB SRAM. The first 128 bytes are the crash-dump region. */
+    RAM   (rwx): ORIGIN = 0x20000080, LENGTH = 6K - 128
 }
 
 INCLUDE sections.ld

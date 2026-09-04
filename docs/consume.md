@@ -67,7 +67,7 @@ barestm_target_image(app LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker.ld)
 ```
 
 The custom script must `INCLUDE sections.ld` (and, for C011, `INCLUDE ivt.ld`).
-RAM origin is `0x20000040` so the 64-byte crash dump at SRAM base is never
+RAM origin is `0x20000080` so the 128-byte crash dump at SRAM base is never
 part of `.data`/`.bss`. See [example/custom_fw/linker.ld](../example/custom_fw/linker.ld).
 
 ## FetchContent

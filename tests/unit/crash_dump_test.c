@@ -9,7 +9,8 @@
  * Host setup:
  *   - unit/stubs/system.h shadows the firmware header
  *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> simulated SRAM
- *   - CRASH_DUMP_DMB / CRASH_DUMP_DSB -> no-ops
+ *   - CRASH_DUMP_DMB / CRASH_DUMP_DSB / CRASH_DUMP_READ_MSP/PSP -> host stubs
+ *   - SCB_ICSR stubbed to 0 after including device.h
  *   - HOST_TESTS strips NORETURN so capture/request_iap
  *     can return
  *   - system_halt() records a call and returns
@@ -30,6 +31,8 @@ static volatile int halt_count;
 
 #define CRASH_DUMP_DMB()
 #define CRASH_DUMP_DSB()
+#define CRASH_DUMP_READ_MSP(dst) ((dst) = 0U)
+#define CRASH_DUMP_READ_PSP(dst) ((dst) = 0U)
 
 void system_halt(void)
 {
@@ -40,6 +43,10 @@ void system_reset(void)
 {
     halt_count++;
 }
+
+#include "device.h"
+#undef SCB_ICSR
+#define SCB_ICSR 0U
 
 #include "system.h"
 #include "crash_dump.c"
@@ -71,7 +78,6 @@ void test_frame_address_boundaries(void)
     TEST_ASSERT_TRUE(crash_dump_frame_address_valid(first));
     TEST_ASSERT_TRUE(crash_dump_frame_address_valid(last));
     TEST_ASSERT_FALSE(crash_dump_frame_address_valid(first - 8U));
-    TEST_ASSERT_FALSE(crash_dump_frame_address_valid(first + 4U));
     TEST_ASSERT_FALSE(crash_dump_frame_address_valid(last + 8U));
     TEST_ASSERT_FALSE(crash_dump_frame_address_valid(UINTPTR_MAX));
 }
@@ -115,7 +121,7 @@ void test_capture_valid_frame(void)
     /* Stale magic must be cleared before republish. */
     dump->magic = CRASH_DUMP_MAGIC;
 
-    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U);
+    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U, 0);
 
     TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_TRUE(crash_dump_present());
@@ -130,17 +136,28 @@ void test_capture_valid_frame(void)
     for (unsigned i = 0; i < 8U; i++) {
         TEST_ASSERT_EQUAL_UINT32(0x1000U + i, dump->frame[i]);
     }
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->cfsr);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->hfsr);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->mmfar);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->bfar);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->msp);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->psp);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->icsr);
+    TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved);
+    for (unsigned i = 0U; i < 8U; i++) {
+        TEST_ASSERT_EQUAL_UINT32(0U, dump->callee[i]);
+    }
 }
 
 void test_capture_invalid_frame_zeros_payload(void)
 {
     volatile crash_dump_t *dump = dump_region();
-    /* Misaligned and below the dump region - must not be dereferenced. */
-    const uint32_t *bogus = (const uint32_t *)(uintptr_t)(CRASH_DUMP_BASE + 4U);
+    /* Inside the dump region - must not be dereferenced. */
+    const uint32_t *bogus = (const uint32_t *)(uintptr_t)CRASH_DUMP_BASE;
 
     dump->frame[0] = 0xDEADBEEFU;
 
-    crash_dump_capture(bogus, 0xFFFFFFFDU, CRASH_FAULT_NMI, 0U);
+    crash_dump_capture(bogus, 0xFFFFFFFDU, CRASH_FAULT_NMI, 0U, 0);
 
     TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_TRUE(crash_dump_present());
@@ -157,11 +174,58 @@ void test_capture_stores_aux(void)
     volatile crash_dump_t *dump = dump_region();
     uint32_t *frame             = valid_frame_slot();
 
-    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_DEADLINE, 0x20000123U);
+    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_DEADLINE, 0x20000123U,
+                       0);
 
     TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_DEADLINE, dump->fault_type);
     TEST_ASSERT_EQUAL_UINT32(0x20000123U, dump->aux);
+}
+
+void test_capture_copies_cpu_snapshot(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+    uint32_t *frame             = valid_frame_slot();
+    uint32_t cpu[CRASH_DUMP_CPU_WORDS];
+
+    for (unsigned i = 0U; i < CRASH_DUMP_CPU_WORDS; i++) {
+        cpu[i] = 0x200U + i;
+    }
+
+    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U, cpu);
+
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    for (unsigned i = 0U; i < 8U; i++) {
+        TEST_ASSERT_EQUAL_UINT32(0x200U + i, dump->callee[i]);
+    }
+    TEST_ASSERT_EQUAL_UINT32(0x208U, dump->msp);
+    TEST_ASSERT_EQUAL_UINT32(0x209U, dump->psp);
+}
+
+void test_capture_staged_finalizes_preloaded_payload(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+
+    dump->fault_sp     = 0x20000100U;
+    dump->frame_status = CRASH_DUMP_FRAME_VALID;
+    dump->frame[6]     = 0x08001234U;
+    dump->callee[0]    = 0x00000044U;
+    dump->msp          = 0x200017F0U;
+    dump->psp          = 0x20001000U;
+
+    crash_dump_capture_staged(0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U);
+
+    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    TEST_ASSERT_TRUE(crash_dump_present());
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_MAGIC, dump->magic);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_HARDFAULT, dump->fault_type);
+    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFF9U, dump->exc_return);
+    TEST_ASSERT_EQUAL_UINT32(0x20000100U, dump->fault_sp);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_VALID, dump->frame_status);
+    TEST_ASSERT_EQUAL_UINT32(0x08001234U, dump->frame[6]);
+    TEST_ASSERT_EQUAL_UINT32(0x00000044U, dump->callee[0]);
+    TEST_ASSERT_EQUAL_UINT32(0x200017F0U, dump->msp);
+    TEST_ASSERT_EQUAL_UINT32(0x20001000U, dump->psp);
 }
 
 void test_iap_request_sets_magic_without_dump(void)
@@ -189,6 +253,8 @@ int main(void)
     RUN_TEST(test_capture_valid_frame);
     RUN_TEST(test_capture_invalid_frame_zeros_payload);
     RUN_TEST(test_capture_stores_aux);
+    RUN_TEST(test_capture_copies_cpu_snapshot);
+    RUN_TEST(test_capture_staged_finalizes_preloaded_payload);
     RUN_TEST(test_iap_request_sets_magic_without_dump);
     return UNITY_END();
 }

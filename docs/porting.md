@@ -46,8 +46,9 @@ files with an F4/G0 pack unless the reference manual matches.
 Core files (`isr_reset`, CRT, crash dump, malloc, `sections.ld`) should
 not name a part. The pack implements a core interface (`ivt_entry_t` stays
 in `startup.h`; vector count and the IRQ table live in the pack).
-Cortex-M3/M4 also need a wider NVIC loop in `fw_jump.c` and a different
-exception frame in `crash_dump_entry.c`.
+Cortex-M3/M4 also need a wider NVIC loop in `fw_jump.c`. A v7-M / v8-M
+Mainline pack must define `SCB_CFSR`, `SCB_HFSR`, `SCB_MMFAR`, and
+`SCB_BFAR`; capture already reads them under the arch `#if`.
 
 Improvement: update `system_halt()` to trigger `bkpt` if adding v7-M / v8-M
 Mainline (these have software-visible DHCSR); ARMv6-M and v8-M Baseline
@@ -79,4 +80,3 @@ only C011 exists.
 5. **Do not** move `ivt_entry_t` into the pack, include `device.h` from
    `crash_dump.h` (crash dump only needs `layout.h`), or share FLASH/RCC
    driver sources across families whose reference manuals disagree.
-

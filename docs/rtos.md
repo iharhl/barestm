@@ -216,7 +216,7 @@ flowchart TB
     msp["_estack MSP: kernel, ISRs, PendSV"]
     stacks[task stacks in .bss on PSP]
     globals[".data .bss .noinit"]
-    dump[64 B crash dump at SRAM base]
+    dump[128 B crash dump at SRAM base]
   end
   msp --> stacks --> globals --> dump
 ```
@@ -470,7 +470,7 @@ or otherwise block in the hook. Device IRQs at reset priority 0 can
 still preempt it.
 
 The weak default writes a `crash_dump_t` with `CRASH_FAULT_DEADLINE`
-(still 64 bytes, no stacked frame, so `frame_status` is invalid) and
+(128 bytes, no stacked frame, so `frame_status` is invalid) and
 stores the missed TCB address in `aux`, then `system_halt()`s. Override
 the hook if the application must limp-home, then halt or reset. The
 default does not return. `system_reset()` is a helper the hook may

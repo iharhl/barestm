@@ -37,9 +37,8 @@ void __attribute__((weak)) isr_default(void)
     system_halt();
 }
 
-/* Core exceptions. */
-void __attribute__((weak, alias("isr_default"))) isr_nmi(void);
-void __attribute__((weak, alias("isr_default"))) isr_hardfault(void);
+/* Core exceptions. NMI and HardFault are weak dump trampolines
+   in crash_dump_entry.c */
 void __attribute__((weak, alias("isr_default"))) isr_svcall(void);
 void __attribute__((weak, alias("isr_default"))) isr_pendsv(void);
 void __attribute__((weak, alias("isr_default"))) isr_systick(void);

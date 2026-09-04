@@ -72,15 +72,15 @@ Flash (32 KB):
 
 SRAM (6 KB):
   0x20000000  +-----------------------+
-              | crash_dump_t (64 B)   |  never re-initialised by CRT
-  0x20000040  +-----------------------+
+              | crash_dump_t (128 B)  |  never re-initialised by CRT
+  0x20000080  +-----------------------+
               | .data / .bss / .noinit|
               | heap (if malloc) /    |
               | stack                 |
   0x20001800  +-----------------------+
 ```
 
-Every MEMORY map that defines RAM starts at `0x20000040` so `.data`/`.bss`
+Every MEMORY map that defines RAM starts at `0x20000080` so `.data`/`.bss`
 never touch the dump. Constants: [device/stm32c011xx/layout.h](../device/stm32c011xx/layout.h)
 and [tools/layout.py](../tools/layout.py). Allocator: [malloc.md](malloc.md).
 
@@ -89,19 +89,19 @@ and has no footer hole.
 
 ## Image sizes (STM32C011F6)
 
-Snapshot of in-tree binaries, **arm-none-eabi-gcc 15.2.1**, 2026-08-19.
+Snapshot of in-tree binaries, **arm-none-eabi-gcc 15.3.1**, 2026-09-04.
 Flash is loadable `.isr_vector` + `.text` + `.data` (same as
 [`cmake/size_report.sh`](../cmake/size_report.sh)). SRAM is `.data` +
-`.bss` + `.noinit` + `.heap` + the 64 B crash-dump reserve. DWARF is not
+`.bss` + `.noinit` + `.heap` + the 128 B crash-dump reserve. DWARF is not
 counted. Re-measure after a size-sensitive change.
 
 | Image | Build | Flash | SRAM | Budget |
 | ----- | ----- | ----: | ---: | ------ |
-| Bootloader, debug log | `-Og`, `BOOTLOADER_DEBUG_LOG_ENABLE=ON` | 1996 B | 64 B | 48.7% of 4 KB flash |
-| Bootloader | `-Os` (release, no extras) | 1164 B | 64 B | 28.4% of 4 KB flash |
-| Bootloader, USART update | `-Os`, `BOOTLOADER_IAP_ENABLE=ON` | 2528 B | 64 B | 61.7% of 4 KB flash |
-| Firmware + malloc | `-Os`, [`example/direct_fw`](../example/direct_fw/) (`barestm::firmware_direct` + `barestm::malloc`) | 1596 B | 80 B | 4.9% of 32 KB flash |
-| Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2732 B | 1396 B | 8.3% of 32 KB flash, 22.7% of 6 KB SRAM |
+| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLE=ON`, `BOOTLOADER_DEBUG_LOG_ENABLE=ON` | 2580 B | 128 B | 63.0% of 4 KB flash |
+| Bootloader | `-Os` (release, no extras) | 1240 B | 128 B | 30.3% of 4 KB flash |
+| Bootloader, USART update | `-Os`, `BOOTLOADER_IAP_ENABLE=ON` | 2656 B | 128 B | 64.8% of 4 KB flash |
+| Firmware + malloc | `-Os`, [`example/direct_fw`](../example/direct_fw/) (`barestm::firmware_direct` + `barestm::malloc`) | 1716 B | 144 B | 5.2% of 32 KB flash, 2.3% of 6 KB SRAM |
+| Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2924 B | 1460 B | 8.9% of 32 KB flash, 23.8% of 6 KB SRAM |
 
 Bootloader SRAM is only the dump: no `.bss`. Malloc SRAM is dump plus a
 few bytes of example `.bss`; the heap is the leftover RAM at runtime
@@ -113,7 +113,7 @@ Refresh (from the repo root, after the matching configure/build):
 
 ```bash
 cmake/size_report.sh build/release/bootloader/bootloader.elf \
-    4096 6144 32768 64
+    4096 6144 32768 128
 ```
 
 ## Reset and handoff
@@ -139,10 +139,10 @@ image with `barestm::malloc`. Details: [rtos.md](rtos.md).
 
 ## Vector table
 
-Core exception aliases (`isr_nmi`, `isr_hardfault`, ...) live in
-[core/startup.c](../core/startup.c). The device IRQ table is
+Core exception aliases (`isr_svcall`, `isr_pendsv`, `isr_systick`) live
+in [core/startup.c](../core/startup.c). Weak `isr_hardfault` / `isr_nmi`
+are the crash-dump trampoline in
+[core/crash_dump_entry.c](../core/crash_dump_entry.c). The device IRQ table is
 [device/stm32c011xx/vectors.c](../device/stm32c011xx/vectors.c).
-Crash dump provides weak `isr_hardfault` / `isr_nmi` (override with a
-strong symbol).
 IVT size and 128-byte VTOR alignment are asserted in
 [device/stm32c011xx/linker/ivt.ld](../device/stm32c011xx/linker/ivt.ld).

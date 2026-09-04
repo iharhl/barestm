@@ -1,26 +1,80 @@
 #include "crash_dump.h"
 
+#include "device.h"
 #include "system.h"
 
-/* Firmware defaults to DMB/DSB; host tests override to no-ops
-   before including this file. */
+/* Firmware defaults; host tests override these before including this file. */
 #ifndef CRASH_DUMP_DMB
 #define CRASH_DUMP_DMB() __asm__ volatile("dmb" ::: "memory")
 #endif
 #ifndef CRASH_DUMP_DSB
 #define CRASH_DUMP_DSB() __asm__ volatile("dsb" ::: "memory")
 #endif
+#ifndef CRASH_DUMP_READ_MSP
+#define CRASH_DUMP_READ_MSP(dst) __asm__ volatile("mrs %0, msp" : "=r"(dst))
+#endif
+#ifndef CRASH_DUMP_READ_PSP
+#define CRASH_DUMP_READ_PSP(dst) __asm__ volatile("mrs %0, psp" : "=r"(dst))
+#endif
+
+void crash_dump_capture_staged(uint32_t exc_return,
+                               uint32_t fault_type,
+                               uint32_t aux)
+{
+    volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
+
+    /* Invalidate first; the old payload is not trusted during a recapture. */
+    dump->magic = 0U;
+
+/* CFSR..BFAR exist on Mainline cores; the same addresses are reserved on M0+. */
+#if defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7EM__) || \
+    defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8_1M_MAIN__)
+    dump->cfsr  = SCB_CFSR;
+    dump->hfsr  = SCB_HFSR;
+    dump->mmfar = SCB_MMFAR;
+    dump->bfar  = SCB_BFAR;
+#else
+    dump->cfsr  = 0U;
+    dump->hfsr  = 0U;
+    dump->mmfar = 0U;
+    dump->bfar  = 0U;
+#endif
+
+    dump->icsr = SCB_ICSR;
+
+    dump->reserved    = 0U;
+    dump->timestamp   = 0U; /* TODO: no time source is configured yet */
+    dump->fault_type  = fault_type;
+    dump->exc_return  = exc_return;
+    dump->iap_request = 0U;
+    dump->aux         = aux;
+
+    /* Publish the complete payload before exposing the magic. */
+    CRASH_DUMP_DMB(); /* Order payload writes before magic. */
+    dump->magic = CRASH_DUMP_MAGIC;
+    CRASH_DUMP_DSB(); /* Ensure magic reaches SRAM before halt. */
+
+#if CRASH_DUMP_UART_ENABLE
+    if (crash_dump_uart_report(dump)) {
+        /* Mark the dump invalid in SRAM if already transferred via USART. */
+        crash_dump_clear();
+    }
+#endif
+
+    system_halt();
+}
 
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
                         uint32_t fault_type,
-                        uint32_t aux)
+                        uint32_t aux,
+                        const uint32_t *cpu)
 {
     volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
     const uintptr_t fault_sp    = (uintptr_t)frame;
     uint32_t frame_status       = CRASH_DUMP_FRAME_INVALID;
 
-    /* Invalidate first; the old payload is not trusted during a recapture. */
+    /* Clear magic before the first payload write. */
     dump->magic = 0U;
 
     /* Never dereference the fault-provided pointer until this check passes. */
@@ -36,28 +90,31 @@ void crash_dump_capture(const uint32_t *frame,
             dump->frame[i] = 0U;
         }
     }
-
-    dump->timestamp    = 0U; /* TODO: no time source is configured yet */
-    dump->fault_type   = fault_type;
-    dump->exc_return   = exc_return;
     dump->fault_sp     = (uint32_t)fault_sp;
     dump->frame_status = frame_status;
-    dump->iap_request  = 0U;
-    dump->aux          = aux;
 
-    /* Publish the complete payload before exposing the magic. */
-    CRASH_DUMP_DMB(); /* Order payload writes before magic. */
-    dump->magic = CRASH_DUMP_MAGIC;
-    CRASH_DUMP_DSB(); /* Ensure magic reaches SRAM before halt. */
+    if (cpu != 0) {
+        for (unsigned i = 0U; i < 8U; i++) {
+            dump->callee[i] = cpu[i];
+        }
+        dump->msp = cpu[8];
+        dump->psp = cpu[9];
+    } else {
+        for (unsigned i = 0U; i < 8U; i++) {
+            dump->callee[i] = 0U;
+        }
+        uint32_t msp;
+        uint32_t psp;
 
-#if CRASH_DUMP_UART_ENABLE
-    if (crash_dump_uart_report(dump)) {
-        /* Mark the dump invalid in SRAM if already transferred via USART. */
-        crash_dump_clear();
+        /* Deadline miss still has a real SP. */
+        CRASH_DUMP_READ_MSP(msp);
+        CRASH_DUMP_READ_PSP(psp);
+        dump->msp = msp;
+        dump->psp = psp;
     }
-#endif
 
-    system_halt();
+    /* Write SCB, magic, optional UART, then halt. */
+    crash_dump_capture_staged(exc_return, fault_type, aux);
 }
 
 int crash_dump_present(void)

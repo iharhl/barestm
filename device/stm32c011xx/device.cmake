@@ -18,7 +18,7 @@ set(STM32_FW_BASE "0x08001000" CACHE INTERNAL "Handoff firmware ORIGIN")
 set(STM32_FLASH_SIZE 32768 CACHE INTERNAL "Flash size in bytes")
 set(STM32_RAM_SIZE 6144 CACHE INTERNAL "SRAM size in bytes")
 set(STM32_BL_SIZE 4096 CACHE INTERNAL "Bootloader size bytes")
-set(STM32_DUMP_RESERVE 64 CACHE INTERNAL "SRAM crash-dump size in bytes")
+set(STM32_DUMP_RESERVE 128 CACHE INTERNAL "SRAM crash-dump size in bytes")
 
 # Reset HSISYS (HSI48 / HSIDIV=4 -> 12 MHz). Override via cache before
 # FetchContent / add_subdirectory. USART BRR, IAP SysTick, and any
