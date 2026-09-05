@@ -9,6 +9,10 @@
 
 #define FLASH_BASE         0x08000000U
 #define FLASH_SIZE         (32U * 1024U)
+/* Silicon flash page size. */
+#define FLASH_PAGE_SIZE    2048U
+/* Program granule: one 64-bit ECC word. */
+#define FLASH_PROGRAM_SIZE 8U
 
 #define SRAM_BASE          0x20000000U
 #define SRAM_SIZE          (6U * 1024U)
@@ -27,6 +31,12 @@
 #define FW_FOOTER_SIZE     64U
 /* Address of the footer: last FW_FOOTER_SIZE bytes of the firmware region. */
 #define FW_FOOTER          (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
+/*
+ * Magic number identifying a valid firmware image.
+ * Value 0x31313043 = ASCII "C011" as a little-endian 32-bit integer.
+ * The bootloader rejects any image whose footer magic does not match.
+ */
+#define FW_MAGIC           0x31313043U
 
 #define CRASH_DUMP_BASE    SRAM_BASE
 #define CRASH_DUMP_SIZE    128U

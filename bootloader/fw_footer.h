@@ -10,13 +10,6 @@
  * and is read by the bootloader before jumping.
  */
 
-/*
- * Magic number identifying a valid firmware image.
- * Value 0x31313043 = ASCII "C011" as a little-endian 32-bit integer.
- * The bootloader rejects any image whose footer magic does not match.
- */
-#define FW_MAGIC           0x31313043U
-
 #define FW_VERSION_LEN     8U
 
 /*

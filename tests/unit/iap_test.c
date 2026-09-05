@@ -35,7 +35,7 @@
 #include "fw_iap.c"
 
 int iap_erase_fw_for_test(void);
-int iap_program_dword_for_test(uintptr_t addr, uint32_t lo, uint32_t hi);
+int iap_program_granule_for_test(uintptr_t addr, const uint8_t *buf);
 
 static void assert_nak(fw_status_t status)
 {
@@ -65,7 +65,8 @@ static void assert_update_programs(const char *installed,
     TEST_ASSERT_EQUAL_INT(1, iap_host.erase_calls_at_ack);
     TEST_ASSERT_EQUAL_INT(1, (int)usart_host.tx_len);
     TEST_ASSERT_EQUAL_UINT8(IAP_ACK, usart_host.tx[0]);
-    TEST_ASSERT_EQUAL_INT((int)(FW_SIZE / 8U), iap_host.program_calls);
+    TEST_ASSERT_EQUAL_INT((int)(FW_SIZE / FLASH_PROGRAM_SIZE),
+                          iap_host.program_calls);
     TEST_ASSERT_EQUAL_MEMORY(iap_host.incoming, iap_host.flash, FW_SIZE);
 }
 
@@ -217,17 +218,21 @@ void test_erase_fw_skips_bootloader_pages(void)
     TEST_ASSERT_EQUAL_UINT32(FLASH_PAGE_COUNT - 1U, iap_host.erase_max_page);
 }
 
-void test_program_dword_rejects_below_slot(void)
+void test_program_granule_rejects_below_slot(void)
 {
+    uint8_t buf[FLASH_PROGRAM_SIZE] = { 0 };
+
     TEST_ASSERT_FALSE(
-        iap_program_dword_for_test((uintptr_t)FW_BASE - 8U, 1U, 2U));
+        iap_program_granule_for_test((uintptr_t)FW_BASE - 8U, buf));
     TEST_ASSERT_EQUAL_INT(0, iap_host.program_calls);
 }
 
-void test_program_dword_rejects_past_slot(void)
+void test_program_granule_rejects_past_slot(void)
 {
+    uint8_t buf[FLASH_PROGRAM_SIZE] = { 0 };
+
     TEST_ASSERT_FALSE(
-        iap_program_dword_for_test((uintptr_t)FW_BASE + FW_SIZE, 1U, 2U));
+        iap_program_granule_for_test((uintptr_t)FW_BASE + FW_SIZE, buf));
     TEST_ASSERT_EQUAL_INT(0, iap_host.program_calls);
 }
 
@@ -251,7 +256,7 @@ int main(void)
     RUN_TEST(test_flash_error_mid_transfer);
     RUN_TEST(test_report_failure_naks_with_status);
     RUN_TEST(test_erase_fw_skips_bootloader_pages);
-    RUN_TEST(test_program_dword_rejects_below_slot);
-    RUN_TEST(test_program_dword_rejects_past_slot);
+    RUN_TEST(test_program_granule_rejects_below_slot);
+    RUN_TEST(test_program_granule_rejects_past_slot);
     return UNITY_END();
 }

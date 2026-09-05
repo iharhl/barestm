@@ -150,7 +150,7 @@ int flash_erase_page(uint32_t page)
     return iap_host.erase_ok;
 }
 
-int flash_program_dword(uint32_t addr, uint32_t lo, uint32_t hi)
+int flash_program(uint32_t addr, const uint8_t *buf)
 {
     iap_host.program_calls++;
     if (!iap_host.program_ok) {
@@ -161,10 +161,9 @@ int flash_program_dword(uint32_t addr, uint32_t lo, uint32_t hi)
         return 0;
     }
     uint32_t offset = addr - (uint32_t)(uintptr_t)iap_host.flash;
-    if (offset + 8U > FW_SIZE) {
+    if (offset + FLASH_PROGRAM_SIZE > FW_SIZE) {
         return 0;
     }
-    memcpy(iap_host.flash + offset, &lo, sizeof(lo));
-    memcpy(iap_host.flash + offset + 4U, &hi, sizeof(hi));
+    memcpy(iap_host.flash + offset, buf, FLASH_PROGRAM_SIZE);
     return 1;
 }

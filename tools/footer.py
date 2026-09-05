@@ -3,10 +3,7 @@ Firmware metadata footer - mirrors bootloader/fw_footer.h.
 """
 
 import struct
-from tools.layout import FW_FOOTER_SIZE
-
-
-MAGIC = 0x31313043  # "C011" in LE order
+from tools.layout import FW_FOOTER_SIZE, FW_MAGIC
 
 FW_VERSION_DEFAULT = "1.0.0"
 FW_VERSION_LEN = 8
@@ -51,7 +48,7 @@ def pack_footer(image_size: int, image_crc: int, version: str = FW_VERSION_DEFAU
     """
     footer = struct.pack(
         _FOOTER_FMT,
-        MAGIC,
+        FW_MAGIC,
         image_size,
         image_crc,
         encode_version(version),

@@ -6,8 +6,7 @@ import pytest
 
 from tests.helpers.c_constants import print_constants
 from tools import footer, iap
-from tools.footer import MAGIC
-from tools.layout import FW_FOOTER_SIZE, FW_SIZE
+from tools.layout import FW_FOOTER_SIZE, FW_MAGIC, FW_SIZE
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HELPER_SRC = Path(__file__).resolve().parent / "helpers" / "print_iap_constants.c"
@@ -56,5 +55,5 @@ def test_iap_constants_match_c() -> None:
     assert c_values["IAP_NAK"] == iap.NAK[0]
     assert c_values["IAP_LISTEN_MS"] == iap.IAP_LISTEN_MS
     assert c_values["FW_VERSION_LEN"] == footer.FW_VERSION_LEN
-    assert c_values["FW_MAGIC"] == MAGIC
+    assert c_values["FW_MAGIC"] == FW_MAGIC
     assert c_values["FW_VERSION_DEFAULT"] == footer.FW_VERSION_DEFAULT

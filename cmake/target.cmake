@@ -87,6 +87,7 @@ function(barestm_target_image target)
         "${BARESTM_CORE_LINKER_DIR}/sections.ld"
         "${STM32_DEVICE_LINKER_DIR}/handoff.ld"
         "${STM32_DEVICE_LINKER_DIR}/direct.ld"
+        "${STM32_DEVICE_LINKER_DIR}/bootloader.ld"
         "${STM32_DEVICE_LINKER_DIR}/ivt.ld"
     )
     if(ARG_LINKER_SCRIPT)
@@ -162,6 +163,13 @@ function(barestm_target_image target)
 endfunction()
 
 function(barestm_add_bootloader name)
+    # Only supports Cortex-M0+ for now
+    if(NOT STM32_CPU STREQUAL "cortex-m0plus")
+        message(FATAL_ERROR
+            "barestm_add_bootloader has no FPU/BASEPRI/MPU handoff for "
+            "STM32_CPU=${STM32_CPU}.")
+    endif()
+
     set(_bl_dir ${BARESTM_PACKAGE_ROOT}/bootloader)
     set(_srcs
         ${_bl_dir}/main.c
@@ -183,7 +191,7 @@ function(barestm_add_bootloader name)
         BOOTLOADER_IAP_ENABLE=$<BOOL:${BOOTLOADER_IAP_ENABLE}>
     )
     barestm_target_image(${name}
-        LINKER_SCRIPT ${_bl_dir}/linker.ld
+        LINKER_SCRIPT ${STM32_DEVICE_LINKER_DIR}/bootloader.ld
         PAD_TO ${STM32_BL_SIZE}
         DISASM
         SIZE_REPORT ${STM32_BL_SIZE}

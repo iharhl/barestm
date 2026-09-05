@@ -25,10 +25,13 @@ void fw_jump(const fw_handoff_t *handoff)
     /* Clear pending SysTick and PendSV exceptions. */
     SCB_ICSR = SCB_ICSR_PENDSTCLR | SCB_ICSR_PENDSVCLR;
 
-    /* Disable all NVIC peripheral interrupts and clear their pending
-       state. On Cortex-M0+ a single 32-bit register covers IRQ 0-31. */
-    NVIC_ICER[0] = 0xFFFFFFFFU;
-    NVIC_ICPR[0] = 0xFFFFFFFFU;
+    /* Disable every NVIC IRQ and clear its pending bit. On Cortex-M0+
+       a single 32-bit register covers all IRQs. */
+    const uint32_t nvic_words = (STM32_IRQ_COUNT + 31U) / 32U;
+    for (uint32_t i = 0U; i < nvic_words; i++) {
+        NVIC_ICER[i] = 0xFFFFFFFFU;
+        NVIC_ICPR[i] = 0xFFFFFFFFU;
+    }
 
     /* Gate clocks for CRC (and USART, if it was started).
        Firmware re-inits anything it needs. */

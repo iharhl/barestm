@@ -16,8 +16,12 @@
 #define FLASH_FW_PAGE0      (BL_SIZE / FLASH_PAGE_SIZE)
 
 _Static_assert(IAP_SYSTICK_RELOAD <= 0x00FFFFFFU, "SysTick reload is 24-bit");
-_Static_assert((FW_SIZE % 8U) == 0U,
-               "IAP programs the firmware slot in 64-bit words");
+_Static_assert((FW_SIZE % FLASH_PROGRAM_SIZE) == 0U,
+               "IAP programs the firmware slot in FLASH_PROGRAM_SIZE granules");
+_Static_assert((BL_SIZE % FLASH_PAGE_SIZE) == 0U,
+               "FLASH_FW_PAGE0 must not truncate BL_SIZE");
+_Static_assert((BL_SIZE % FLASH_PROGRAM_SIZE) == 0U,
+               "First firmware program address stays granule-aligned");
 
 static void iap_systick_start(void)
 {
@@ -102,25 +106,14 @@ static int iap_read_byte(uint8_t *out, uint32_t timeout_ms)
     }
 }
 
-static int iap_read_word(uint32_t *out)
+static int iap_read_granule(uint8_t buf[FLASH_PROGRAM_SIZE])
 {
-    uint32_t word = 0U;
-    uint8_t byte;
-
-    for (uint8_t i = 0U; i < 4U; i++) {
-        if (!iap_read_byte(&byte, IAP_BYTE_TIMEOUT_MS)) {
+    for (uint8_t i = 0U; i < FLASH_PROGRAM_SIZE; i++) {
+        if (!iap_read_byte(&buf[i], IAP_BYTE_TIMEOUT_MS)) {
             return 0;
         }
-        word |= (uint32_t)byte << (8U * i);
     }
-
-    *out = word;
     return 1;
-}
-
-static int iap_read_dword(uint32_t *lo, uint32_t *hi)
-{
-    return iap_read_word(lo) && iap_read_word(hi);
 }
 
 static void iap_nak(fw_status_t status)
@@ -202,13 +195,13 @@ static int iap_erase_fw(void)
     return 1;
 }
 
-static int iap_program_dword(uintptr_t addr, uint32_t lo, uint32_t hi)
+static int iap_program_granule(uintptr_t addr, const uint8_t *buf)
 {
     if ((addr < (uintptr_t)FW_BASE) ||
-        (addr + 8U) > ((uintptr_t)FW_BASE + FW_SIZE)) {
+        (addr + FLASH_PROGRAM_SIZE) > ((uintptr_t)FW_BASE + FW_SIZE)) {
         return 0;
     }
-    return flash_program_dword((uint32_t)addr, lo, hi);
+    return flash_program((uint32_t)addr, buf);
 }
 
 fw_status_t iap_update(int slot_ok)
@@ -253,14 +246,13 @@ fw_status_t iap_update(int slot_ok)
     (void)usart_flush(0U);
 
     /* Receive new firmware and write it to flash. */
-    for (uint32_t offset = 0U; offset < FW_SIZE; offset += 8U) {
-        uint32_t lo;
-        uint32_t hi;
+    uint8_t granule[FLASH_PROGRAM_SIZE];
 
-        if (!iap_read_dword(&lo, &hi)) {
+    for (uint32_t offset = 0U; offset < FW_SIZE; offset += FLASH_PROGRAM_SIZE) {
+        if (!iap_read_granule(granule)) {
             return iap_fail(FW_ERR_TIMEOUT, 1);
         }
-        if (!iap_program_dword(FW_BASE + offset, lo, hi)) {
+        if (!iap_program_granule(FW_BASE + offset, granule)) {
             return iap_fail(FW_ERR_FLASH, 1);
         }
     }
@@ -288,8 +280,8 @@ int iap_erase_fw_for_test(void)
     return iap_erase_fw();
 }
 
-int iap_program_dword_for_test(uintptr_t addr, uint32_t lo, uint32_t hi)
+int iap_program_granule_for_test(uintptr_t addr, const uint8_t *buf)
 {
-    return iap_program_dword(addr, lo, hi);
+    return iap_program_granule(addr, buf);
 }
 #endif

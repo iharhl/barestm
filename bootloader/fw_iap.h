@@ -8,7 +8,7 @@
 #define IAP_LISTEN_MS 200U
 
 /*
- * Poll USART1 for the 4-byte enter magic.
+ * Poll the console UART for the 4-byte enter magic.
  * timeout_ms == 0 waits forever (recovery).
  * Returns 1 if the magic matched.
  */

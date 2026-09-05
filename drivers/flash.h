@@ -5,7 +5,6 @@
 
 #include "layout.h"
 
-#define FLASH_PAGE_SIZE  2048U
 #define FLASH_PAGE_COUNT (FLASH_SIZE / FLASH_PAGE_SIZE)
 
 /*
@@ -20,15 +19,21 @@ int flash_unlock(void);
 void flash_lock(void);
 
 /*
- * Erase one 2 KB flash page. page is a silicon page index
+ * Erase one FLASH_PAGE_SIZE flash page. page is a silicon page index
  * (0 .. FLASH_PAGE_COUNT-1). Returns 1 on success.
  */
 int flash_erase_page(uint32_t page);
 
 /*
- * Program one 64-bit flash word at an 8-byte-aligned address inside the
- * flash array. Returns 1 on success.
+ * Program one FLASH_PROGRAM_SIZE granule at a FLASH_PROGRAM_SIZE-aligned
+ * address inside the flash array. buf points to FLASH_PROGRAM_SIZE bytes.
+ * Returns 1 on success.
+ *
+ * Family-driver contract: a device pack with a different program granule
+ * implements flash_program() against its own FLASH_PROGRAM_SIZE (C0: 64-bit
+ * words, G0/L4: double words, F1: halfwords). The shared bootloader only
+ * calls this API, one granule per call.
  */
-int flash_program_dword(uint32_t addr, uint32_t lo, uint32_t hi);
+int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE]);
 
 #endif /* FLASH_H */

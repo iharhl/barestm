@@ -64,12 +64,12 @@ verify/jump (a crashing image can reset-loop).
 
 ## Protocol
 
-1. Host sends little-endian `FW_MAGIC` (`C011`) plus the 8-byte
-   NUL-padded footer version.
-2. If the version check passes, the bootloader erases the 28 KB
+1. Host sends little-endian `FW_MAGIC` (pack identity from `layout.h`)
+   plus the 8-byte NUL-padded footer version.
+2. If the version check passes, the bootloader erases the `FW_SIZE`
    firmware slot and sends ACKs `K`.
 3. Host sends exactly `FW_SIZE` bytes (a packaged image).
-4. The bootloader programs 64-bit flash words, then `main` verifies
+4. The bootloader programs `FLASH_PROGRAM_SIZE` granules, then `main` verifies
    the slot once. The second `K` means new firmware image is verified and we are about to jump.
 5. Failure is `N` plus a one-byte `fw_status_t`.
 
@@ -121,13 +121,14 @@ A reset or power loss during the transfer leaves no bootable application.
 sends 28 KB (~2.4 s at 115200), regardless of payload size.
 
 **No per-frame checksum.** The host streams raw bytes; the bootloader
-programs each 64-bit word as it arrives. There is no XMODEM-style
-framing (chunk header, per-frame CRC, ACK/NAK, resend one chunk).
+programs each `FLASH_PROGRAM_SIZE` granule as it arrives. There is no
+XMODEM-style framing (chunk header, per-frame CRC, ACK/NAK, resend
+one chunk).
 That keeps the IAP state machine small. Errors surface only at the
 final image CRC (or a flash status bit), so a dropped byte costs a
 full 28 KB retransmit.
 
-**Software bounds only.** `iap_erase_fw()` / `iap_program_dword()`
+**Software bounds only.** `iap_erase_fw()` / `iap_program_granule()`
 in [`bootloader/fw_iap.c`](../bootloader/fw_iap.c) reject pages below
 `FLASH_FW_PAGE0` and addresses outside `[FW_BASE, FW_BASE+FW_SIZE)`.
 The bootloader pages are not write protected by option bytes (WRP).

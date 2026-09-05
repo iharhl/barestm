@@ -12,6 +12,9 @@ extern uint32_t flash_host_sr_or;
     (FLASH_SR_OPERR | FLASH_SR_PROGERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR | \
      FLASH_SR_SIZERR | FLASH_SR_PGSERR)
 
+/* This driver is the C0 family implementation of the granule contract. */
+_Static_assert(FLASH_PROGRAM_SIZE == 8U, "C0 flash programs 64-bit words");
+
 /* Software hang guard for flash wait. */
 #define FLASH_WAIT_SPINS 1000000U
 
@@ -101,16 +104,23 @@ int flash_erase_page(uint32_t page)
     return 1;
 }
 
-int flash_program_dword(uint32_t addr, uint32_t lo, uint32_t hi)
+int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
 {
-    if ((addr < FLASH_BASE) || (addr + 8U) > (FLASH_BASE + FLASH_SIZE) ||
-        (addr & 0x07U) != 0U) {
+    if ((addr < FLASH_BASE) ||
+        (addr + FLASH_PROGRAM_SIZE) > (FLASH_BASE + FLASH_SIZE) ||
+        (addr % FLASH_PROGRAM_SIZE) != 0U) {
         return 0;
     }
 
     if ((FLASH_CR & FLASH_CR_LOCK) != 0U) {
         return 0;
     }
+
+    /* Assemble the 64-bit word; no alignment assumptions on buf. */
+    uint32_t lo = (uint32_t)buf[0] | (uint32_t)buf[1] << 8 |
+                  (uint32_t)buf[2] << 16 | (uint32_t)buf[3] << 24;
+    uint32_t hi = (uint32_t)buf[4] | (uint32_t)buf[5] << 8 |
+                  (uint32_t)buf[6] << 16 | (uint32_t)buf[7] << 24;
 
     /* RM0490 Rev6 p.63: steps 1-3. */
     flash_clear_errors();

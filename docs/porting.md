@@ -19,24 +19,30 @@ files with an F4/G0 pack unless the reference manual matches.
    - `barestm::compile_options`
 4. Headers:
    - `device.h` - includes `layout.h` + the register map; defines
-     `STM32_VECTOR_COUNT` / `STM32_VECTOR_TABLE_SIZE` (must match
-     `SIZEOF(.isr_vector)` in `linker/ivt.ld`)
-   - `layout.h` - flash/RAM/bootloader/footer/crash-dump constants
+     `STM32_IRQ_COUNT` / `STM32_VECTOR_COUNT` /
+     `STM32_VECTOR_TABLE_SIZE` (must match `SIZEOF(.isr_vector)` in
+     `linker/ivt.ld`)
+   - `layout.h` - flash/RAM/bootloader/footer/crash-dump constants,
+     `FW_MAGIC`, `FLASH_PAGE_SIZE`, `FLASH_PROGRAM_SIZE`
    - register map (whatever the drivers need)
 5. `vectors.c` - weak IRQ aliases and the `.isr_vector` table. Unused
    slots that the RM marks as reserved should be hard-zero.
 6. Linker:
-   - `linker/handoff.ld` / `linker/direct.ld` - MEMORY only, then
-     `INCLUDE sections.ld` and `INCLUDE ivt.ld`
+   - `linker/handoff.ld` / `linker/direct.ld` / `linker/bootloader.ld` -
+     MEMORY only, then `INCLUDE sections.ld` and `INCLUDE ivt.ld`
    - `linker/ivt.ld` — VTOR alignment and `SIZEOF(.isr_vector)`
 7. Console UART pins stay in `usart_console_init` (C011: PA0/PA1), not in
    the register map. If the USART programming model differs, add
    `drivers/<family>/` and select it from the pack; do not share C0
    `usart.c`.
-8. Footer magic in `bootloader/fw_footer.h` / `tools/footer.py` if IAP
-   must reject images built for a different part.
+8. `layout.h` / `tools/layout.py` must set `FW_MAGIC` for this part.
+   IAP rejects images whose footer magic does not match.
 9. If FLASH/RCC differ from C0, add `drivers/<family>/` and select it
-   from the device pack. C0 drivers stay as they are for C011.
+   from the device pack. C0 drivers stay as they are for C011. The flash
+   driver implements `flash_program()` for the pack's
+   `FLASH_PROGRAM_SIZE` (C0: 64-bit words, G0/L4: double words, F1:
+   halfwords); the shared bootloader (`fw_iap.c`) reads and programs
+   exactly one granule per call and is granule-agnostic.
 10. Host tests: point `DEVICE_DIR` at the new pack (or parameterize it).
     Integration tests that encode reserved IRQ holes stay next to that
     pack's facts.
@@ -46,9 +52,14 @@ files with an F4/G0 pack unless the reference manual matches.
 Core files (`isr_reset`, CRT, crash dump, malloc, `sections.ld`) should
 not name a part. The pack implements a core interface (`ivt_entry_t` stays
 in `startup.h`; vector count and the IRQ table live in the pack).
-Cortex-M3/M4 also need a wider NVIC loop in `fw_jump.c`. A v7-M / v8-M
-Mainline pack must define `SCB_CFSR`, `SCB_HFSR`, `SCB_MMFAR`, and
-`SCB_BFAR`; capture already reads them under the arch `#if`.
+`fw_jump()` clears NVIC from `STM32_IRQ_COUNT`; the pack's register map
+must expose `NVIC_ICER` / `NVIC_ICPR` as indexable, contiguous 32-bit
+word arrays covering that many interrupts (ARMv6-M: 1 word; v7-M:
+8 words, contiguous ICER0-7 / ICPR0-7). A v7-M / v8-M Mainline
+pack must add FPU / BASEPRI / MPU teardown in `fw_jump.c` (CMake refuses
+`STM32_CPU` other than `cortex-m0plus` until those extras exist) and
+define `SCB_CFSR`, `SCB_HFSR`, `SCB_MMFAR`, and `SCB_BFAR`; capture
+already reads them under the arch `#if`.
 
 Improvement: update `system_halt()` to trigger `bkpt` if adding v7-M / v8-M
 Mainline (these have software-visible DHCSR); ARMv6-M and v8-M Baseline
@@ -68,9 +79,8 @@ only C011 exists.
    `BL_SIZE`, footer, and crash-dump reserve are bootloader product policy
    and may stay shared. Split `layout.h` only when a new part needs a
    different handoff (not a different 4 KB copy of the same policy).
-3. **Footer magic in the pack.** Move `FW_MAGIC` out of
-   `bootloader/fw_footer.h` into the device pack (and keep the C/Python
-   contract). A pack that forgets to change `"C011"` will accept foreign
+3. **Footer magic in the pack.** `FW_MAGIC` lives in `layout.h` /
+   `tools/layout.py`. A pack that reuses `"C011"` will accept C011
    images. Do not compare the magic integer to the CMake `STM32_DEVICE`
    string.
 4. **Host tests.** Parameterize `DEVICE_DIR` in `tests/CMakeLists.txt` and

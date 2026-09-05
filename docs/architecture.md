@@ -81,7 +81,9 @@ SRAM (6 KB):
 ```
 
 Every MEMORY map that defines RAM starts at `0x20000080` so `.data`/`.bss`
-never touch the dump. Constants: [device/stm32c011xx/layout.h](../device/stm32c011xx/layout.h)
+never touch the dump. Bootloader, handoff, and direct-reset MEMORY maps
+live in the device pack (`linker/bootloader.ld`, `handoff.ld`,
+`direct.ld`). Constants: [device/stm32c011xx/layout.h](../device/stm32c011xx/layout.h)
 and [tools/layout.py](../tools/layout.py). Allocator: [malloc.md](malloc.md).
 
 Direct-reset (`barestm::firmware_direct`) uses the full 32 KB at `0x08000000`
@@ -127,8 +129,7 @@ cmake/size_report.sh build/release/bootloader/bootloader.elf \
    firmware reset handler.
 4. Firmware `isr_reset` runs the same CRT against the handoff MEMORY map.
 
-IAP and diagnostics: [iap.md](iap.md). Footer magic for C011 images is ASCII
-`"C011"` (device identity, not a global STM32 magic).
+IAP and diagnostics: [iap.md](iap.md).
 
 ## Optional preemptive kernel
 

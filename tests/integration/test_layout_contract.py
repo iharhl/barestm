@@ -27,6 +27,9 @@ PY_VALUES = {
     "CRASH_DUMP_SIZE": py_layout.CRASH_DUMP_SIZE,
     "CRASH_DUMP_END": py_layout.CRASH_DUMP_END,
     "CRASH_DUMP_RAM_END": py_layout.CRASH_DUMP_RAM_END,
+    "FW_MAGIC": py_layout.FW_MAGIC,
+    "FLASH_PAGE_SIZE": py_layout.FLASH_PAGE_SIZE,
+    "FLASH_PROGRAM_SIZE": py_layout.FLASH_PROGRAM_SIZE,
 }
 
 _CMAKE_SET = re.compile(
@@ -107,7 +110,7 @@ def test_layout_matches_linker_memory() -> None:
     assert direct["FLASH"] == (c_values["FLASH_BASE"], c_values["FLASH_SIZE"])
     assert direct["RAM"] == ram
 
-    bootloader = _ld_memory(REPO_ROOT / "bootloader" / "linker.ld")
+    bootloader = _ld_memory(DEVICE_DIR / "linker" / "bootloader.ld")
     assert bootloader["FLASH"] == (c_values["BL_BASE"], c_values["BL_SIZE"])
     assert bootloader["RAM"] == ram
 

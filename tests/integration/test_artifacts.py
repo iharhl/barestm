@@ -50,7 +50,7 @@ def test_fw_total_size(fw_bin: bytes) -> None:
     assert len(fw_bin) == FW_SIZE
 
 def test_footer_magic(fw_bin: bytes) -> None:
-    assert _footer_u32(fw_bin, 0) == footer.MAGIC
+    assert _footer_u32(fw_bin, 0) == footer.FW_MAGIC
 
 def test_footer_image_size_bounds(fw_bin: bytes) -> None:
     assert VECTOR_TABLE_SIZE + 2 <= _footer_u32(fw_bin, 4) <= FW_IMAGE_MAX
