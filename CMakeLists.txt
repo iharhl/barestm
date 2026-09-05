@@ -43,6 +43,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/target.cmake)
 
 add_subdirectory(drivers)
 add_subdirectory(core)
+add_subdirectory(rtos)
 
 # FetchContent / add_subdirectory: library-only unless the consumer opts in.
 # This repo as CMake root always builds the bootloader.
@@ -117,6 +118,7 @@ add_subdirectory(bootloader)
 add_subdirectory(tests/stub_fw)
 add_subdirectory(example/direct_fw)
 add_subdirectory(example/custom_fw)
+add_subdirectory(example/rtos_preempt)
 
 # ------------------------------------------------------------------------------
 # Integration tests (CTest): verify the built binary artifacts.

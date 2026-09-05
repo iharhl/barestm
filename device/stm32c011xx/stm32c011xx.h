@@ -190,75 +190,87 @@
 #define USART_CR1_UE (1U << 0)
 #define USART_CR1_RE (1U << 2)
 #define USART_CR1_TE (1U << 3)
-#define USART_CR1_RXNEIE      (1U << 5)
-#define USART_CR1_FIFOEN      (1U << 29)
+#define USART_CR1_RXNEIE         (1U << 5)
+#define USART_CR1_FIFOEN         (1U << 29)
 
 /* USART_ISR status bits. */
-#define USART_ISR_PE          (1U << 0)
-#define USART_ISR_FE          (1U << 1)
-#define USART_ISR_NE          (1U << 2)
-#define USART_ISR_ORE         (1U << 3)
-#define USART_ISR_RXNE        (1U << 5)
-#define USART_ISR_TC          (1U << 6)
-#define USART_ISR_TXE         (1U << 7)
+#define USART_ISR_PE             (1U << 0)
+#define USART_ISR_FE             (1U << 1)
+#define USART_ISR_NE             (1U << 2)
+#define USART_ISR_ORE            (1U << 3)
+#define USART_ISR_RXNE           (1U << 5)
+#define USART_ISR_TC             (1U << 6)
+#define USART_ISR_TXE            (1U << 7)
 
 /* USART_ICR write-one-to-clear bits. */
-#define USART_ICR_PECF        (1U << 0)
-#define USART_ICR_FECF        (1U << 1)
-#define USART_ICR_NECF        (1U << 2)
-#define USART_ICR_ORECF       (1U << 3)
-#define USART_ICR_TCCF        (1U << 6)
+#define USART_ICR_PECF           (1U << 0)
+#define USART_ICR_FECF           (1U << 1)
+#define USART_ICR_NECF           (1U << 2)
+#define USART_ICR_ORECF          (1U << 3)
+#define USART_ICR_TCCF           (1U << 6)
 
 /* ------------------------------------------------------------------ */
 /*  EXTI                                                              */
 /* ------------------------------------------------------------------ */
-#define EXTI_BASE             (PERIPH_BASE + 0x00021800U)
-#define EXTI_RTSR1            (*(volatile uint32_t *)(EXTI_BASE + 0x00U))
-#define EXTI_FTSR1            (*(volatile uint32_t *)(EXTI_BASE + 0x04U))
-#define EXTI_SWIER1           (*(volatile uint32_t *)(EXTI_BASE + 0x08U))
-#define EXTI_RPR1             (*(volatile uint32_t *)(EXTI_BASE + 0x0CU))
-#define EXTI_FPR1             (*(volatile uint32_t *)(EXTI_BASE + 0x10U))
-#define EXTI_EXTICR1          (*(volatile uint32_t *)(EXTI_BASE + 0x60U))
-#define EXTI_IMR1             (*(volatile uint32_t *)(EXTI_BASE + 0x80U))
+#define EXTI_BASE                (PERIPH_BASE + 0x00021800U)
+#define EXTI_RTSR1               (*(volatile uint32_t *)(EXTI_BASE + 0x00U))
+#define EXTI_FTSR1               (*(volatile uint32_t *)(EXTI_BASE + 0x04U))
+#define EXTI_SWIER1              (*(volatile uint32_t *)(EXTI_BASE + 0x08U))
+#define EXTI_RPR1                (*(volatile uint32_t *)(EXTI_BASE + 0x0CU))
+#define EXTI_FPR1                (*(volatile uint32_t *)(EXTI_BASE + 0x10U))
+#define EXTI_EXTICR1             (*(volatile uint32_t *)(EXTI_BASE + 0x60U))
+#define EXTI_IMR1                (*(volatile uint32_t *)(EXTI_BASE + 0x80U))
 
 /* ------------------------------------------------------------------ */
 /*  NVIC - Nested Vectored Interrupt Controller                       */
 /* ------------------------------------------------------------------ */
 /* The M0+ has 1 word per function (ISER/ICER/ISPR/ICPR, covering all
    32 IRQ lines 0-31 in a single 32-bit register) and 8 IPR registers. */
-#define NVIC_ISER             ((volatile uint32_t *)(NVIC_BASE + 0x000))
-#define NVIC_ICER             ((volatile uint32_t *)(NVIC_BASE + 0x080))
-#define NVIC_ISPR             ((volatile uint32_t *)(NVIC_BASE + 0x100))
-#define NVIC_ICPR             ((volatile uint32_t *)(NVIC_BASE + 0x180))
+#define NVIC_ISER                ((volatile uint32_t *)(NVIC_BASE + 0x000))
+#define NVIC_ICER                ((volatile uint32_t *)(NVIC_BASE + 0x080))
+#define NVIC_ISPR                ((volatile uint32_t *)(NVIC_BASE + 0x100))
+#define NVIC_ICPR                ((volatile uint32_t *)(NVIC_BASE + 0x180))
 
-// TODO: revisit in RTOS branch
-// /* Device IRQ numbers. Match device/stm32c011xx/vectors.c. */
-// #define WWDG_IRQn                0U
-// #define RTC_IRQn                 2U
-// #define FLASH_IRQn               3U
-// #define RCC_IRQn                 4U
-// #define EXTI0_1_IRQn             5U
-// #define EXTI2_3_IRQn             6U
-// #define EXTI4_15_IRQn            7U
-// #define DMA1_CH1_IRQn            9U
-// #define DMA1_CH2_3_IRQn          10U
-// #define DMAMUX_IRQn              11U
-// #define ADC_IRQn                 12U
-// #define TIM1_BRK_UP_TRG_COM_IRQn 13U
-// #define TIM1_CC_IRQn             14U
-// #define TIM3_IRQn                16U
-// #define TIM14_IRQn               19U
-// #define TIM16_IRQn               21U
-// #define TIM17_IRQn               22U
-// #define I2C1_IRQn                23U
-// #define SPI1_IRQn                25U
-// #define USART1_IRQn              27U
-// #define USART2_IRQn              28U
+/* Device IRQ numbers: bit index in NVIC_ISER/ICER/ISPR/ICPR.
+ * Same order as IRQ0-IRQ31 in vectors.c. */
+#define WWDG_IRQn                0U
+#define RTC_IRQn                 2U
+#define FLASH_IRQn               3U
+#define RCC_IRQn                 4U
+#define EXTI0_1_IRQn             5U
+#define EXTI2_3_IRQn             6U
+#define EXTI4_15_IRQn            7U
+#define DMA1_CH1_IRQn            9U
+#define DMA1_CH2_3_IRQn          10U
+#define DMAMUX_IRQn              11U
+#define ADC_IRQn                 12U
+#define TIM1_BRK_UP_TRG_COM_IRQn 13U
+#define TIM1_CC_IRQn             14U
+#define TIM3_IRQn                16U
+#define TIM14_IRQn               19U
+#define TIM16_IRQn               21U
+#define TIM17_IRQn               22U
+#define I2C1_IRQn                23U
+#define SPI1_IRQn                25U
+#define USART1_IRQn              27U
+#define USART2_IRQn              28U
 
-// static inline void nvic_enable_irq(uint32_t irqn)
-// {
-//     NVIC_ISER[0] = (1U << irqn);
-// }
+/* Arm device IRQ so the NVIC can take it. */
+static inline void nvic_enable_irq(uint32_t irqn)
+{
+    NVIC_ISER[0] = (1U << irqn);
+}
+
+/* Stop the NVIC taking this device IRQ. */
+static inline void nvic_disable_irq(uint32_t irqn)
+{
+    NVIC_ICER[0] = (1U << irqn);
+    /* DSB waits until the ICER write reaches the NVIC. ISB drops
+     * already-fetched instructions that sampled the line as enabled,
+     * so this IRQ cannot preempt after this method returns. */
+    __asm__ volatile("dsb" ::: "memory");
+    __asm__ volatile("isb" ::: "memory");
+}
 
 /* ------------------------------------------------------------------ */
 /*  SCB - System Control Block                                        */
@@ -266,10 +278,15 @@
 #define SCB_VTOR              (*(volatile uint32_t *)(SCB_BASE + 0xD08))
 #define SCB_ICSR              (*(volatile uint32_t *)(SCB_BASE + 0xD04))
 #define SCB_AIRCR             (*(volatile uint32_t *)(SCB_BASE + 0xD0C))
+#define SCB_SHPR              ((volatile uint32_t *)(SCB_BASE + 0xD1C))
+#define SCB_SHPR2             (*(volatile uint32_t *)(SCB_BASE + 0xD1C))
+#define SCB_SHPR3             (*(volatile uint32_t *)(SCB_BASE + 0xD20))
 
 #define SCB_ICSR_PENDSTCLR    (1U << 25) /* Clear SysTick pending */
 #define SCB_ICSR_PENDSVCLR    (1U << 27) /* Clear PendSV pending  */
-#define SCB_AIRCR_VECTKEY     (0x5FAU << 16)
+#define SCB_ICSR_PENDSVSET    (1U << 28) /* Set PendSV pending    */
+
+#define SCB_AIRCR_VECTKEY     (0x05FAU << 16)
 #define SCB_AIRCR_SYSRESETREQ (1U << 2)
 
 /* ------------------------------------------------------------------ */

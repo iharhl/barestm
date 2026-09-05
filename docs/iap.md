@@ -9,6 +9,9 @@ Enable with:
 -DBOOTLOADER_IAP_ENABLE=ON
 ```
 
+Release (`-Os`) IAP bootloader is 2656 B of the 4 KB slot. Other images:
+[architecture.md](architecture.md#image-sizes-stm32c011f6).
+
 ## Wiring and clock
 
 - USART1 on PA0 (TX) / PA1 (RX), 115200 8N1, same BRR as the

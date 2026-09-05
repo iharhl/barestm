@@ -30,10 +30,10 @@ RAM layout (simplified):
   after `.noinit`.
 - `_estack` is the top of RAM (initial MSP).
 - The allocator treats the usable heap as
-  `[_sheap, _estack - MALLOC_STACK_MARGIN)`.
-- Default margin is **256 bytes** (`MALLOC_STACK_MARGIN`).
-  There is **no** hardware stack/heap collision check - if the stack grows
-  into the heap, corruption is silent until something faults.
+  `[_sheap, _estack - STACK_MARGIN)`.
+- Default margin is **256 bytes** (`STACK_MARGIN`).
+  There is **no** hardware stack/heap collision check at runtime - if the
+  stack grows into the heap, corruption is silent until something faults.
 
 Init (`heap_init`) runs on the first `malloc` (including via `calloc` or
 `realloc(NULL, ...)`) and carves **one** free block covering that whole range.
@@ -245,7 +245,7 @@ size (`block_size_sane`) before the used bit, so a coalesced-away header
 is treated as corruption rather than a quiet double-free. An in-heap
 already-free block (double-free / already-freed `realloc`) also halts.
 Pointers outside the heap stay silent. Failure calls
-`heap_corruption()` -> `system_halt()` so a debugger can inspect SRAM
+`system_halt()` so a debugger can inspect SRAM
 (including the reserved crash-dump region).
 
 ## Testing notes

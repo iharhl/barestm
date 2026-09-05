@@ -15,6 +15,14 @@ static const struct {
     { "r0=", DUMP_WORD(frame) + 0U },   { "r1=", DUMP_WORD(frame) + 1U },
     { "r2=", DUMP_WORD(frame) + 2U },   { "r3=", DUMP_WORD(frame) + 3U },
     { "r12=", DUMP_WORD(frame) + 4U },  { "xpsr=", DUMP_WORD(frame) + 7U },
+    { "aux=", DUMP_WORD(aux) },         { "cfsr=", DUMP_WORD(cfsr) },
+    { "hfsr=", DUMP_WORD(hfsr) },       { "mmfar=", DUMP_WORD(mmfar) },
+    { "bfar=", DUMP_WORD(bfar) },       { "r4=", DUMP_WORD(callee) + 0U },
+    { "r5=", DUMP_WORD(callee) + 1U },  { "r6=", DUMP_WORD(callee) + 2U },
+    { "r7=", DUMP_WORD(callee) + 3U },  { "r8=", DUMP_WORD(callee) + 4U },
+    { "r9=", DUMP_WORD(callee) + 5U },  { "r10=", DUMP_WORD(callee) + 6U },
+    { "r11=", DUMP_WORD(callee) + 7U }, { "msp=", DUMP_WORD(msp) },
+    { "psp=", DUMP_WORD(psp) },         { "icsr=", DUMP_WORD(icsr) },
 };
 
 int crash_dump_uart_report(const volatile crash_dump_t *dump)

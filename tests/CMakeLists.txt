@@ -44,6 +44,8 @@ set(DEVICE_DIR ${PROJECT_ROOT}/device/stm32c011xx)
 set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
 set(TEST_SANITIZERS -fsanitize=address,undefined -fno-omit-frame-pointer)
 
+add_compile_definitions(HOST_TESTS=1)
+
 enable_testing()
 
 # ------------------------------------------------------------------------------
@@ -181,7 +183,7 @@ target_include_directories(malloc_test PRIVATE
 )
 target_compile_definitions(malloc_test PRIVATE
     MALLOC_HOST_TEST=1
-    MALLOC_STACK_MARGIN=64U
+    STACK_MARGIN=64U
 )
 target_compile_options(malloc_test PRIVATE
     ${TEST_WARNINGS}
@@ -196,3 +198,27 @@ target_link_options(malloc_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(malloc_test PRIVATE unity)
 
 add_test(NAME malloc COMMAND malloc_test)
+
+# ------------------------------------------------------------------------------
+# Preemptive RTOS scheduler tests (portable core, stubbed ARM port).
+# ------------------------------------------------------------------------------
+add_executable(rtos_test
+    unit/rtos_test.c
+)
+target_include_directories(rtos_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
+    ${PROJECT_ROOT}/rtos
+    ${CORE_DIR}
+    ${DEVICE_DIR}
+)
+target_compile_definitions(rtos_test PRIVATE
+    RTOS_HOST_TEST=1
+    BARESTM_HAS_RTOS=1
+    RTOS_TASK_MAX=16
+    RTOS_TICK_HZ=1000
+)
+target_compile_options(rtos_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(rtos_test PRIVATE ${TEST_SANITIZERS})
+target_link_libraries(rtos_test PRIVATE unity)
+
+add_test(NAME rtos COMMAND rtos_test)

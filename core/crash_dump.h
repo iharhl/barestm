@@ -4,51 +4,104 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "compiler.h"
 #include "layout.h"
 
 /*
- * Crash-capture record: one fixed 64-byte record at the bottom of SRAM.
+ * Crash-capture record: one fixed 128-byte record at the bottom of SRAM.
  */
 
-#define CRASH_DUMP_FRAME_SIZE    32U
+#define CRASH_DUMP_FRAME_SIZE          32U
+#define CRASH_DUMP_CPU_WORDS           10U /* r4-r11, msp, psp */
+
+/* Integer offsets for the naked entry path. */
+#define CRASH_DUMP_OFFSET_FAULT_TYPE   8
+#define CRASH_DUMP_OFFSET_EXC_RETURN   12
+#define CRASH_DUMP_OFFSET_FAULT_SP     16
+#define CRASH_DUMP_OFFSET_FRAME        20
+#define CRASH_DUMP_OFFSET_FRAME_STATUS 52
+#define CRASH_DUMP_OFFSET_CALLEE       80
+#define CRASH_DUMP_OFFSET_MSP          112
+#define CRASH_DUMP_OFFSET_PSP          116
 
 /* 0x31504D44 = ASCII "DMP1" as a little-endian 32-bit value. */
-#define CRASH_DUMP_MAGIC         0x31504D44U
+#define CRASH_DUMP_MAGIC               0x31504D44U
 
 /* 0x31504149 = ASCII "IAP1" - sticky IAP request. */
-#define IAP_REQUEST_MAGIC        0x31504149U
+#define IAP_REQUEST_MAGIC              0x31504149U
 
 /* fault_type values written by the capture entry points. */
-#define CRASH_FAULT_HARDFAULT    1U
-#define CRASH_FAULT_NMI          2U
+#define CRASH_FAULT_HARDFAULT          1U
+#define CRASH_FAULT_NMI                2U
+#define CRASH_FAULT_DEADLINE           3U
 
 /* Values in the spare frame-status word. */
-#define CRASH_DUMP_FRAME_INVALID 0U
-#define CRASH_DUMP_FRAME_VALID   1U
+#define CRASH_DUMP_FRAME_INVALID       0U
+#define CRASH_DUMP_FRAME_VALID         1U
 
 typedef struct {
-    uint32_t magic;        /* validity/commit marker          */
-    uint32_t timestamp;    /* 0 until a time source exists    */
-    uint32_t fault_type;   /* CRASH_FAULT_*                   */
-    uint32_t exc_return;   /* EXC_RETURN                      */
-    uint32_t fault_sp;     /* stacked frame base              */
-    uint32_t frame[8];     /* r0,r1,r2,r3,r12,lr,pc,xpsr      */
-    uint32_t frame_status; /* CRASH_DUMP_FRAME_*              */
-    uint32_t iap_request;  /* IAP_REQUEST_MAGIC or 0          */
-    uint32_t reserved;     /* reserved (=0)                   */
+    uint32_t magic;        /* validity/commit marker            */
+    uint32_t timestamp;    /* 0 until a time source exists      */
+    uint32_t fault_type;   /* CRASH_FAULT_*                     */
+    uint32_t exc_return;   /* EXC_RETURN                        */
+    uint32_t fault_sp;     /* stacked frame base                */
+    uint32_t frame[8];     /* r0,r1,r2,r3,r12,lr,pc,xpsr        */
+    uint32_t frame_status; /* CRASH_DUMP_FRAME_*                */
+    uint32_t iap_request;  /* IAP_REQUEST_MAGIC or 0            */
+    uint32_t aux;          /* 0, or TCB on deadline miss        */
+    uint32_t cfsr;         /* v7-M/v8-M Mainline CFSR; else 0   */
+    uint32_t hfsr;         /* v7-M/v8-M Mainline HFSR; else 0   */
+    uint32_t mmfar;        /* v7-M/v8-M Mainline MMFAR; else 0  */
+    uint32_t bfar;         /* v7-M/v8-M Mainline BFAR; else 0   */
+    uint32_t callee[8];    /* r4-r11 at fault entry             */
+    uint32_t msp;          /* MSP before safe-stack switch      */
+    uint32_t psp;          /* PSP at fault entry                */
+    uint32_t icsr;         /* SCB ICSR                          */
+    uint32_t reserved;     /* padding to CRASH_DUMP_SIZE        */
 } crash_dump_t;
 
 _Static_assert(sizeof(crash_dump_t) == CRASH_DUMP_SIZE,
                "crash_dump_t must occupy the complete reserved region");
+_Static_assert(offsetof(crash_dump_t, fault_type) ==
+                   CRASH_DUMP_OFFSET_FAULT_TYPE,
+               "fault_type offset must match crash entry assembly");
+_Static_assert(offsetof(crash_dump_t, exc_return) ==
+                   CRASH_DUMP_OFFSET_EXC_RETURN,
+               "exc_return offset must match crash entry assembly");
+_Static_assert(offsetof(crash_dump_t, fault_sp) == CRASH_DUMP_OFFSET_FAULT_SP,
+               "fault_sp offset must match crash entry assembly");
+_Static_assert(offsetof(crash_dump_t, frame) == CRASH_DUMP_OFFSET_FRAME,
+               "frame offset must match crash entry assembly");
+_Static_assert(offsetof(crash_dump_t, frame_status) ==
+                   CRASH_DUMP_OFFSET_FRAME_STATUS,
+               "frame_status offset must match crash entry assembly");
+_Static_assert(offsetof(crash_dump_t, callee) == CRASH_DUMP_OFFSET_CALLEE,
+               "callee offset must match crash entry assembly");
+_Static_assert(offsetof(crash_dump_t, msp) == CRASH_DUMP_OFFSET_MSP,
+               "msp offset must match crash entry assembly");
+_Static_assert(offsetof(crash_dump_t, psp) == CRASH_DUMP_OFFSET_PSP,
+               "psp offset must match crash entry assembly");
 
-/* Guard for host tests which can return from the stubbed functions */
-#ifndef CRASH_DUMP_NORETURN
-#define CRASH_DUMP_NORETURN __attribute__((__noreturn__))
-#endif
-
+/*
+ * Copy the stacked frame and CPU regs into the dump, then write SCB/magic
+ * and halt. Deadline miss and host tests call this.
+ * cpu is CRASH_DUMP_CPU_WORDS (r4-r11, msp, psp), or 0 if none.
+ */
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
-                        uint32_t fault_type) CRASH_DUMP_NORETURN;
+                        uint32_t fault_type,
+                        uint32_t aux,
+                        const uint32_t *cpu) NORETURN;
+
+/*
+ * Write SCB, magic, optional UART, then halt. Caller must already have
+ * copied the stacked frame into dump->frame. HardFault does that copy
+ * first: the frame sits just under _estack, so MSP is switched there
+ * only after the copy.
+ */
+void crash_dump_capture_staged(uint32_t exc_return,
+                               uint32_t fault_type,
+                               uint32_t aux) NORETURN;
 
 /* Committed dump is present at CRASH_DUMP_BASE. */
 int crash_dump_present(void);
@@ -63,7 +116,7 @@ int crash_dump_iap_requested(void);
 void crash_dump_clear_iap_request(void);
 
 /* Reqeust IAP and reset the system. */
-void crash_dump_request_iap(void) CRASH_DUMP_NORETURN;
+void crash_dump_request_iap(void) NORETURN;
 
 #if CRASH_DUMP_UART_ENABLE
 /* Transmit one complete record. */
@@ -72,7 +125,7 @@ int crash_dump_uart_report(const volatile crash_dump_t *dump);
 
 static inline int crash_dump_frame_address_valid(uintptr_t frame_address)
 {
-    return (frame_address & 0x07U) == 0U && frame_address >= CRASH_DUMP_END &&
+    return frame_address >= CRASH_DUMP_END &&
            frame_address <= CRASH_DUMP_RAM_END - CRASH_DUMP_FRAME_SIZE;
 }
 

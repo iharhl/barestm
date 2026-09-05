@@ -67,7 +67,7 @@ barestm_target_image(app LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker.ld)
 ```
 
 The custom script must `INCLUDE sections.ld` (and, for C011, `INCLUDE ivt.ld`).
-RAM origin is `0x20000040` so the 64-byte crash dump at SRAM base is never
+RAM origin is `0x20000080` so the 128-byte crash dump at SRAM base is never
 part of `.data`/`.bss`. See [example/custom_fw/linker.ld](../example/custom_fw/linker.ld).
 
 ## FetchContent
@@ -110,6 +110,7 @@ Until tagged releases exist, pin `GIT_TAG` to `master`.
 | `barestm::firmware` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |
 | `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
+| `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem). **Not** with `malloc` |
 | `barestm::drivers` | USART, RCC, FLASH, CRC |
 
 `barestm_target_image(<name> [LINKER_SCRIPT ...] [FOOTER] [PAD_TO ...] [DISASM] [SIZE_REPORT ...])`
@@ -190,7 +191,9 @@ Set before FetchContent / `add_subdirectory`.
 | `STARTUP_USART_BAUD_RATE` | 115200 | With `SYSTEM_CORE_CLOCK_HZ`, precomputes BRR |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `STARTUP_USART_POLL_LIMIT` | 100000 | UART poll budget |
-| `MALLOC_STACK_MARGIN` | 256 | Heap/stack gap ([malloc.md](malloc.md)) |
+| `STACK_MARGIN` | 256 | Bytes below `_estack` for MSP; heap ends at the same gap ([malloc.md](malloc.md), [rtos.md](rtos.md)) |
+| `RTOS_TASK_MAX` | 16 | User tasks for `barestm::rtos_preempt` (1..16; idle is extra) |
+| `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `BOOTLOADER_IAP_ENABLE` | OFF | UART firmware update |
 | `BOOTLOADER_DEBUG_LOG_ENABLE` | OFF | Short `BL: ...` log strings |
 
@@ -200,9 +203,10 @@ That option is ignored unless this repo is the CMake root.
 ## Headers
 
 Public APIs: `"usart.h"`, `"flash.h"`, `"rcc.h"`, `"crc.h"`, `"malloc.h"`,
-`"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`. The register map is
-`"device.h"` (selected pack). Do not include a part name from application
-code unless you are extending that pack.
+`"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`, `"rtos_task.h"` /
+`"rtos_sem.h"` / `"rtos_mutex.h"` / `"rtos_miss.h"` / `"rtos_crit.h"`.
+The register map is `"device.h"` (selected pack). Do not include a part
+name from application code unless you are extending that pack.
 
 USART: `usart_console_init` / `usart_console_deinit` are this package's
 IAP / crash-dump / debug UART (USART1 on PA0/PA1). `usart_8n1_poll_enable`

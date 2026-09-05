@@ -16,7 +16,9 @@ part is a new directory under `device/`. See [docs/porting.md](docs/porting.md).
 | Bootloader handoff | `barestm::firmware` (+ opt-in bootloader) | 4 KB bootloader @ `0x08000000`, firmware @ `0x08001000` with a CRC footer |
 | Custom layout | `barestm::startup` | Your `MEMORY` map; must `INCLUDE sections.ld` and `INCLUDE ivt.ld` |
 
-Opt-in: `barestm::malloc`, `barestm::drivers`.
+Opt-in: `barestm::malloc`, `barestm::rtos_preempt`, `barestm::drivers`.
+Do not link malloc and the RTOS in the same image. RTOS details:
+[docs/rtos.md](docs/rtos.md).
 
 How to wire this from another repo: [docs/consume.md](docs/consume.md).
 Memory map, reset/handoff, and layers: [docs/architecture.md](docs/architecture.md).
@@ -61,7 +63,7 @@ extension pick it up automatically.
 
 ```bash
 clang-format -i path/to/file.c
-find bootloader core device drivers example tests rtos \( -name '*.c' -o -name '*.h' \) \
+find bootloader core device drivers example rtos tests \( -name '*.c' -o -name '*.h' \) \
   | xargs clang-format -i
 ```
 
@@ -103,11 +105,11 @@ cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag
 - `CRASH_DUMP_UART_ENABLE` - labeled hex crash dump on USART1 (PA0 TX).
 - `BOOTLOADER_DEBUG_LOG_ENABLE` - short `BL: ...` strings on USART1.
 
-With both on, the debug bootloader is ~2 KB / 4 KB flash (`build/debug-diag`);
-release with diagnostics ~2.1 KB. After a dump the bootloader always clears
-the SRAM magic (so the next reset is a fresh boot) and continues to
-verify/jump. UART is only the report path; it does not control whether
-magic is kept.
+Flash/SRAM of the bootloader (plain, debug log, USART update) and the
+malloc / RTOS example images: [docs/architecture.md](docs/architecture.md#image-sizes-stm32c011f6).
+After a dump the bootloader always clears the SRAM magic (so the next
+reset is a fresh boot) and continues to verify/jump. UART is only the
+report path; it does not control whether magic is kept.
 
 ### Tools
 

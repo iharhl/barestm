@@ -8,7 +8,7 @@
 MEMORY
 {
     FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 32K
-    RAM   (rwx): ORIGIN = 0x20000040, LENGTH = 6K - 64
+    RAM   (rwx): ORIGIN = 0x20000080, LENGTH = 6K - 128
 }
 
 INCLUDE sections.ld

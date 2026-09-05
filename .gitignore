@@ -1,20 +1,12 @@
-.cache*
-.DS_Store*
-.idea*
+.DS_Store
+.*/
+!.vscode/
+!.github/
+
 __pycache__/
-
 build/
-
-compile_commands.json
-
-.venv/
-.pytest_cache/
 *.egg-info/
 
-*.md
-!README.md
-!tools/README.md
-!example/README.md
-!docs/*.md
-
 docs/*.pdf
+
+compile_commands.json

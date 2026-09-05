@@ -3,6 +3,7 @@ Integration tests for the build artifacts.
 """
 
 import struct
+
 from intelhex import IntelHex
 from tools import crc, footer
 from tools.layout import *
@@ -192,3 +193,35 @@ def test_bootloader_ram_reserves_dump_region(bootloader_map: str) -> None:
 
 def test_fw_ram_reserves_dump_region(fw_map: str) -> None:
     _assert_dump_reserved(fw_map)
+
+
+def _flash_symbol_addrs(map_text: str, name: str) -> list[int]:
+    """Linked symbol addresses. Discarded sections stay at 0x00000000."""
+    addrs: list[int] = []
+    for line in map_text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0].startswith("0x") and parts[1] == name:
+            addr = int(parts[0], 16)
+            if addr != 0:
+                addrs.append(addr)
+    return addrs
+
+
+def _assert_crash_dump_entry_linked(map_text: str) -> None:
+    save = _flash_symbol_addrs(map_text, "crash_dump_save")
+    assert save, "crash_dump_save was not linked"
+    staged = _flash_symbol_addrs(map_text, "crash_dump_capture_staged")
+    assert staged, "staged crash-dump finalizer was not linked"
+    hardfault = _flash_symbol_addrs(map_text, "isr_hardfault")
+    nmi = _flash_symbol_addrs(map_text, "isr_nmi")
+    defaults = set(_flash_symbol_addrs(map_text, "isr_default"))
+    assert hardfault and hardfault[0] not in defaults
+    assert nmi and nmi[0] not in defaults
+
+
+def test_bootloader_links_crash_dump_entry(bootloader_map: str) -> None:
+    _assert_crash_dump_entry_linked(bootloader_map)
+
+
+def test_fw_links_crash_dump_entry(fw_map: str) -> None:
+    _assert_crash_dump_entry_linked(fw_map)

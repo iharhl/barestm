@@ -70,10 +70,12 @@ function(barestm_target_image target)
 
     # Linker script search path so INCLUDE sections.ld / ivt.ld resolve.
     # -T comes from LINKER_SCRIPT and/or a package INTERFACE (firmware*).
+    # STACK_MARGIN is the cache var from core/CMakeLists.txt.
     target_link_options(${target} PRIVATE
         -L${BARESTM_CORE_LINKER_DIR}
         -L${STM32_DEVICE_LINKER_DIR}
         -Wl,-Map=$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.map
+        -Wl,--defsym=_stack_margin=${STACK_MARGIN}
         -Wl,--gc-sections
         -Wl,--print-memory-usage
         -nostdlib

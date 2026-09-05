@@ -65,6 +65,11 @@ SECTIONS
         _sheap = .;
     } > RAM
 
+    /* Bytes below _estack reserved for MSP. Passed as --defsym=_stack_margin
+       (STACK_MARGIN). Heap ends at the same boundary when malloc is linked. */
+    ASSERT(_sheap + _stack_margin <= _estack,
+           "static RAM leaves no room for the handler stack")
+
     /* Remove metadata that isn't needed on the target. */
     /DISCARD/ :
     {
