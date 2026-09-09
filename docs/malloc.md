@@ -31,7 +31,7 @@ RAM layout (simplified):
 - `_estack` is the top of RAM (initial MSP).
 - The allocator treats the usable heap as
   `[_sheap, _estack - STACK_MARGIN)`.
-- Default margin is **256 bytes** (`STACK_MARGIN`).
+- Default margin is **256 bytes** (`STACK_MARGIN`, shared with linker `_stack_margin`).
   There is **no** hardware stack/heap collision check at runtime - if the
   stack grows into the heap, corruption is silent until something faults.
 
@@ -83,7 +83,7 @@ Two different views of the same memory:
 
 ### 1. Physical order (address order in RAM)
 
-Blocks sit back-to-back. `next_phys(b)` is `(uint8_t *)b + block_size(b)`,
+Blocks sit back-to-back. `next_phys(b)` is `(uint8_t *)b + MALLOC_BLOCK_SIZE(b)`,
 whether neighbours are free or used. Coalescing uses this view.
 
 ```
@@ -99,7 +99,7 @@ from heap start in the first 4 bytes of the free block’s **payload**:
   free block:
   [ hdr (free) ][ next offset | ........ unused ........ ]
 
-  free_list -> [free A] -> [free B] -> [free C] -> LINK_NONE
+  free_list -> [free A] -> [free B] -> [free C] -> MALLOC_LINK_NONE
 ```
 
 Walking the free list:
@@ -121,7 +121,7 @@ High-level flow:
 
 1. Reject `size == 0` and overflowed `needed`.
 2. Disable IRQs; init the heap if needed.
-3. First-fit search of the free list for a block with `block_size >= needed`.
+3. First-fit search of the free list for a block with `MALLOC_BLOCK_SIZE >= needed`.
 4. Either **split** or take the **whole** block.
 5. Enable IRQs.
 6. Return `data_from_block(cur)` (payload pointer) if found.
@@ -129,7 +129,7 @@ High-level flow:
 
 ### Split (leftover is large enough)
 
-When `remaining = block_size(cur) - needed` is at least `MIN_BLOCK_SIZE`:
+When `remaining = MALLOC_BLOCK_SIZE(cur) - needed` is at least `MALLOC_MIN_BLOCK_SIZE`:
 
 ```
   before:  [------------ free cur ------------]
@@ -145,12 +145,12 @@ Steps:
 3. Copy `cur`’s free-list next pointer onto `split` (hand off the list link;
    `cur`’s payload is about to become user data).
 4. Rewrite `cur`’s header with size `needed`, used = 1
-   (`block_encode` - size changed).
+   (`malloc_block_encode` - size changed).
 5. Point `free_list` / `prev` at `split` instead of `cur`.
 
 ### No split (leftover too small)
 
-If the block fits but leftover is smaller than `MIN_BLOCK_SIZE`, a leftover
+If the block fits but leftover is smaller than `MALLOC_MIN_BLOCK_SIZE`, a leftover
 free block would be illegal. The allocator gives the **entire** `cur` to the
 caller (internal fragmentation at the end):
 
@@ -162,7 +162,7 @@ caller (internal fragmentation at the end):
 Magic and size in `hdr` are already correct, so only the used bit is set:
 
 ```c
-cur->hdr |= USED_FLAG;
+cur->hdr |= MALLOC_USED_FLAG;
 ```
 
 Then `cur` is unlinked from the free list (`prev` -> `cur`’s former next).
@@ -175,7 +175,7 @@ Then `cur` is unlinked from the free list (`prev` -> `cur`’s former next).
 3. Ignore pointers outside the heap.
 4. Bad magic, not sane size, or an already-free block ->
    `system_halt()` (heap corruption / double-free).
-5. Clear the used bit (`hdr &= ~USED_FLAG`); size/magic stay as-is.
+5. Clear the used bit (`hdr &= ~MALLOC_USED_FLAG`); size/magic stay as-is.
 6. `coalesce(b)` then re-insert into the free list.
 
 
@@ -192,7 +192,7 @@ not shatter into tiny free fragments.
 ```
 
 Remove `next` from the free list; rewrite `b`’s header with the combined
-size via `block_encode` (magic/used stay free).
+size via `malloc_block_encode` (magic/used stay free).
 
 ### Backward
 
@@ -241,7 +241,7 @@ Limitations:
 ## Corruption handling
 
 Free-list walks and free/realloc of a live block check header magic and
-size (`block_size_sane`) before the used bit, so a coalesced-away header
+size (`malloc_block_size_sane`) before the used bit, so a coalesced-away header
 is treated as corruption rather than a quiet double-free. An in-heap
 already-free block (double-free / already-freed `realloc`) also halts.
 Pointers outside the heap stay silent. Failure calls

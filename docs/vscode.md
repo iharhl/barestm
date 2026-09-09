@@ -60,7 +60,7 @@ Command Palette entries (names may vary slightly by CMake Tools version):
 | ARM GCC Debug + diagnostics | Debug + USART crash dump + bootloader debug log |
 | ARM GCC Release | Size-optimized (`-Os -DRELEASE`) |
 | ARM GCC Release + diagnostics | Release + diagnostics |
-| ARM GCC Release + IAP | Release + `BOOTLOADER_IAP_ENABLE` |
+| ARM GCC Release + IAP | Release + `BL_IAP_ENABLE` |
 | Host Unit Tests | Host Unity runners (no ARM toolchain) |
 
 ### Workflow presets (**CMake: Run Workflow**)

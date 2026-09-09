@@ -67,7 +67,7 @@ Flash (32 KB):
               | & padding (0xFF)        |
   0x08007FBF  | (up to 28 KB - 64 B)    |
   0x08007FC0  +-------------------------+
-              | fw_footer_t (64 B)      |  <- FW_FOOTER
+              | fw_footer_t (64 B)      |  <- FW_FOOTER_BASE
   0x08007FFF  +-------------------------+
 
 SRAM (6 KB):
@@ -99,9 +99,9 @@ counted. Re-measure after a size-sensitive change.
 
 | Image | Build | Flash | SRAM | Budget |
 | ----- | ----- | ----: | ---: | ------ |
-| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLE=ON`, `BOOTLOADER_DEBUG_LOG_ENABLE=ON` | 2580 B | 128 B | 63.0% of 4 KB flash |
+| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLE=ON`, `BL_DEBUG_LOG_ENABLE=ON` | 2580 B | 128 B | 63.0% of 4 KB flash |
 | Bootloader | `-Os` (release, no extras) | 1240 B | 128 B | 30.3% of 4 KB flash |
-| Bootloader, USART update | `-Os`, `BOOTLOADER_IAP_ENABLE=ON` | 2656 B | 128 B | 64.8% of 4 KB flash |
+| Bootloader, USART update | `-Os`, `BL_IAP_ENABLE=ON` | 2656 B | 128 B | 64.8% of 4 KB flash |
 | Firmware + malloc | `-Os`, [`example/direct_fw`](../example/direct_fw/) (`barestm::firmware_direct` + `barestm::malloc`) | 1716 B | 144 B | 5.2% of 32 KB flash, 2.3% of 6 KB SRAM |
 | Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2924 B | 1460 B | 8.9% of 32 KB flash, 23.8% of 6 KB SRAM |
 
@@ -124,7 +124,7 @@ cmake/size_report.sh build/release/bootloader/bootloader.elf \
    (bootloader or a direct-reset image).
 2. `isr_reset` masks IRQs, optionally brings up USART1, copies `.data`,
    clears `.bss`, unmasks IRQs, calls `main()`.
-3. Bootloader `main` verifies the footer at `FW_FOOTER`. On success,
+3. Bootloader `main` verifies the footer at `FW_FOOTER_BASE`. On success,
    `fw_jump()` clears NVIC, sets `SCB_VTOR = FW_BASE`, and branches to the
    firmware reset handler.
 4. Firmware `isr_reset` runs the same CRT against the handoff MEMORY map.

@@ -4,13 +4,14 @@
 #include <string.h>
 
 #include "fw_footer.h"
+#include "flash.h"
 
 /*
  * Unit tests for bootloader/fw_verify.c.
  *
  * The production source file is compiled for the host.
  * These are redirected at compile time:
- *   1. FW_BASE / FW_FOOTER - instead of flash addresses they point into
+ *   1. FW_BASE / FW_FOOTER_BASE - instead of flash addresses they point into
  *      a RAM buffer that simulates the 28 KB firmware flash region.
  *   2. crc_calculate() comes from crc_reference.c (host stand-in for
  *      the hardware CRC driver).
@@ -22,9 +23,9 @@ static uint8_t test_flash[FW_SIZE];
 /* Redirect the firmware-region macros from flash addresses to the RAM
    buffer above. */
 #undef FW_BASE
-#undef FW_FOOTER
+#undef FW_FOOTER_BASE
 #define FW_BASE   ((uintptr_t)test_flash)
-#define FW_FOOTER (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
+#define FW_FOOTER_BASE (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
 
 #include "crc_reference.h"
 
@@ -44,7 +45,7 @@ static fw_status_t verify_image(void)
 void setUp(void)
 {
     /* Simulate erased flash. */
-    memset(test_flash, 0xFF, sizeof(test_flash));
+    memset(test_flash, FLASH_ERASED_BYTE, sizeof(test_flash));
 }
 
 void tearDown(void) {}
@@ -77,13 +78,13 @@ void test_valid_image_populates_handoff(void)
 
 void test_valid_image_minimum_size_accepted(void)
 {
-    fw_image_install_valid(test_flash, FW_MIN_IMAGE_SIZE, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, FW_IMAGE_MIN_SIZE, FW_VERSION_DEFAULT);
     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
 void test_valid_image_maximum_size_accepted(void)
 {
-    fw_image_install_valid(test_flash, FW_IMAGE_MAX, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, FW_IMAGE_MAX_SIZE, FW_VERSION_DEFAULT);
     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
@@ -91,7 +92,7 @@ void test_valid_image_maximum_size_accepted(void)
 void test_valid_image_crc_remainder_sizes_accepted(void)
 {
     for (size_t extra = 1U; extra < 4U; extra++) {
-        fw_image_install_valid(test_flash, FW_MIN_IMAGE_SIZE + extra,
+        fw_image_install_valid(test_flash, FW_IMAGE_MIN_SIZE + extra,
                                FW_VERSION_DEFAULT);
         TEST_ASSERT_EQUAL_INT_MESSAGE(FW_OK, verify_image(),
                                       "size not accepted");
@@ -113,7 +114,7 @@ void test_zero_size_rejected(void)
 
 void test_oversized_image_rejected(void)
 {
-    fw_image_write_footer(test_flash, FW_MAGIC, FW_IMAGE_MAX + 1, 0,
+    fw_image_write_footer(test_flash, FW_MAGIC, FW_IMAGE_MAX_SIZE + 1, 0,
                           FW_VERSION_DEFAULT);
     TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
 }
@@ -148,7 +149,7 @@ void test_image_smaller_than_vector_table_rejected(void)
 {
     fw_footer_t *footer = fw_image_footer(test_flash);
 
-    fw_image_install_valid(test_flash, FW_MIN_IMAGE_SIZE, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, FW_IMAGE_MIN_SIZE, FW_VERSION_DEFAULT);
     footer->image_size = STM32_VECTOR_TABLE_SIZE - 1U;
     footer->image_crc  = crc_reference_stm32(test_flash, footer->image_size);
     TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
@@ -185,7 +186,7 @@ void test_msp_at_dump_end_rejected(void)
 void test_msp_at_min_stack_accepted(void)
 {
     fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
-    fw_image_set_vector(test_flash, 0, CRASH_DUMP_END + FW_MIN_STACK_BYTES);
+    fw_image_set_vector(test_flash, 0, CRASH_DUMP_END + FW_MIN_STACK_SIZE);
     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
@@ -206,7 +207,7 @@ void test_reset_outside_image_rejected(void)
 
 void test_reset_at_last_payload_byte_rejected(void)
 {
-    size_t image_size = FW_MIN_IMAGE_SIZE + 1U;
+    size_t image_size = FW_IMAGE_MIN_SIZE + 1U;
 
     fw_image_install_valid(test_flash, image_size, FW_VERSION_DEFAULT);
     fw_image_set_vector(test_flash, 1,

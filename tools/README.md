@@ -29,7 +29,7 @@ are same as C (`SRAM_*`, `CRASH_DUMP_*`, `FW_FOOTER_SIZE`, ...).
   On-target hardware CRC is not exercised automatically.
 - **IAP constants:** [bootloader/fw_iap.h](../bootloader/fw_iap.h) `IAP_ACK` /
   `IAP_NAK` / `IAP_LISTEN_MS` must match [iap.py](iap.py).
-  Footer width `FW_VERSION_LEN` must match [footer.py](footer.py).
+  Footer width `FW_VERSION_SIZE` must match [footer.py](footer.py).
   Enforced by `tests/integration/test_iap.py`.
 
 ## CRC parameters
@@ -44,12 +44,12 @@ uv run --frozen append-footer <input.bin> <output.bin> [--version MAJOR.MINOR.PA
 ```
 
 `append-footer` stores an ASCII SemVer in the footer's `version` field
-(NUL-padded to `FW_VERSION_LEN`). Version compatibility check and recovery:
+(NUL-padded to `FW_VERSION_SIZE`). Version compatibility check and recovery:
 [docs/iap.md](../docs/iap.md).
 
 ## UART update (IAP)
 
-Opt-in: `-DBOOTLOADER_IAP_ENABLE=ON` (off in the default presets). USART1 on
+Opt-in: `-DBL_IAP_ENABLE=ON` (off in the default presets). USART1 on
 PA0 (TX) / PA1 (RX), 115200 8N1. Design notes: [docs/iap.md](../docs/iap.md).
 
 1. Package the image.

@@ -11,6 +11,12 @@ DEVICE_DIR = REPO_ROOT / "device" / "stm32c011xx"
 HELPER_SRC = (
     Path(__file__).resolve().parent / "helpers" / "print_layout_constants.c"
 )
+HELPER_INCLUDES = [
+    DEVICE_DIR,
+    REPO_ROOT / "drivers",
+    REPO_ROOT / "bootloader",
+    REPO_ROOT / "core",
+]
 
 PY_VALUES = {
     "FLASH_BASE": py_layout.FLASH_BASE,
@@ -22,14 +28,19 @@ PY_VALUES = {
     "FW_BASE": py_layout.FW_BASE,
     "FW_SIZE": py_layout.FW_SIZE,
     "FW_FOOTER_SIZE": py_layout.FW_FOOTER_SIZE,
-    "FW_FOOTER": py_layout.FW_FOOTER,
+    "FW_FOOTER_BASE": py_layout.FW_FOOTER_BASE,
     "CRASH_DUMP_BASE": py_layout.CRASH_DUMP_BASE,
     "CRASH_DUMP_SIZE": py_layout.CRASH_DUMP_SIZE,
     "CRASH_DUMP_END": py_layout.CRASH_DUMP_END,
     "CRASH_DUMP_RAM_END": py_layout.CRASH_DUMP_RAM_END,
     "FW_MAGIC": py_layout.FW_MAGIC,
+    "FW_MAGIC_SIZE": py_layout.FW_MAGIC_SIZE,
+    "FW_START_PAGE": py_layout.FW_START_PAGE,
     "FLASH_PAGE_SIZE": py_layout.FLASH_PAGE_SIZE,
     "FLASH_PROGRAM_SIZE": py_layout.FLASH_PROGRAM_SIZE,
+    "FLASH_ERASED_BYTE": py_layout.FLASH_ERASED_BYTE,
+    "FW_IMAGE_MAX_SIZE": py_layout.FW_IMAGE_MAX_SIZE,
+    "FW_MIN_STACK_SIZE": py_layout.FW_MIN_STACK_SIZE,
 }
 
 _CMAKE_SET = re.compile(
@@ -78,13 +89,13 @@ def _ld_memory(path: Path) -> dict[str, tuple[int, int]]:
 
 
 def test_layout_h_matches_python() -> None:
-    c_values = print_constants(HELPER_SRC, [DEVICE_DIR])
+    c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
     for name, py_val in PY_VALUES.items():
         assert c_values[name] == py_val, f"{name}: C={c_values[name]!r} py={py_val!r}"
 
 
 def test_layout_matches_device_cmake() -> None:
-    c_values = print_constants(HELPER_SRC, [DEVICE_DIR])
+    c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
     cmake = _cmake_stm32_values((DEVICE_DIR / "device.cmake").read_text())
 
     assert cmake["STM32_FLASH_BASE"] == c_values["FLASH_BASE"]
@@ -96,7 +107,7 @@ def test_layout_matches_device_cmake() -> None:
 
 
 def test_layout_matches_linker_memory() -> None:
-    c_values = print_constants(HELPER_SRC, [DEVICE_DIR])
+    c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
     ram = (c_values["CRASH_DUMP_END"], c_values["SRAM_SIZE"] - c_values["CRASH_DUMP_SIZE"])
 
     handoff = _ld_memory(DEVICE_DIR / "linker" / "handoff.ld")

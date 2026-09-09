@@ -18,13 +18,14 @@ files with an F4/G0 pack unless the reference manual matches.
    - `SYSTEM_CORE_CLOCK_HZ`
    - `barestm::compile_options`
 4. Headers:
-   - `device.h` - includes `layout.h` + the register map; defines
-     `STM32_IRQ_COUNT` / `STM32_VECTOR_COUNT` /
-     `STM32_VECTOR_TABLE_SIZE` (must match `SIZEOF(.isr_vector)` in
-     `linker/ivt.ld`)
-   - `layout.h` - flash/RAM/bootloader/footer/crash-dump constants,
-     `FW_MAGIC`, `FLASH_PAGE_SIZE`, `FLASH_PROGRAM_SIZE`
-   - register map (whatever the drivers need)
+    - `device.h` - includes `layout.h` + the register map; defines
+      `STM32_IRQ_COUNT` / `STM32_VECTOR_COUNT` /
+      `STM32_VECTOR_TABLE_SIZE` (must match `SIZEOF(.isr_vector)` in
+      `linker/ivt.ld`)
+    - `layout.h` - flash/RAM/bootloader/footer/crash-dump constants,
+      `FW_MAGIC`, `FW_MAGIC_SIZE`, `FW_FOOTER_BASE`, `FW_START_PAGE`,
+      `FLASH_PAGE_SIZE`, `FLASH_PROGRAM_SIZE`, `FLASH_ERASED_BYTE`
+    - register map (whatever the drivers need)
 5. `vectors.c` - weak IRQ aliases and the `.isr_vector` table. Unused
    slots that the RM marks as reserved should be hard-zero.
 6. Linker:

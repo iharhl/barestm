@@ -1,7 +1,6 @@
 #include "crc_reference.h"
 
-/* CRC-32/MPEG2 generator polynomial (reversed form, MSB-first). */
-#define CRC_POLY 0x04C11DB7U
+#include "crc.h"
 
 /*
  * Fold one little-endian 32-bit word into the running CRC:
@@ -14,8 +13,8 @@ static uint32_t crc_fold_word(uint32_t crc, uint32_t word)
     uint32_t bit;
 
     crc ^= word;
-    for (bit = 0U; bit < 32U; bit++) {
-        if (crc & 0x80000000U) {
+    for (bit = 0U; bit < CRC_BIT_COUNT; bit++) {
+        if (crc & CRC_TOP_BIT) {
             crc = (crc << 1) ^ CRC_POLY;
         } else {
             crc <<= 1;
@@ -26,7 +25,7 @@ static uint32_t crc_fold_word(uint32_t crc, uint32_t word)
 
 uint32_t crc_reference_stm32(const uint8_t *data, size_t byte_count)
 {
-    uint32_t crc = 0xFFFFFFFFU;
+    uint32_t crc = CRC_INIT_VALUE;
     size_t i;
 
     /* Complete 32-bit words. */

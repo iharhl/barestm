@@ -36,7 +36,7 @@
             "binaryDir": "${sourceDir}/build/debug-diag",
             "cacheVariables": {
                 "CRASH_DUMP_UART_ENABLE": "ON",
-                "BOOTLOADER_DEBUG_LOG_ENABLE": "ON"
+                "BL_DEBUG_LOG_ENABLE": "ON"
             }
         },
         {
@@ -55,7 +55,7 @@
             "binaryDir": "${sourceDir}/build/release-diag",
             "cacheVariables": {
                 "CRASH_DUMP_UART_ENABLE": "ON",
-                "BOOTLOADER_DEBUG_LOG_ENABLE": "ON"
+                "BL_DEBUG_LOG_ENABLE": "ON"
             }
         },
         {
@@ -64,7 +64,7 @@
             "inherits": "arm-gcc-release",
             "binaryDir": "${sourceDir}/build/release-iap",
             "cacheVariables": {
-                "BOOTLOADER_IAP_ENABLE": "ON"
+                "BL_IAP_ENABLE": "ON"
             }
         },
         {

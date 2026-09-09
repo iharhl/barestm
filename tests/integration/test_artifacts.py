@@ -44,7 +44,7 @@ def test_bootloader_hex_in_partition(bl_hex: IntelHex) -> None:
 # ------------------------------------------------------------------------------
 
 def _footer_u32(bin_data: bytes, offset: int) -> int:
-    return struct.unpack_from("<I", bin_data, FW_IMAGE_MAX + offset)[0]
+    return struct.unpack_from("<I", bin_data, FW_IMAGE_MAX_SIZE + offset)[0]
 
 def test_fw_total_size(fw_bin: bytes) -> None:
     assert len(fw_bin) == FW_SIZE
@@ -53,11 +53,11 @@ def test_footer_magic(fw_bin: bytes) -> None:
     assert _footer_u32(fw_bin, 0) == footer.FW_MAGIC
 
 def test_footer_image_size_bounds(fw_bin: bytes) -> None:
-    assert VECTOR_TABLE_SIZE + 2 <= _footer_u32(fw_bin, 4) <= FW_IMAGE_MAX
+    assert VECTOR_TABLE_SIZE + 2 <= _footer_u32(fw_bin, 4) <= FW_IMAGE_MAX_SIZE
 
 def test_footer_padding(fw_bin: bytes) -> None:
     image_size = _footer_u32(fw_bin, 4)
-    padding = fw_bin[image_size:FW_IMAGE_MAX]
+    padding = fw_bin[image_size:FW_IMAGE_MAX_SIZE]
     assert padding == b"\xFF" * len(padding)
 
 def test_footer_crc(fw_bin: bytes) -> None:
@@ -115,7 +115,7 @@ def test_fw_packaged_hex_matches_bin(
     assert not out_of_range, f"addresses outside firmware region: {out_of_range[:5]}"
     mismatches = _mismatches(fw_packaged_hex, fw_bin, FW_BASE)
     assert not mismatches, f"packaged hex/bin differ at: {mismatches[:5]}"
-    missing_footer = [a for a in range(FW_FOOTER, FW_END)
+    missing_footer = [a for a in range(FW_FOOTER_BASE, FW_END)
                       if a not in fw_packaged_hex.addresses()]
     assert not missing_footer, f"footer missing from packaged hex: {missing_footer[:5]}"
 
@@ -136,7 +136,7 @@ def _assert_complete_vector_table(
     words = [_read_u32(hexmap, base + offset)
              for offset in range(0, VECTOR_TABLE_SIZE, 4)]
     assert len(words) == VECTOR_COUNT
-    assert CRASH_DUMP_END + FW_MIN_STACK_BYTES <= words[0] <= SRAM_END, (
+    assert CRASH_DUMP_END + FW_MIN_STACK_SIZE <= words[0] <= SRAM_END, (
         f"{name} MSP overlaps the crash-dump region or is outside SRAM")
     assert words[0] & 0x07 == 0, f"{name} MSP is not 8-byte aligned"
     reset_target = words[1] & ~1

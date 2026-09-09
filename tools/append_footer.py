@@ -16,7 +16,7 @@ import pathlib
 import re
 import click
 from tools import crc, footer
-from tools.layout import FW_IMAGE_MAX, FW_SIZE
+from tools.layout import FLASH_ERASED_BYTE, FW_IMAGE_MAX_SIZE, FW_SIZE
 
 
 _VERSION_RE = re.compile(r"^\d{1,2}\.\d{1,2}\.\d{1,2}$")
@@ -45,7 +45,7 @@ def main(input_path: pathlib.Path, output_path: pathlib.Path, version: str | Non
         version = footer.FW_VERSION_DEFAULT
     elif (
         _VERSION_RE.match(version) is None or
-        len(version) > footer.FW_VERSION_LEN - 1
+        len(version) > footer.FW_VERSION_SIZE - 1
     ):
         raise click.ClickException(
             f"invalid --version {version!r}; expected MAJOR.MINOR.PATCH "
@@ -55,13 +55,13 @@ def main(input_path: pathlib.Path, output_path: pathlib.Path, version: str | Non
     image_size = len(fw_data)
     image_crc = crc.crc32_stm32(fw_data)
 
-    if image_size > FW_IMAGE_MAX:
+    if image_size > FW_IMAGE_MAX_SIZE:
         raise click.ClickException(
-            f"image too large ({image_size} B > {FW_IMAGE_MAX} B)")
+            f"image too large ({image_size} B > {FW_IMAGE_MAX_SIZE} B)")
 
-    # Pad with 0xFF up to the footer address, then append the footer.
+    # Pad with erased byte up to the footer address, then append the footer.
     # Total output of exactly FW_SIZE bytes.
-    image = bytearray(b'\xFF' * FW_IMAGE_MAX)
+    image = bytearray(bytes((FLASH_ERASED_BYTE,)) * FW_IMAGE_MAX_SIZE)
     image[:image_size] = fw_data
     image += footer.pack_footer(image_size, image_crc, version)
 

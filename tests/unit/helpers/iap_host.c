@@ -71,7 +71,7 @@ void iap_host_reset(void)
 
     memset(&iap_host, 0, sizeof(iap_host));
     iap_host.flash = flash;
-    memset(flash, 0xFF, FW_SIZE);
+    memset(flash, FLASH_ERASED_BYTE, FW_SIZE);
     stream_src                  = 0;
     pending_len                 = 0U;
     stream_len                  = 0U;
@@ -92,10 +92,10 @@ void iap_host_reset(void)
 
 void iap_host_queue_version(const char *version)
 {
-    char field[FW_VERSION_LEN];
+    char field[FW_VERSION_SIZE];
 
     fw_image_encode_version(field, version);
-    usart_host_queue_rx((const uint8_t *)field, FW_VERSION_LEN);
+    usart_host_queue_rx((const uint8_t *)field, FW_VERSION_SIZE);
 }
 
 void iap_host_queue_magic(void)
@@ -129,7 +129,7 @@ void flash_lock(void) {}
 
 int flash_erase_page(uint32_t page)
 {
-    const uint32_t fw_page0 = BL_SIZE / FLASH_PAGE_SIZE;
+    const uint32_t fw_page0 = FW_START_PAGE;
 
     if (page < fw_page0 || page >= FLASH_PAGE_COUNT) {
         return 0;
@@ -145,7 +145,7 @@ int flash_erase_page(uint32_t page)
         if (!iap_host.erase_ok) {
             return 0;
         }
-        memset(iap_host.flash, 0xFF, FW_SIZE);
+        memset(iap_host.flash, FLASH_ERASED_BYTE, FW_SIZE);
     }
     return iap_host.erase_ok;
 }

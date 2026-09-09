@@ -47,7 +47,7 @@ static uint8_t task_create_ok(const rtos_tcb_t *tcb,
         return 0U;
     }
     /* Stack size too small. */
-    if (stack_bytes < RTOS_STACK_MIN) {
+    if (stack_bytes < RTOS_STACK_MIN_SIZE) {
         return 0U;
     }
     /* AAPCS: PSP frames are 8-byte aligned. */
@@ -58,7 +58,7 @@ static uint8_t task_create_ok(const rtos_tcb_t *tcb,
         return 0U;
     }
     /* Reuse of an already-registered TCB would corrupt the ready FIFOs. */
-    if (tcb->state != RTOS_ST_INACTIVE || rtos_task_known(tcb) != 0U) {
+    if (tcb->state != RTOS_STATE_INACTIVE || rtos_task_known(tcb) != 0U) {
         return 0U;
     }
     return 1U;
@@ -88,7 +88,7 @@ static void task_init(rtos_tcb_t *tcb,
     tcb->used_ticks   = 0U;
     tcb->prio         = prio;
     tcb->run_prio     = prio;
-    tcb->state        = RTOS_ST_READY;
+    tcb->state        = RTOS_STATE_READY;
     tcb->wait_result  = 0U;
 
     stack_fill(stack, stack_bytes);
@@ -143,11 +143,11 @@ void rtos_delay(uint32_t ticks)
     rtos_require_can_block(key);
     if (ticks == 0U) {
         /* Yield: leave the CPU but stay ready, behind anyone already queued. */
-        g_rtos_current->state = RTOS_ST_READY;
+        g_rtos_current->state = RTOS_STATE_READY;
         rtos_ready_push(g_rtos_current);
     } else {
         rtos_budget_new_job();
-        g_rtos_current->state       = RTOS_ST_DELAYED;
+        g_rtos_current->state       = RTOS_STATE_DELAYED;
         g_rtos_current->delay_ticks = ticks;
     }
     rtos_port_pend_switch();

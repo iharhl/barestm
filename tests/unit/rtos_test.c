@@ -40,7 +40,6 @@ void rtos_on_deadline_miss(rtos_tcb_t *tcb)
 #include "rtos_crit.h"
 #include "system.h"
 
-#define RTOS_HOST_TEST 1
 #include "rtos_sched.c"
 #include "rtos_task.c"
 #include "rtos_sem.c"
@@ -141,7 +140,7 @@ void test_ready_bitmap_highest_runs_first(void)
     rtos_host_start();
 
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_RUNNING, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_RUNNING, tcb_b.state);
     TEST_ASSERT_EQUAL_UINT16((uint16_t)((1U << 2) | (1U << 14)),
                              rtos_ready_bitmap());
     TEST_ASSERT_EQUAL_PTR(&tcb_a, rtos_ready_head(2U));
@@ -175,7 +174,7 @@ void test_delay_list_wakes_after_ticks(void)
 
     rtos_delay(3U);
     TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_DELAYED, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT32(3U, tcb_a.delay_ticks);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
     rtos_host_switch();
@@ -184,11 +183,11 @@ void test_delay_list_wakes_after_ticks(void)
 
     rtos_sched_tick();
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_DELAYED, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.delay_ticks);
 
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, rtos_ready_head(0U));
     rtos_host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
@@ -211,7 +210,7 @@ void test_sem_try_give_and_isr_wake(void)
 
     TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 4U));
     TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT32(4U, tcb_a.delay_ticks);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
     rtos_host_switch();
@@ -220,7 +219,7 @@ void test_sem_try_give_and_isr_wake(void)
     host_in_isr = 1U;
     rtos_sem_give_from_isr(&sem);
     host_in_isr = 0U;
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT8(1U, tcb_a.wait_result);
     rtos_host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
@@ -239,9 +238,9 @@ void test_sem_timeout_unlinks_waiter(void)
     (void)rtos_sem_take(&sem, 2U);
     rtos_host_switch();
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
     TEST_ASSERT_NULL(sem.wait_head);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
@@ -318,18 +317,18 @@ void test_tick_before_switch_does_not_complete_delay(void)
     rtos_host_start();
 
     rtos_delay(1U);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_DELAYED, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
 
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_DELAYED, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.delay_ticks);
     TEST_ASSERT_NULL(rtos_ready_head(0U));
 
     rtos_host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
@@ -401,7 +400,7 @@ void test_block_while_not_running_halts(void)
     rtos_host_start();
 
     rtos_delay(1U);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_DELAYED, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
     rtos_delay(1U);
     TEST_ASSERT_EQUAL_INT(1, halt_count);
 
@@ -414,7 +413,7 @@ void test_block_while_not_running_halts(void)
     rtos_sem_init(&sem, 0U);
     rtos_host_start();
     (void)rtos_sem_take(&sem, 4U);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     (void)rtos_sem_take(&sem, 4U);
     TEST_ASSERT_EQUAL_INT(1, halt_count);
 }
@@ -450,7 +449,7 @@ void test_budget_resets_on_delay(void)
     rtos_host_switch();
     rtos_sched_tick();
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
     rtos_host_switch();
     rtos_sched_tick();
     TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.used_ticks);
@@ -496,7 +495,7 @@ void test_budget_resets_on_sem_take(void)
     TEST_ASSERT_EQUAL_UINT32(1U, tcb_a.used_ticks);
     TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 4U));
     TEST_ASSERT_EQUAL_UINT32(0U, tcb_a.used_ticks);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     TEST_ASSERT_EQUAL_INT(0, miss_count);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
@@ -677,9 +676,9 @@ void test_tick_scan_many_tasks(void)
     rtos_delay(2U);
     rtos_host_switch();
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_DELAYED, tcbs[0].state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcbs[0].state);
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcbs[0].state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcbs[0].state);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
@@ -691,7 +690,7 @@ void test_delay_forever_halts(void)
 
     rtos_delay(RTOS_WAIT_FOREVER);
     TEST_ASSERT_EQUAL_INT(1, halt_count);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_RUNNING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_RUNNING, tcb_a.state);
 }
 
 void test_sem_null_pointer_halts(void)
@@ -771,7 +770,7 @@ void test_sem_urgent_waiter_wakes_first(void)
 
     /* A blocks forever. Alone on the list -> wait_head == A. */
     TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
 
     /* Switch to C. */
@@ -780,13 +779,13 @@ void test_sem_urgent_waiter_wakes_first(void)
 
     /* One tick: B's delay ends -> switch to B. */
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_b.state);
     rtos_host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
 
     /* B blocks forever. B is more urgent, so insert puts B ahead of A: B -> A. */
     TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_b.state);
     TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, tcb_b.wait_next);
 
@@ -800,9 +799,9 @@ void test_sem_urgent_waiter_wakes_first(void)
      * - A still WAITING with wait_result == 0;
      * - wait_head == A.
      */
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_b.state);
     TEST_ASSERT_EQUAL_UINT8(1U, tcb_b.wait_result);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
@@ -841,8 +840,8 @@ void test_sem_same_prio_waiters_fifo(void)
     rtos_sem_give(&sem);
 
     /* Assert: A is READY, B still WAITING, wait_head == B. */
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_b.state);
     TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
     TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
@@ -881,7 +880,7 @@ void test_sem_timeout_unlinks_non_head(void)
 
     /* One tick: B's delay ends (READY), A’s countdown is 3. */
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_b.state);
     TEST_ASSERT_EQUAL_UINT32(3U, tcb_a.delay_ticks);
 
     /* Switch to B. */
@@ -898,14 +897,14 @@ void test_sem_timeout_unlinks_non_head(void)
     TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
     rtos_sched_tick();
     rtos_sched_tick();
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     rtos_sched_tick();
 
     /* Assert:
      * - A is READY with wait_result == 0 (timeout);
      * - list is only B (wait_head == B, wait_next == NULL).
      */
-    TEST_ASSERT_EQUAL_UINT8(RTOS_ST_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
     TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
     TEST_ASSERT_NULL(tcb_b.wait_next);

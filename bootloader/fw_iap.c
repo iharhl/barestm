@@ -8,18 +8,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* 1 ms tick at SYSTEM_CORE_CLOCK_HZ (HSISYS reset clock). */
-#define IAP_SYSTICK_RELOAD  ((SYSTEM_CORE_CLOCK_HZ / 1000U) - 1U)
-#define IAP_BYTE_TIMEOUT_MS 500U /* 87 us/byte at 115200 */
-
-/* First firmware-slot page. */
-#define FLASH_FW_PAGE0      (BL_SIZE / FLASH_PAGE_SIZE)
-
-_Static_assert(IAP_SYSTICK_RELOAD <= 0x00FFFFFFU, "SysTick reload is 24-bit");
+_Static_assert(IAP_SYSTICK_RELOAD <= SYST_RVR_MAX, "SysTick reload is 24-bit");
 _Static_assert((FW_SIZE % FLASH_PROGRAM_SIZE) == 0U,
                "IAP programs the firmware slot in FLASH_PROGRAM_SIZE granules");
-_Static_assert((BL_SIZE % FLASH_PAGE_SIZE) == 0U,
-               "FLASH_FW_PAGE0 must not truncate BL_SIZE");
 _Static_assert((BL_SIZE % FLASH_PROGRAM_SIZE) == 0U,
                "First firmware program address stays granule-aligned");
 
@@ -39,7 +30,7 @@ static void iap_systick_stop(void)
 
 static int iap_match_magic(uint32_t *matched, uint8_t byte)
 {
-    const uint8_t magic[4] = { (uint8_t)FW_MAGIC, (uint8_t)(FW_MAGIC >> 8),
+    const uint8_t magic[FW_MAGIC_SIZE] = { (uint8_t)FW_MAGIC, (uint8_t)(FW_MAGIC >> 8),
                                (uint8_t)(FW_MAGIC >> 16),
                                (uint8_t)(FW_MAGIC >> 24) };
 
@@ -51,7 +42,7 @@ static int iap_match_magic(uint32_t *matched, uint8_t byte)
     }
 
     (*matched)++;
-    return *matched == 4U;
+    return *matched == FW_MAGIC_SIZE;
 }
 
 int iap_listen(uint32_t timeout_ms)
@@ -139,7 +130,7 @@ static void iap_drain_rx(void)
     uint8_t byte;
     uint32_t idle_ms = 0U;
 
-    while (idle_ms < 5U) {
+    while (idle_ms < IAP_DRAIN_MS) {
         if (usart_read_byte(&byte) == USART_RX_DATA) {
             idle_ms = 0U;
         } else if ((SYST_CSR & SYST_CSR_COUNTFLAG) != 0U) {
@@ -148,7 +139,7 @@ static void iap_drain_rx(void)
     }
 }
 
-static int iap_parse_major(const char version[FW_VERSION_LEN], unsigned *major)
+static int iap_parse_major(const char version[FW_VERSION_SIZE], unsigned *major)
 {
     unsigned i = 0U;
     unsigned m = 0U;
@@ -157,7 +148,7 @@ static int iap_parse_major(const char version[FW_VERSION_LEN], unsigned *major)
         return 0;
     }
 
-    while (i < FW_VERSION_LEN && version[i] >= '0' && version[i] <= '9') {
+    while (i < FW_VERSION_SIZE && version[i] >= '0' && version[i] <= '9') {
         m = m * 10U + (unsigned)(version[i] - '0');
         i++;
     }
@@ -173,7 +164,7 @@ static int iap_parse_major(const char version[FW_VERSION_LEN], unsigned *major)
 /* Version compatibility check against the installed footer. */
 static int iap_major_accepted(unsigned want)
 {
-    const fw_footer_t *footer = (const fw_footer_t *)FW_FOOTER;
+    const fw_footer_t *footer = (const fw_footer_t *)FW_FOOTER_BASE;
     unsigned have             = 0U;
 
     if (!iap_parse_major(footer->version, &have)) {
@@ -187,7 +178,7 @@ static int iap_erase_fw(void)
 {
     uint32_t page;
 
-    for (page = FLASH_FW_PAGE0; page < FLASH_PAGE_COUNT; page++) {
+    for (page = FW_START_PAGE; page < FLASH_PAGE_COUNT; page++) {
         if (!flash_erase_page(page)) {
             return 0;
         }
@@ -206,15 +197,15 @@ static int iap_program_granule(uintptr_t addr, const uint8_t *buf)
 
 fw_status_t iap_update(int slot_ok)
 {
-    char incoming[FW_VERSION_LEN];
+    char incoming[FW_VERSION_SIZE];
     unsigned want = 0U;
 
-    DEBUG_LOG_TEXT("BL: iap\r\n");
+    BL_LOG_TEXT("BL: iap\r\n");
 
     iap_systick_start();
 
     /* Get version of the incoming firmware. */
-    for (unsigned i = 0U; i < FW_VERSION_LEN; i++) {
+    for (unsigned i = 0U; i < FW_VERSION_SIZE; i++) {
         uint8_t byte = 0U;
 
         if (!iap_read_byte(&byte, IAP_BYTE_TIMEOUT_MS)) {

@@ -27,9 +27,9 @@ set(BARESTM_PACKAGE_ROOT "${BARESTM_PACKAGE_ROOT}" CACHE INTERNAL
 set(BARESTM_CORE_LINKER_DIR "${BARESTM_PACKAGE_ROOT}/core/linker" CACHE INTERNAL
     "Path to core/linker (sections.ld)")
 
-option(BOOTLOADER_DEBUG_LOG_ENABLE
+option(BL_DEBUG_LOG_ENABLE
        "Enable bootloader debug logging over USART1" OFF)
-option(BOOTLOADER_IAP_ENABLE
+option(BL_IAP_ENABLE
        "Enable UART in-application firmware update" OFF)
 
 function(barestm_target_image target)
@@ -176,7 +176,7 @@ function(barestm_add_bootloader name)
         ${_bl_dir}/fw_verify.c
         ${_bl_dir}/fw_jump.c
     )
-    if(BOOTLOADER_IAP_ENABLE)
+    if(BL_IAP_ENABLE)
         list(APPEND _srcs ${_bl_dir}/fw_iap.c)
     endif()
 
@@ -187,8 +187,8 @@ function(barestm_add_bootloader name)
     )
     target_include_directories(${name} PRIVATE ${_bl_dir})
     target_compile_definitions(${name} PRIVATE
-        BOOTLOADER_DEBUG_LOG_ENABLE=$<BOOL:${BOOTLOADER_DEBUG_LOG_ENABLE}>
-        BOOTLOADER_IAP_ENABLE=$<BOOL:${BOOTLOADER_IAP_ENABLE}>
+        BL_DEBUG_LOG_ENABLE=$<BOOL:${BL_DEBUG_LOG_ENABLE}>
+        BL_IAP_ENABLE=$<BOOL:${BL_IAP_ENABLE}>
     )
     barestm_target_image(${name}
         LINKER_SCRIPT ${STM32_DEVICE_LINKER_DIR}/bootloader.ld

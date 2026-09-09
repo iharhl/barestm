@@ -30,7 +30,11 @@
 /* Size of the firmware footer in bytes. */
 #define FW_FOOTER_SIZE     64U
 /* Address of the footer: last FW_FOOTER_SIZE bytes of the firmware region. */
-#define FW_FOOTER          (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
+#define FW_FOOTER_BASE     (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
+/* Size of the firmware magic enter code in bytes. */
+#define FW_MAGIC_SIZE      4U
+/* First firmware-slot flash page. */
+#define FW_START_PAGE      (BL_SIZE / FLASH_PAGE_SIZE)
 /*
  * Magic number identifying a valid firmware image.
  * Value 0x31313043 = ASCII "C011" as a little-endian 32-bit integer.
@@ -42,5 +46,8 @@
 #define CRASH_DUMP_SIZE    128U
 #define CRASH_DUMP_END     (CRASH_DUMP_BASE + CRASH_DUMP_SIZE)
 #define CRASH_DUMP_RAM_END (SRAM_BASE + SRAM_SIZE)
+
+_Static_assert((BL_SIZE % FLASH_PAGE_SIZE) == 0U,
+               "FW_START_PAGE must not truncate BL_SIZE");
 
 #endif /* LAYOUT_H */

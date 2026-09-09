@@ -6,7 +6,7 @@ Host tool: [`tools/fw_update.py`](../tools/fw_update.py).
 
 Enable with:
 ```
--DBOOTLOADER_IAP_ENABLE=ON
+-DBL_IAP_ENABLE=ON
 ```
 
 Release (`-Os`) IAP bootloader is 2656 B of the 4 KB slot. Other images:
@@ -130,7 +130,7 @@ full 28 KB retransmit.
 
 **Software bounds only.** `iap_erase_fw()` / `iap_program_granule()`
 in [`bootloader/fw_iap.c`](../bootloader/fw_iap.c) reject pages below
-`FLASH_FW_PAGE0` and addresses outside `[FW_BASE, FW_BASE+FW_SIZE)`.
+`FW_START_PAGE` and addresses outside `[FW_BASE, FW_BASE+FW_SIZE)`.
 The bootloader pages are not write protected by option bytes (WRP).
 
 To lock bootloader pages 0–1 (2 KB pages, 4 KB) from a host, program

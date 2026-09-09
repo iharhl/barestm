@@ -3,7 +3,7 @@
 
 void crc_init(void)
 {
-    CRC_INIT = 0xFFFFFFFFU;
+    CRC_INIT = CRC_INIT_VALUE;
     CRC_CR   = CRC_CR_RESET;
 }
 

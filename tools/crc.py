@@ -7,18 +7,24 @@ no final XOR, initial value 0xFFFFFFFF.
 
 import struct
 
+# Mirrors drivers/crc.h
+CRC_POLY = 0x04C11DB7
+CRC_INIT_VALUE = 0xFFFFFFFF
+CRC_TOP_BIT = 0x80000000
+CRC_BIT_COUNT = 32
 
-def crc32_stm32(data: bytes, init: int = 0xFFFFFFFF) -> int:
+
+def crc32_stm32(data: bytes, init: int = CRC_INIT_VALUE) -> int:
     """
     Args:
         data: bytes-like object to CRC.
-        init: initial CRC value (default=0xFFFFFFFF).
+        init: initial CRC value (default=CRC_INIT_VALUE).
 
     Returns:
         32-bit CRC value.
     """
     crc = init
-    poly = 0x04C11DB7
+    poly = CRC_POLY
 
     # Pad to a 4-byte boundary with zeros so every group of 4 bytes
     # forms a complete little-endian word.
@@ -31,8 +37,8 @@ def crc32_stm32(data: bytes, init: int = 0xFFFFFFFF) -> int:
         word = struct.unpack('<I', data[i:i + 4])[0]
         crc ^= word
         # 32 iterations of the polynomial division step.
-        for _ in range(32):
-            if crc & 0x80000000:
+        for _ in range(CRC_BIT_COUNT):
+            if crc & CRC_TOP_BIT:
                 crc = (crc << 1) ^ poly
             else:
                 crc <<= 1

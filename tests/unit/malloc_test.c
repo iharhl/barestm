@@ -19,10 +19,10 @@
  * suite targets allocator logic).
  */
 
-#define HOST_HEAP_USABLE 1024U
-#define HOST_RAM_SIZE    (HOST_HEAP_USABLE + STACK_MARGIN)
+#define MALLOC_HOST_HEAP_USABLE 1024U
+#define MALLOC_HOST_RAM_SIZE    (MALLOC_HOST_HEAP_USABLE + STACK_MARGIN)
 
-static uint8_t host_ram[HOST_RAM_SIZE] __attribute__((aligned(8)));
+static uint8_t host_ram[MALLOC_HOST_RAM_SIZE] __attribute__((aligned(8)));
 static volatile int halt_count;
 
 void system_halt(void)
@@ -33,7 +33,7 @@ void system_halt(void)
 void malloc_host_reset(void);
 
 #define MALLOC_HEAP_START (host_ram)
-#define MALLOC_HEAP_END   (host_ram + HOST_RAM_SIZE)
+#define MALLOC_HEAP_END   (host_ram + MALLOC_HOST_RAM_SIZE)
 
 /* Darwin string.h turns memcpy/memset into macros; drop them so mem.h
    (pulled in by malloc.c) can declare the libc symbols. */
@@ -117,9 +117,10 @@ void test_coalesce_reclaims_large_block(void)
 
 void test_no_split_keeps_whole_block(void)
 {
-    /* Force leftover < MIN_BLOCK_SIZE so malloc takes the whole free block
+    /* Force leftover < MALLOC_MIN_BLOCK_SIZE so malloc takes the whole free block
        instead of splitting. */
-    void *p = malloc(HOST_HEAP_USABLE - HEADER_SIZE - (MIN_BLOCK_SIZE - 4U));
+    void *p = malloc(MALLOC_HOST_HEAP_USABLE - MALLOC_HEADER_SIZE -
+                     (MALLOC_MIN_BLOCK_SIZE - MALLOC_ALIGN));
     void *q;
 
     TEST_ASSERT_NOT_NULL(p);
@@ -154,7 +155,7 @@ void test_realloc_corrupted_magic_halts(void)
 
     TEST_ASSERT_NOT_NULL(p);
     b      = block_from_data(p);
-    b->hdr = (b->hdr & ~MAGIC_MASK) | 0xDEAD0000U;
+    b->hdr = (b->hdr & ~MALLOC_MAGIC_MASK) | 0xDEAD0000U;
 
     TEST_ASSERT_NULL(realloc(p, 64));
     TEST_ASSERT_EQUAL_INT(1, halt_count);
@@ -295,7 +296,7 @@ void test_corrupted_magic_halts(void)
 
     TEST_ASSERT_NOT_NULL(p);
     b      = block_from_data(p);
-    b->hdr = (b->hdr & ~MAGIC_MASK) | 0xDEAD0000U;
+    b->hdr = (b->hdr & ~MALLOC_MAGIC_MASK) | 0xDEAD0000U;
 
     free(p);
     TEST_ASSERT_EQUAL_INT(1, halt_count);
@@ -309,7 +310,7 @@ void test_corrupted_size_halts(void)
     TEST_ASSERT_NOT_NULL(p);
     b = block_from_data(p);
     /* Zero the size field; keep magic and used bit so magic check passes. */
-    b->hdr = (b->hdr & ~SIZE_MASK) | USED_FLAG;
+    b->hdr = (b->hdr & ~MALLOC_SIZE_MASK) | MALLOC_USED_FLAG;
 
     free(p);
     TEST_ASSERT_EQUAL_INT(1, halt_count);

@@ -107,7 +107,7 @@ static inline uint8_t preempts_current(const rtos_tcb_t *tcb)
 
 static inline void ready_wake(rtos_tcb_t *tcb)
 {
-    tcb->state       = RTOS_ST_READY;
+    tcb->state       = RTOS_STATE_READY;
     tcb->delay_ticks = 0U;
     rtos_ready_push(tcb);
 }
@@ -221,9 +221,9 @@ rtos_tcb_t *rtos_sched_next(void)
 
     if (cur != 0) {
         stack_check(cur);
-        if (cur->state == RTOS_ST_RUNNING) {
+        if (cur->state == RTOS_STATE_RUNNING) {
             /* Stolen, not blocked: put it back at the FIFO head. */
-            cur->state = RTOS_ST_READY;
+            cur->state = RTOS_STATE_READY;
             ready_insert_head(cur);
         }
     }
@@ -239,7 +239,7 @@ rtos_tcb_t *rtos_sched_next(void)
         return g_rtos_current;
     }
     stack_check(next);
-    next->state    = RTOS_ST_RUNNING;
+    next->state    = RTOS_STATE_RUNNING;
     g_rtos_current = next;
     return next;
 }
@@ -251,7 +251,7 @@ void rtos_sched_tick(void)
     uint32_t key    = rtos_crit_enter();
     rtos_tcb_t *cur = g_rtos_current;
 
-    if (cur != 0 && cur->state == RTOS_ST_RUNNING && cur->budget_ticks != 0U) {
+    if (cur != 0 && cur->state == RTOS_STATE_RUNNING && cur->budget_ticks != 0U) {
         cur->used_ticks++;
         if (cur->used_ticks == cur->budget_ticks) {
             /*
@@ -275,7 +275,7 @@ void rtos_sched_tick(void)
         if (tcb == g_rtos_current) {
             continue;
         }
-        if (tcb->state != RTOS_ST_DELAYED && tcb->state != RTOS_ST_WAITING) {
+        if (tcb->state != RTOS_STATE_DELAYED && tcb->state != RTOS_STATE_WAITING) {
             continue;
         }
         if (tcb->delay_ticks == 0U || tcb->delay_ticks == RTOS_WAIT_FOREVER) {
@@ -285,7 +285,7 @@ void rtos_sched_tick(void)
         if (tcb->delay_ticks != 0U) {
             continue;
         }
-        if (tcb->state == RTOS_ST_WAITING) {
+        if (tcb->state == RTOS_STATE_WAITING) {
             wait_unlink(tcb);
             tcb->wait_result = 0U; /* timeout */
         }
@@ -308,7 +308,7 @@ void rtos_require_running_task(void)
      * A wait that has not switched yet is already DELAYED or WAITING.
      */
     if (s_started == 0U || g_rtos_current == 0 || rtos_port_in_isr() != 0U ||
-        g_rtos_current->state != RTOS_ST_RUNNING) {
+        g_rtos_current->state != RTOS_STATE_RUNNING) {
         system_halt();
     }
 }

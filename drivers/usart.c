@@ -4,13 +4,15 @@
 
 #define USART_RX_ERROR_MASK \
     (USART_ISR_PE | USART_ISR_FE | USART_ISR_NE | USART_ISR_ORE)
-#define USART_ERROR_CLEAR_MASK \
+#define USART_RX_ERROR_CLEAR_MASK \
     (USART_ICR_PECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_ORECF)
 #define USART_DEINIT_POLL_LIMIT 100000U
 
 /* PA0/PA1 MODER and PUPDR fields (2 bits per pin). */
-#define CONSOLE_TX_MODE_SHIFT   0U
-#define CONSOLE_RX_MODE_SHIFT   2U
+#define USART_CONSOLE_TX_MODE_SHIFT 0U
+#define USART_CONSOLE_RX_MODE_SHIFT 2U
+#define USART_HEX_NIBBLE_BITS       4U
+#define USART_HEX_HIGH_NIBBLE_SHIFT 28U
 
 static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
 {
@@ -26,7 +28,7 @@ static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
 
 int usart_8n1_poll_enable(uint32_t brr)
 {
-    if (brr == 0U || brr > 0xFFFFU) {
+    if (brr == 0U || brr > USART_BRR_MAX) {
         return 0;
     }
 
@@ -38,7 +40,7 @@ int usart_8n1_poll_enable(uint32_t brr)
     USART1_CR3 = 0U; /* No flow control or DMA. */
     USART1_BRR = brr;
     /* Discard receive errors left over from any earlier use. */
-    USART1_ICR = USART_ERROR_CLEAR_MASK;
+    USART1_ICR = USART_RX_ERROR_CLEAR_MASK;
 
     /*
      * Enable the 8-entry FIFOs so a polling reader can afford slow work
@@ -58,7 +60,7 @@ int usart_8n1_poll_enable(uint32_t brr)
 
 int usart_console_init(uint32_t brr)
 {
-    if (brr == 0U || brr > 0xFFFFU) {
+    if (brr == 0U || brr > USART_BRR_MAX) {
         return 0;
     }
 
@@ -66,11 +68,11 @@ int usart_console_init(uint32_t brr)
 
     /* Console wiring: USART1 AF4 on PA0 (TX) / PA1 (RX). */
     GPIOA_MODER = (GPIOA_MODER & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
-                  (GPIO_MODER_ALTERNATE << CONSOLE_TX_MODE_SHIFT) |
-                  (GPIO_MODER_ALTERNATE << CONSOLE_RX_MODE_SHIFT);
+                  (GPIO_MODER_ALTERNATE << USART_CONSOLE_TX_MODE_SHIFT) |
+                  (GPIO_MODER_ALTERNATE << USART_CONSOLE_RX_MODE_SHIFT);
     GPIOA_OTYPER &= ~(GPIOA_PA0_PIN | GPIOA_PA1_PIN);
     GPIOA_PUPDR = (GPIOA_PUPDR & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
-                  (GPIO_PUPDR_PULLUP << CONSOLE_RX_MODE_SHIFT);
+                  (GPIO_PUPDR_PULLUP << USART_CONSOLE_RX_MODE_SHIFT);
     GPIOA_AFRL  = (GPIOA_AFRL & ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK)) |
                   GPIOA_PA0_AF4 | GPIOA_PA1_AF4;
 
@@ -89,8 +91,8 @@ void usart_console_deinit(void)
     if ((RCC_IOPENR & RCC_IOPENR_GPIOAEN) != 0U) {
         GPIOA_MODER =
             (GPIOA_MODER & ~(GPIOA_PA0_MODE_MASK | GPIOA_PA1_MODE_MASK)) |
-            (GPIO_MODER_ANALOG << CONSOLE_TX_MODE_SHIFT) |
-            (GPIO_MODER_ANALOG << CONSOLE_RX_MODE_SHIFT);
+            (GPIO_MODER_ANALOG << USART_CONSOLE_TX_MODE_SHIFT) |
+            (GPIO_MODER_ANALOG << USART_CONSOLE_RX_MODE_SHIFT);
         GPIOA_AFRL &= ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK);
         rcc_disable_gpioa_clock();
     }
@@ -126,7 +128,7 @@ usart_rx_status_t usart_read_byte(uint8_t *byte)
     const uint32_t status = USART1_ISR;
 
     if ((status & USART_RX_ERROR_MASK) != 0U) {
-        USART1_ICR = USART_ERROR_CLEAR_MASK;
+        USART1_ICR = USART_RX_ERROR_CLEAR_MASK;
         if ((status & USART_ISR_RXNE) != 0U) {
             (void)USART1_RDR;
         }
@@ -178,7 +180,7 @@ int usart_write_hex32(uint32_t value, uint32_t poll_limit)
         return 0;
     }
 
-    for (shift = 28U;; shift -= 4U) {
+    for (shift = USART_HEX_HIGH_NIBBLE_SHIFT;; shift -= USART_HEX_NIBBLE_BITS) {
         if (!usart_write_byte((uint8_t)hex[(value >> shift) & 0x0FU],
                               poll_limit)) {
             return 0;

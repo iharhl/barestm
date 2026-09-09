@@ -29,11 +29,11 @@
 #define RTOS_PRIO_USER_LOWEST (RTOS_PRIO_LOWEST - 1U)
 #define RTOS_WAIT_FOREVER     UINT32_MAX
 
-#define RTOS_ST_INACTIVE      0U
-#define RTOS_ST_READY         1U
-#define RTOS_ST_RUNNING       2U
-#define RTOS_ST_DELAYED       3U
-#define RTOS_ST_WAITING       4U
+#define RTOS_STATE_INACTIVE      0U
+#define RTOS_STATE_READY         1U
+#define RTOS_STATE_RUNNING       2U
+#define RTOS_STATE_DELAYED       3U
+#define RTOS_STATE_WAITING       4U
 
 struct rtos_mutex;
 

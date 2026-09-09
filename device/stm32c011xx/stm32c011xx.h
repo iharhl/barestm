@@ -231,6 +231,9 @@
 #define NVIC_ISPR                ((volatile uint32_t *)(NVIC_BASE + 0x100))
 #define NVIC_ICPR                ((volatile uint32_t *)(NVIC_BASE + 0x180))
 
+#define NVIC_ALL_IRQS_MASK       0xFFFFFFFFU
+#define NVIC_IRQS_PER_WORD       32U
+
 /* Device IRQ numbers: bit index in NVIC_ISER/ICER/ISPR/ICPR.
  * Same order as IRQ0-IRQ31 in vectors.c. */
 #define WWDG_IRQn                0U
@@ -278,7 +281,6 @@ static inline void nvic_disable_irq(uint32_t irqn)
 #define SCB_VTOR              (*(volatile uint32_t *)(SCB_BASE + 0xD08))
 #define SCB_ICSR              (*(volatile uint32_t *)(SCB_BASE + 0xD04))
 #define SCB_AIRCR             (*(volatile uint32_t *)(SCB_BASE + 0xD0C))
-#define SCB_SHPR              ((volatile uint32_t *)(SCB_BASE + 0xD1C))
 #define SCB_SHPR2             (*(volatile uint32_t *)(SCB_BASE + 0xD1C))
 #define SCB_SHPR3             (*(volatile uint32_t *)(SCB_BASE + 0xD20))
 
@@ -292,6 +294,8 @@ static inline void nvic_disable_irq(uint32_t irqn)
 /* ------------------------------------------------------------------ */
 /*  SysTick - 24-bit system tick timer                                */
 /* ------------------------------------------------------------------ */
+#define SYST_RVR_MAX          0x00FFFFFFU
+#define USART_BRR_MAX         0xFFFFU
 #define SYST_CSR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x00))
 #define SYST_RVR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x04))
 #define SYST_CVR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x08))

@@ -81,8 +81,8 @@ Flashes `bootloader_packaged.bin` @ `0x08000000` and `stub_fw_packaged.bin` @
 
 ### UART firmware update (opt-in)
 
-Off by default. Enable `BOOTLOADER_IAP_ENABLE` (preset `arm-gcc-release-iap`,
-or `-DBOOTLOADER_IAP_ENABLE=ON` on any ARM preset). USART1 PA0/PA1 at
+Off by default. Enable `BL_IAP_ENABLE` (preset `arm-gcc-release-iap`,
+or `-DBL_IAP_ENABLE=ON` on any ARM preset). USART1 PA0/PA1 at
 115200 8N1 listens briefly after reset (and forever if the image is invalid,
 or if firmware wrote `IAP_REQUEST_MAGIC` via `crash_dump_request_iap()`).
 Incoming major must be >= a still-valid installed major. Protocol, version
@@ -103,7 +103,7 @@ cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag
 ```
 
 - `CRASH_DUMP_UART_ENABLE` - labeled hex crash dump on USART1 (PA0 TX).
-- `BOOTLOADER_DEBUG_LOG_ENABLE` - short `BL: ...` strings on USART1.
+- `BL_DEBUG_LOG_ENABLE` - short `BL: ...` strings on USART1.
 
 Flash/SRAM of the bootloader (plain, debug log, USART update) and the
 malloc / RTOS example images: [docs/architecture.md](docs/architecture.md#image-sizes-stm32c011f6).

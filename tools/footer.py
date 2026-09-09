@@ -6,9 +6,9 @@ import struct
 from tools.layout import FW_FOOTER_SIZE, FW_MAGIC
 
 FW_VERSION_DEFAULT = "1.0.0"
-FW_VERSION_LEN = 8
+FW_VERSION_SIZE = 8
 
-# magic (4) + image_size (4) + image_crc (4) + version[8] (8) +
+# magic (4) + image_size (4) + image_crc (4) + version[FW_VERSION_SIZE] (8) +
 # reserved[11] (44) = 64 bytes total
 _FOOTER_FMT = '<III8s11I'
 _FOOTER_RESERVED = 11
@@ -18,7 +18,7 @@ def encode_version(version: str) -> bytes:
     """
     Encode a SemVer string into the footer's 8-byte field.
     """
-    return version.encode("ascii")[:FW_VERSION_LEN].ljust(FW_VERSION_LEN, b'\x00')
+    return version.encode("ascii")[:FW_VERSION_SIZE].ljust(FW_VERSION_SIZE, b'\x00')
 
 
 def _decode_version(data: bytes) -> str:
@@ -34,7 +34,7 @@ def get_version_major(version: str) -> int | None:
     """
     n = 0
     digits = 0
-    for ch in version[:FW_VERSION_LEN]:
+    for ch in version[:FW_VERSION_SIZE]:
         if ch < "0" or ch > "9":
             break
         n = n * 10 + (ord(ch) - ord("0"))

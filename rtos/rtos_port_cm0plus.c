@@ -1,5 +1,6 @@
 #include "rtos_port.h"
 
+#include "compiler.h"
 #include "device.h"
 #include "rtos_internal.h"
 
@@ -17,13 +18,15 @@
 #error "RTOS_TICK_HZ is too high for SYSTEM_CORE_CLOCK_HZ"
 #endif
 
-#if RTOS_SYSTICK_RELOAD > 0x00FFFFFFU
+#if RTOS_SYSTICK_RELOAD > SYST_RVR_MAX
 #error "SysTick reload does not fit in 24 bits"
 #endif
 
 #define RTOS_EXC_PRIO_PENDSV  0xC0U /* least urgent: runs the switch */
 #define RTOS_EXC_PRIO_SYSTICK 0x80U /* above PendSV; tick only pends it */
 #define RTOS_XPSR_THUMB       0x01000000U
+#define RTOS_PORT_FRAME_WORDS 16U
+#define RTOS_EXC_RETURN_PSP   0xFFFFFFFDU
 
 extern uint32_t _estack;
 
@@ -37,8 +40,8 @@ void rtos_port_stack_init(rtos_tcb_t *tcb,
 {
     /* PSP: r4-r11 at [0..7], then r0 r1 r2 r3 r12 LR PC xPSR. */
     uint32_t *top = (uint32_t *)(void *)((uint8_t *)stack + stack_bytes);
-    top -= 16U;
-    for (uint32_t i = 0U; i < 16U; i++) {
+    top -= RTOS_PORT_FRAME_WORDS;
+    for (uint32_t i = 0U; i < RTOS_PORT_FRAME_WORDS; i++) {
         top[i] = 0U;
     }
     top[8]  = (uint32_t)arg;                 /* r0 */
@@ -105,18 +108,18 @@ void isr_systick(void)
 }
 
 /*
- * Mask IRQs for the whole switch: SysTick and device IRQs are higher
- * priority than PendSV and would otherwise mutate the ready queues
- * inside rtos_sched_next. Cortex-M0+ has no BASEPRI.
+ * PendSV context switch with IRQs masked (M0+ has no BASEPRI, so SysTick /
+ * device IRQs could otherwise corrupt rtos_sched_next).
  *
- * Save r4-r11 on the outgoing PSP, rebase MSP to _estack so the first
- * return through PSP does not leave reset/main frames on the handler
- * stack, pick the next TCB, restore, return with EXC_RETURN 0xFFFFFFFD
- * (thread mode, PSP).
+ * - Save r4-r11 of the outgoing task on its PSP.
+ * - Set MSP to _estack to discard the reset/main call chain; the kernel
+ *   never returns to main() after rtos_start().
+ * - Pick the next TCB, restore its r4-r11 + exception frame, set PSP.
+ * - Return with EXC_RETURN in RTOS_EXC_RETURN_PSP (privileged Thread, PSP).
  */
 __attribute__((naked)) void isr_pendsv(void)
 {
-    __asm__ volatile(".syntax unified            \n"
+    __asm__ volatile(".syntax unified           \n"
                      "cpsid i                   \n"
                      "ldr   r1, =g_rtos_current \n"
                      "ldr   r2, [r1]            \n"
@@ -151,7 +154,7 @@ __attribute__((naked)) void isr_pendsv(void)
                      "adds  r0, r0, r3          \n"
                      "msr   psp, r0             \n"
                      "cpsie i                   \n"
-                     "ldr   r0, =0xFFFFFFFD     \n"
+                     "ldr   r0, =" ASM_STRINGIFY(RTOS_EXC_RETURN_PSP) " \n"
                      "mov   lr, r0              \n"
                      "bx    lr                  \n");
 }

@@ -14,11 +14,11 @@ from tools.footer import (
     get_version_major,
     unpack_footer,
 )
-from tools.layout import FW_FOOTER_SIZE, FW_SIZE
+from tools.layout import FW_FOOTER_SIZE, FW_MAGIC_SIZE, FW_SIZE
 
 ACK = b"K"
 NAK = b"N"
-ENTER = FW_MAGIC.to_bytes(4, "little")
+ENTER = FW_MAGIC.to_bytes(FW_MAGIC_SIZE, "little")
 IAP_LISTEN_MS = 200
 
 

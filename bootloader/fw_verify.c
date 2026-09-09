@@ -20,7 +20,7 @@ static int fw_handler_address_valid(uint32_t handler,
     }
 
     /* A Thumb handler must have a complete 16-bit instruction in the image. */
-    return image_end - target >= 2U;
+    return image_end - target >= FW_MIN_INSTR_SIZE;
 }
 
 static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
@@ -31,7 +31,7 @@ static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
         return FW_ERR_ARG;
     }
 
-    if (image_size < FW_MIN_IMAGE_SIZE || image_size > FW_IMAGE_MAX) {
+    if (image_size < FW_IMAGE_MIN_SIZE || image_size > FW_IMAGE_MAX_SIZE) {
         return FW_ERR_SIZE;
     }
 
@@ -39,8 +39,8 @@ static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
     const uint32_t reset = isr_vector[1];
 
     /* Application stack starts after dump + minimum exception headroom. */
-    if (msp < (CRASH_DUMP_END + FW_MIN_STACK_BYTES) ||
-        msp > SRAM_BASE + SRAM_SIZE || (msp & 0x07U) != 0U) {
+    if (msp < (CRASH_DUMP_END + FW_MIN_STACK_SIZE) ||
+        msp > SRAM_BASE + SRAM_SIZE || (msp & FW_STACK_ALIGN_MASK) != 0U) {
         return FW_ERR_IVT;
     }
 
@@ -53,7 +53,7 @@ static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
     }
 
     /* Every populated exception/IRQ vector must point into this image. */
-    for (uint32_t i = 2U; i < STM32_VECTOR_COUNT; i++) {
+    for (uint32_t i = FW_IVT_HEADER_WORDS; i < STM32_VECTOR_COUNT; i++) {
         if (isr_vector[i] != 0U &&
             !fw_handler_address_valid(isr_vector[i], code_base, image_end)) {
             return FW_ERR_IVT;
@@ -72,7 +72,7 @@ fw_status_t fw_verify(fw_handoff_t *handoff)
     handoff->reset_handler = 0U;
 
     /* Read the firmware footer from flash. */
-    const fw_footer_t *footer = (const fw_footer_t *)FW_FOOTER;
+    const fw_footer_t *footer = (const fw_footer_t *)FW_FOOTER_BASE;
 
     /* Reject if magic number is missing (no image present or
        flash is erased). */
@@ -80,9 +80,9 @@ fw_status_t fw_verify(fw_handoff_t *handoff)
         return FW_ERR_MAGIC;
     }
 
-    DEBUG_LOG_TEXT("BL: fw ver ");
-    DEBUG_LOG_TEXT_N(footer->version, sizeof footer->version);
-    DEBUG_LOG_TEXT("\r\n");
+    BL_LOG_TEXT("BL: fw ver ");
+    BL_LOG_TEXT_N(footer->version, sizeof footer->version);
+    BL_LOG_TEXT("\r\n");
 
     const uint32_t *isr_vector = (const uint32_t *)FW_BASE;
     const fw_status_t ivt      = fw_validate_ivt(

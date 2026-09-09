@@ -102,11 +102,12 @@ __attribute__((naked, noinline)) NORETURN void crash_dump_save(
             "1:                        \n" /* PSP-active path. */                        \
             "mrs   r0, psp             \n" /* Select the stacked frame on PSP. */        \
             "2:                        \n" /* Common call path. */                       \
-            "movs  r2, #" #fault_code "\n" /* Pass CRASH_FAULT_HARDFAULT/NMI. */         \
+            "movs  r2, %0              \n" /* Pass CRASH_FAULT_* code. */                \
             "b     crash_dump_save     \n" /* Enter the safe-stack C bridge. */          \
-        );                                                                               \
+            : /* no outputs */                                                           \
+            : "I"(fault_code));                                                          \
     }
 /* clang-format on */
 
-CRASH_FAULT_HANDLER(isr_hardfault, 1)
-CRASH_FAULT_HANDLER(isr_nmi, 2)
+CRASH_FAULT_HANDLER(isr_hardfault, CRASH_FAULT_HARDFAULT)
+CRASH_FAULT_HANDLER(isr_nmi, CRASH_FAULT_NMI)

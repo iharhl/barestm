@@ -16,9 +16,9 @@
 #include "usart_host.h"
 
 #undef FW_BASE
-#undef FW_FOOTER
+#undef FW_FOOTER_BASE
 #define FW_BASE   ((uintptr_t)iap_host.flash)
-#define FW_FOOTER (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
+#define FW_FOOTER_BASE (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
 
 #include "device.h"
 

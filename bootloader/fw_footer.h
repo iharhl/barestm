@@ -10,21 +10,21 @@
  * and is read by the bootloader before jumping.
  */
 
-#define FW_VERSION_LEN     8U
+#define FW_VERSION_SIZE    8U
 
 /*
- * ASCII SemVer written into the FW_VERSION_LEN footer field
+ * ASCII SemVer written into the FW_VERSION_SIZE footer field
  * (fits up to "99.99.99") when packaging omits --version.
  */
 #define FW_VERSION_DEFAULT "1.0.0"
 
 /* Firmware image footer structure. */
 typedef struct {
-    uint32_t magic;               /* FW_MAGIC                         */
-    uint32_t image_size;          /* firmware image size in bytes     */
-    uint32_t image_crc;           /* CRC-32/MPEG2 of the image        */
-    char version[FW_VERSION_LEN]; /* ASCII SemVer "MAJOR.MINOR.PATCH" */
-    uint32_t reserved[11];        /* reserved for future use          */
+    uint32_t magic;                /* FW_MAGIC                          */
+    uint32_t image_size;           /* firmware image size in bytes      */
+    uint32_t image_crc;            /* CRC-32/MPEG2 of the image         */
+    char version[FW_VERSION_SIZE]; /* ASCII SemVer "MAJOR.MINOR.PATCH"  */
+    uint32_t reserved[11];         /* reserved for future use           */
 } fw_footer_t;
 
 _Static_assert(sizeof(fw_footer_t) == FW_FOOTER_SIZE,

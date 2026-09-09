@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "crc_reference.h"
+#include "flash.h"
 #include "fw_verify.h"
 
 void fw_image_encode_version(char *out, const char *version)
@@ -45,7 +46,7 @@ void fw_image_install_valid_at(uint8_t *slot,
                                const char *version,
                                uintptr_t image_base)
 {
-    memset(slot, 0xFF, FW_SIZE);
+    memset(slot, FLASH_ERASED_BYTE, FW_SIZE);
     for (size_t i = 0; i < payload; i++) {
         slot[i] = (uint8_t)(i * 7u + 3u);
     }
