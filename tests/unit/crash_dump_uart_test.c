@@ -40,7 +40,7 @@ void test_complete_dump_is_labeled_hex(void)
     TEST_ASSERT_TRUE(
         crash_dump_uart_report((const volatile crash_dump_t *)&dump));
     TEST_ASSERT_NOT_NULL(strstr(out, "CRASH\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "type=0x00000001\r\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "type=0x00000003\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "status=0x00000001\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "pc=0x00001006\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "lr=0x00001005\r\n"));

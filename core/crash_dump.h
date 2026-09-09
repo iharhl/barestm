@@ -30,10 +30,19 @@
 /* 0x31504149 = ASCII "IAP1" - sticky IAP request. */
 #define IAP_REQUEST_MAGIC              0x31504149U
 
-/* fault_type values written by the capture entry points. */
-#define CRASH_FAULT_HARDFAULT          1U
-#define CRASH_FAULT_NMI                2U
-#define CRASH_FAULT_DEADLINE           3U
+/*
+ * fault_type values written by the capture entry points.
+ * Exception-sourced faults carry the CPU exception number.
+ * Software-detected crashes start at CRASH_FAULT_SW_BASE.
+ * 0 = none.
+ */
+typedef enum {
+    CRASH_FAULT_NONE      = 0,
+    CRASH_FAULT_NMI       = 2,
+    CRASH_FAULT_HARDFAULT = 3,
+    CRASH_FAULT_SW_BASE   = 0x100,
+    CRASH_FAULT_DEADLINE  = CRASH_FAULT_SW_BASE,
+} crash_fault_t;
 
 /* Values in the spare frame-status word. */
 #define CRASH_DUMP_FRAME_INVALID       0U
