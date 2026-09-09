@@ -10,8 +10,9 @@
 #include "rtos_task.h"
 
 #define RTOS_REGISTRY_MAX (RTOS_TASK_MAX + 1U) /* user tasks plus idle */
-#define RTOS_STACK_MIN_SIZE    72U /* frame + r4-r11 + guard word; 8-byte aligned */
-#define RTOS_STACK_FILL   0xA5A5A5A5U
+#define RTOS_STACK_MIN_SIZE \
+    72U /* frame + r4-r11 + guard word; 8-byte aligned */
+#define RTOS_STACK_FILL 0xA5A5A5A5U
 
 extern rtos_tcb_t *g_rtos_current;
 

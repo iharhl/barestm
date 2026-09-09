@@ -45,8 +45,8 @@ typedef enum {
 } crash_fault_t;
 
 /* Values in the spare frame-status word. */
-#define CRASH_DUMP_FRAME_INVALID       0U
-#define CRASH_DUMP_FRAME_VALID         1U
+#define CRASH_DUMP_FRAME_INVALID 0U
+#define CRASH_DUMP_FRAME_VALID   1U
 
 typedef struct {
     uint32_t magic;        /* validity/commit marker            */

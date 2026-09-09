@@ -107,6 +107,8 @@ void isr_systick(void)
     rtos_sched_tick();
 }
 
+/* clang-format off */
+
 /*
  * PendSV context switch with IRQs masked (M0+ has no BASEPRI, so SysTick /
  * device IRQs could otherwise corrupt rtos_sched_next).
@@ -158,3 +160,5 @@ __attribute__((naked)) void isr_pendsv(void)
                      "mov   lr, r0              \n"
                      "bx    lr                  \n");
 }
+
+/* clang-format on */

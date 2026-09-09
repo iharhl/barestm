@@ -251,7 +251,8 @@ void rtos_sched_tick(void)
     uint32_t key    = rtos_crit_enter();
     rtos_tcb_t *cur = g_rtos_current;
 
-    if (cur != 0 && cur->state == RTOS_STATE_RUNNING && cur->budget_ticks != 0U) {
+    if (cur != 0 && cur->state == RTOS_STATE_RUNNING &&
+        cur->budget_ticks != 0U) {
         cur->used_ticks++;
         if (cur->used_ticks == cur->budget_ticks) {
             /*
@@ -275,7 +276,8 @@ void rtos_sched_tick(void)
         if (tcb == g_rtos_current) {
             continue;
         }
-        if (tcb->state != RTOS_STATE_DELAYED && tcb->state != RTOS_STATE_WAITING) {
+        if (tcb->state != RTOS_STATE_DELAYED &&
+            tcb->state != RTOS_STATE_WAITING) {
             continue;
         }
         if (tcb->delay_ticks == 0U || tcb->delay_ticks == RTOS_WAIT_FOREVER) {

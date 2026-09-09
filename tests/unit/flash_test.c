@@ -51,7 +51,8 @@ void test_erase_page_zero_clears_bootloader_page(void)
 {
     TEST_ASSERT_TRUE(flash_unlock());
     TEST_ASSERT_TRUE(flash_erase_page(0U));
-    TEST_ASSERT_EACH_EQUAL_UINT8(FLASH_ERASED_BYTE, flash_host_mem, FLASH_PAGE_SIZE);
+    TEST_ASSERT_EACH_EQUAL_UINT8(FLASH_ERASED_BYTE, flash_host_mem,
+                                 FLASH_PAGE_SIZE);
     TEST_ASSERT_EQUAL_UINT8(0xA5, flash_host_mem[FLASH_PAGE_SIZE]);
 }
 

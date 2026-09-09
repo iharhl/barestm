@@ -27,7 +27,8 @@ void fw_jump(const fw_handoff_t *handoff)
 
     /* Disable every NVIC IRQ and clear its pending bit. On Cortex-M0+
        a single 32-bit register covers all IRQs. */
-    const uint32_t nvic_words = (STM32_IRQ_COUNT + NVIC_IRQS_PER_WORD - 1U) / NVIC_IRQS_PER_WORD;
+    const uint32_t nvic_words =
+        (STM32_IRQ_COUNT + NVIC_IRQS_PER_WORD - 1U) / NVIC_IRQS_PER_WORD;
     for (uint32_t i = 0U; i < nvic_words; i++) {
         NVIC_ICER[i] = NVIC_ALL_IRQS_MASK;
         NVIC_ICPR[i] = NVIC_ALL_IRQS_MASK;

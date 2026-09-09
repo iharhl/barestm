@@ -24,7 +24,7 @@ static uint8_t test_flash[FW_SIZE];
    buffer above. */
 #undef FW_BASE
 #undef FW_FOOTER_BASE
-#define FW_BASE   ((uintptr_t)test_flash)
+#define FW_BASE        ((uintptr_t)test_flash)
 #define FW_FOOTER_BASE (FW_BASE + FW_SIZE - FW_FOOTER_SIZE)
 
 #include "crc_reference.h"

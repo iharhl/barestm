@@ -3,11 +3,11 @@
 
 #include "fw_verify.h"
 
-#define IAP_ACK       0x4BU /* 'K' */
-#define IAP_NAK       0x4EU /* 'N' */
-#define IAP_LISTEN_MS 200U
-#define IAP_TICK_HZ   1000U
-#define IAP_SYSTICK_RELOAD ((SYSTEM_CORE_CLOCK_HZ / IAP_TICK_HZ) - 1U)
+#define IAP_ACK             0x4BU /* 'K' */
+#define IAP_NAK             0x4EU /* 'N' */
+#define IAP_LISTEN_MS       200U
+#define IAP_TICK_HZ         1000U
+#define IAP_SYSTICK_RELOAD  ((SYSTEM_CORE_CLOCK_HZ / IAP_TICK_HZ) - 1U)
 #define IAP_BYTE_TIMEOUT_MS 500U /* 87 us/byte at 115200 */
 #define IAP_DRAIN_MS        5U
 

@@ -90,7 +90,8 @@ int flash_erase_page(uint32_t page)
 
 #ifdef FLASH_HOST_TEST
     /* Fake the HW erase op for host tests. */
-    memset(flash_host_mem + page * FLASH_PAGE_SIZE, FLASH_ERASED_BYTE, FLASH_PAGE_SIZE);
+    memset(flash_host_mem + page * FLASH_PAGE_SIZE, FLASH_ERASED_BYTE,
+           FLASH_PAGE_SIZE);
     FLASH_SR |= flash_host_sr_or;
 #endif
 
@@ -133,10 +134,11 @@ int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
 #ifdef FLASH_HOST_TEST
     /* Fake the HW flash write op for host tests. */
     memcpy(flash_host_mem + (addr - FLASH_BASE), &lo, sizeof lo);
-    memcpy(flash_host_mem + (addr - FLASH_BASE) + sizeof(uint32_t), &hi, sizeof hi);
+    memcpy(flash_host_mem + (addr - FLASH_BASE) + sizeof(uint32_t), &hi,
+           sizeof hi);
     FLASH_SR |= FLASH_SR_EOP | flash_host_sr_or;
 #else
-    *(volatile uint32_t *)addr                       = lo;
+    *(volatile uint32_t *)addr                      = lo;
     *(volatile uint32_t *)(addr + sizeof(uint32_t)) = hi;
 #endif
 

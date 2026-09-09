@@ -5,7 +5,7 @@
 
 #include "layout.h"
 
-#define FLASH_PAGE_COUNT (FLASH_SIZE / FLASH_PAGE_SIZE)
+#define FLASH_PAGE_COUNT  (FLASH_SIZE / FLASH_PAGE_SIZE)
 #define FLASH_ERASED_BYTE 0xFFU
 
 /*

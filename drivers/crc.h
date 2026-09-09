@@ -14,10 +14,10 @@
  * padding in the upper bytes.
  */
 
-#define CRC_POLY        0x04C11DB7U
-#define CRC_INIT_VALUE  0xFFFFFFFFU
-#define CRC_TOP_BIT     0x80000000U
-#define CRC_BIT_COUNT   32U
+#define CRC_POLY       0x04C11DB7U
+#define CRC_INIT_VALUE 0xFFFFFFFFU
+#define CRC_TOP_BIT    0x80000000U
+#define CRC_BIT_COUNT  32U
 
 /*
  * Initialise the CRC peripheral.

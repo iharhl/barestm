@@ -74,9 +74,9 @@ typedef struct {
     ((uint32_t)MALLOC_HEAP_MAGIC << 16U) /* MALLOC_HEAP_MAGIC in position */
 
 /* Extract fields from packed hdr field. */
-#define MALLOC_BLOCK_SIZE(b)     ((b)->hdr & MALLOC_SIZE_MASK)
-#define MALLOC_BLOCK_USED(b)     ((b)->hdr & MALLOC_USED_FLAG)
-#define MALLOC_BLOCK_FREE(b)     (!MALLOC_BLOCK_USED(b))
+#define MALLOC_BLOCK_SIZE(b) ((b)->hdr & MALLOC_SIZE_MASK)
+#define MALLOC_BLOCK_USED(b) ((b)->hdr & MALLOC_USED_FLAG)
+#define MALLOC_BLOCK_FREE(b) (!MALLOC_BLOCK_USED(b))
 #define MALLOC_BLOCK_MAGIC_OK(b) \
     (((b)->hdr & MALLOC_MAGIC_MASK) == MALLOC_MAGIC_VALUE)
 
@@ -296,7 +296,8 @@ static void coalesce(block_t *b)
             return;
         }
         free_list_remove(next);
-        b->hdr = block_encode(MALLOC_BLOCK_SIZE(b) + MALLOC_BLOCK_SIZE(next), 0);
+        b->hdr =
+            block_encode(MALLOC_BLOCK_SIZE(b) + MALLOC_BLOCK_SIZE(next), 0);
     }
 
     /* Backward merge:
@@ -306,8 +307,9 @@ static void coalesce(block_t *b)
     block_t *prev = prev_phys(b);
     if (prev != NULL && MALLOC_BLOCK_FREE(prev)) {
         free_list_remove(prev);
-        prev->hdr = block_encode(MALLOC_BLOCK_SIZE(prev) + MALLOC_BLOCK_SIZE(b), 0);
-        b         = prev; /* merged block is now at prev */
+        prev->hdr =
+            block_encode(MALLOC_BLOCK_SIZE(prev) + MALLOC_BLOCK_SIZE(b), 0);
+        b = prev; /* merged block is now at prev */
     }
 
     free_list_insert(b);
@@ -479,7 +481,8 @@ void free(void *ptr)
     }
 
     /* Halt on corrupt header or double-free. */
-    if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) || MALLOC_BLOCK_FREE(b)) {
+    if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) ||
+        MALLOC_BLOCK_FREE(b)) {
         system_halt();
         irq_restore(primask);
         return;
@@ -519,7 +522,8 @@ void *realloc(void *ptr, uint32_t size)
     }
 
     /* Halt on corrupt header or double-free. */
-    if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) || MALLOC_BLOCK_FREE(b)) {
+    if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) ||
+        MALLOC_BLOCK_FREE(b)) {
         system_halt();
         irq_restore(primask);
         return NULL;

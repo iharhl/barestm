@@ -30,9 +30,10 @@ static void iap_systick_stop(void)
 
 static int iap_match_magic(uint32_t *matched, uint8_t byte)
 {
-    const uint8_t magic[FW_MAGIC_SIZE] = { (uint8_t)FW_MAGIC, (uint8_t)(FW_MAGIC >> 8),
-                               (uint8_t)(FW_MAGIC >> 16),
-                               (uint8_t)(FW_MAGIC >> 24) };
+    const uint8_t magic[FW_MAGIC_SIZE] = { (uint8_t)FW_MAGIC,
+                                           (uint8_t)(FW_MAGIC >> 8),
+                                           (uint8_t)(FW_MAGIC >> 16),
+                                           (uint8_t)(FW_MAGIC >> 24) };
 
     if (byte != magic[*matched]) {
         *matched = 0U;
