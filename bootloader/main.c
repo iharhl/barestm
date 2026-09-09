@@ -6,7 +6,7 @@
 #include "fw_verify.h"
 #include "fw_jump.h"
 #include "fw_iap.h"
-#include "debug_log.h"
+#include "log.h"
 
 /*
  * Bootloader main - firmware verify + jump, with optional UART update.
@@ -20,26 +20,26 @@ int main(void)
     int iap_forced     = 0;
 #endif
 
-    BL_LOG_TEXT("BL: boot\r\n");
+    LOG_TEXT("BL: boot\r\n");
 
 #if BL_IAP_ENABLE
     /* Firmware wrote IAP_REQUEST_MAGIC then reset. Honor it before dump report. */
     if (crash_dump_iap_requested()) {
         crash_dump_clear_iap_request();
         iap_forced = 1;
-        BL_LOG_TEXT("BL: iap request\r\n");
+        LOG_TEXT("BL: iap request\r\n");
     }
 #endif
 
     /* Pending SRAM dump from a prior fault: report if UART, then continue. */
     if (crash_dump_present()) {
-        BL_LOG_TEXT("BL: crash dump\r\n");
+        LOG_TEXT("BL: crash dump\r\n");
 #if CRASH_DUMP_UART_ENABLE
         (void)crash_dump_uart_report(
             (const volatile crash_dump_t *)CRASH_DUMP_BASE);
 #endif
         crash_dump_clear();
-        BL_LOG_FLUSH();
+        LOG_FLUSH();
     }
 
     /* Init the CRC peripheral. */
@@ -55,7 +55,7 @@ int main(void)
 #endif
 
     for (;;) {
-        BL_LOG_TEXT("BL: verify fw\r\n");
+        LOG_TEXT("BL: verify fw\r\n");
 
         /* Verify newly programmed firmware image. */
         status = fw_verify(&handoff);
@@ -70,19 +70,19 @@ int main(void)
 
         /* On success - report and jump. Return is not expected. */
         if (status == FW_OK) {
-            BL_LOG_TEXT("BL: fw ok ");
-            BL_LOG_HEX32(handoff.initial_msp);
-            BL_LOG_TEXT(" ");
-            BL_LOG_HEX32(handoff.reset_handler);
-            BL_LOG_TEXT("\r\n");
-            BL_LOG_FLUSH();
+            LOG_TEXT("BL: fw ok ");
+            LOG_HEX32(handoff.initial_msp);
+            LOG_TEXT(" ");
+            LOG_HEX32(handoff.reset_handler);
+            LOG_TEXT("\r\n");
+            LOG_FLUSH();
             fw_jump(&handoff);
         }
 
-        BL_LOG_TEXT("BL: fail ");
-        BL_LOG_HEX32((uint32_t)status);
-        BL_LOG_TEXT("\r\n");
-        BL_LOG_FLUSH();
+        LOG_TEXT("BL: fail ");
+        LOG_HEX32((uint32_t)status);
+        LOG_TEXT("\r\n");
+        LOG_FLUSH();
 
         /* No bootable image: wait for another update, or halt. */
 #if BL_IAP_ENABLE

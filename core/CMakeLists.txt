@@ -9,6 +9,7 @@
 #   barestm::malloc          - opt-in allocator
 #   barestm::rtos_preempt    - opt-in preemptive kernel (not with malloc)
 #   barestm::drivers         - low-layer peripherals
+#   barestm::log             - opt-in debug logging over USART1
 #
 # Optional USART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
@@ -90,6 +91,25 @@ target_compile_definitions(barestm_startup INTERFACE
 if(CRASH_DUMP_UART_ENABLE)
     target_link_libraries(barestm_startup INTERFACE barestm::drivers)
 endif()
+
+# ------------------------------------------------------------------------------
+# barestm::log - opt-in debug logging over USART1 (bootloader or firmware)
+# ------------------------------------------------------------------------------
+# Linking this library enables the LOG_* macros from log.h and pulls the USART
+# driver into the target.
+add_library(barestm_log INTERFACE)
+add_library(barestm::log ALIAS barestm_log)
+
+target_include_directories(barestm_log INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(barestm_log INTERFACE
+    barestm::drivers
+    barestm::compile_options
+)
+target_compile_definitions(barestm_log INTERFACE
+    BARESTM_LOG_ENABLE=1
+)
 
 # ------------------------------------------------------------------------------
 # barestm::malloc - lightweight allocator (opt-in)

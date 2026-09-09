@@ -112,6 +112,7 @@ Until tagged releases exist, pin `GIT_TAG` to `master`.
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
 | `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem). **Not** with `malloc` |
 | `barestm::drivers` | USART, RCC, FLASH, CRC |
+| `barestm::log` | Opt-in `LOG_*` debug logging over USART1 (`"log.h"`) |
 
 `barestm_target_image(<name> [LINKER_SCRIPT ...] [FOOTER] [PAD_TO ...] [DISASM] [SIZE_REPORT ...])`
 is always available. It writes `.hex` / `.bin` next to the ELF (from the
@@ -195,7 +196,7 @@ Set before FetchContent / `add_subdirectory`.
 | `RTOS_TASK_MAX` | 16 | User tasks for `barestm::rtos_preempt` (1..16; idle is extra) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `BL_IAP_ENABLE` | OFF | UART firmware update |
-| `BL_DEBUG_LOG_ENABLE` | OFF | Short `BL: ...` log strings |
+| `BL_DEBUG_LOG_ENABLE` | OFF | Short `BL: ...` log strings (links `barestm::log` into the bootloader) |
 
 Do **not** set `HOST_TESTS=ON` in a parent project expecting package targets.
 That option is ignored unless this repo is the CMake root.
@@ -203,8 +204,9 @@ That option is ignored unless this repo is the CMake root.
 ## Headers
 
 Public APIs: `"usart.h"`, `"flash.h"`, `"rcc.h"`, `"crc.h"`, `"malloc.h"`,
-`"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`, `"rtos_task.h"` /
-`"rtos_sem.h"` / `"rtos_mutex.h"` / `"rtos_miss.h"` / `"rtos_crit.h"`.
+`"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`, `"log.h"`,
+`"rtos_task.h"` / `"rtos_sem.h"` / `"rtos_mutex.h"` / `"rtos_miss.h"` /
+`"rtos_crit.h"`.
 The register map is `"device.h"` (selected pack). Do not include a part
 name from application code unless you are extending that pack.
 

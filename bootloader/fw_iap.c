@@ -3,7 +3,7 @@
 #include "flash.h"
 #include "usart.h"
 #include "fw_iap.h"
-#include "debug_log.h"
+#include "log.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -201,7 +201,7 @@ fw_status_t iap_update(int slot_ok)
     char incoming[FW_VERSION_SIZE];
     unsigned want = 0U;
 
-    BL_LOG_TEXT("BL: iap\r\n");
+    LOG_TEXT("BL: iap\r\n");
 
     iap_systick_start();
 

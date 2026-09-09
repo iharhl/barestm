@@ -185,9 +185,11 @@ function(barestm_add_bootloader name)
         barestm::startup
         barestm::drivers
     )
+    if(BL_DEBUG_LOG_ENABLE)
+        target_link_libraries(${name} PRIVATE barestm::log)
+    endif()
     target_include_directories(${name} PRIVATE ${_bl_dir})
     target_compile_definitions(${name} PRIVATE
-        BL_DEBUG_LOG_ENABLE=$<BOOL:${BL_DEBUG_LOG_ENABLE}>
         BL_IAP_ENABLE=$<BOOL:${BL_IAP_ENABLE}>
     )
     barestm_target_image(${name}

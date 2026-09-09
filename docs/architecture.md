@@ -99,11 +99,12 @@ counted. Re-measure after a size-sensitive change.
 
 | Image | Build | Flash | SRAM | Budget |
 | ----- | ----- | ----: | ---: | ------ |
-| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLE=ON`, `BL_DEBUG_LOG_ENABLE=ON` | 2580 B | 128 B | 63.0% of 4 KB flash |
+| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLE=ON`, `BL_DEBUG_LOG_ENABLE=ON` | 2600 B | 128 B | 63.5% of 4 KB flash |
 | Bootloader | `-Os` (release, no extras) | 1240 B | 128 B | 30.3% of 4 KB flash |
 | Bootloader, USART update | `-Os`, `BL_IAP_ENABLE=ON` | 2656 B | 128 B | 64.8% of 4 KB flash |
 | Firmware + malloc | `-Os`, [`example/direct_fw`](../example/direct_fw/) (`barestm::firmware_direct` + `barestm::malloc`) | 1716 B | 144 B | 5.2% of 32 KB flash, 2.3% of 6 KB SRAM |
 | Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2924 B | 1460 B | 8.9% of 32 KB flash, 23.8% of 6 KB SRAM |
+| Firmware + log | `-Os`, [`example/custom_fw`](../example/custom_fw/) (`barestm::log` + `LOG_*` output) | 1040 B | 128 B | 3.6% of 28 KB flash partition, 2.1% of 6 KB SRAM |
 
 Bootloader SRAM is only the dump: no `.bss`. Malloc SRAM is dump plus a
 few bytes of example `.bss`; the heap is the leftover RAM at runtime

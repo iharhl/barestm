@@ -25,10 +25,10 @@ extern const ivt_entry_t __isr_vector[STM32_VECTOR_COUNT];
 /*
  * isr_reset brings USART1 up before the C runtime when something needs it that
  * early: fault-time crash dumps (any startup consumer, including a fault during
- * runtime_init), bootloader debug logs, or the bootloader's UART update path.
+ * runtime_init), debug logs, or the bootloader's UART update path.
  */
 #if (defined(CRASH_DUMP_UART_ENABLE) && CRASH_DUMP_UART_ENABLE) || \
-    (defined(BL_DEBUG_LOG_ENABLE) && BL_DEBUG_LOG_ENABLE) ||       \
+    (defined(BARESTM_LOG_ENABLE) && BARESTM_LOG_ENABLE) ||         \
     (defined(BL_IAP_ENABLE) && BL_IAP_ENABLE)
 #define STARTUP_USART_EARLY_INIT 1
 #else

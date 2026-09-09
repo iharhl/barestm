@@ -2,7 +2,7 @@
 #include "crash_dump.h"
 #include "crc.h"
 #include "fw_verify.h"
-#include "debug_log.h"
+#include "log.h"
 
 static int fw_handler_address_valid(uint32_t handler,
                                     uint32_t code_base,
@@ -80,9 +80,9 @@ fw_status_t fw_verify(fw_handoff_t *handoff)
         return FW_ERR_MAGIC;
     }
 
-    BL_LOG_TEXT("BL: fw ver ");
-    BL_LOG_TEXT_N(footer->version, sizeof footer->version);
-    BL_LOG_TEXT("\r\n");
+    LOG_TEXT("BL: fw ver ");
+    LOG_TEXT_N(footer->version, sizeof footer->version);
+    LOG_TEXT("\r\n");
 
     const uint32_t *isr_vector = (const uint32_t *)FW_BASE;
     const fw_status_t ivt      = fw_validate_ivt(

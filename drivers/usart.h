@@ -13,7 +13,7 @@ typedef enum {
 
 /*
  * Initialize console: USART1 on PA0(TX)/PA1(RX), 8-N-1 polling with FIFOs.
- * Used by IAP, crash-dump UART, and the bootloader debug log.
+ * Used by IAP, crash-dump UART, and the debug log.
  * brr is the USARTDIV value for 16x oversampling.
  *
  * Returns 1 on success and 0 when brr is outside the valid 1..0xFFFF range.
