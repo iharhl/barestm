@@ -74,6 +74,44 @@
             "preAttachCommands": [
                 "set multiple-symbols all"
             ]
+        },
+        {
+            "name": "Debug bootloader w/ RTT (J-Link)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/debug-diag-rtt/bootloader/bootloader.elf",
+            "servertype": "jlink",
+            "device": "STM32C011F6",
+            "interface": "swd",
+            "runToEntryPoint": "main",
+            "loadFiles": [
+                "${workspaceFolder}/build/debug-diag-rtt/bootloader/bootloader_packaged.hex",
+                "${workspaceFolder}/build/debug-diag-rtt/tests/stub_fw/stub_fw_packaged.hex"
+            ],
+            "symbolFiles": [
+                {
+                    "file": "${workspaceFolder}/build/debug-diag-rtt/bootloader/bootloader.elf"
+                },
+                {
+                    "file": "${workspaceFolder}/build/debug-diag-rtt/tests/stub_fw/stub_fw.elf"
+                }
+            ],
+            "preLaunchCommands": [
+                "set multiple-symbols all"
+            ],
+            "preLaunchTask": "ARM: Build (debug RTT)",
+            "rttConfig": {
+                "enabled": true,
+                "address": "auto",
+                "decoders": [
+                    {
+                        "port": 0,
+                        "type": "console",
+                        "label": "RTT"
+                    }
+                ]
+            }
         }
     ]
 }

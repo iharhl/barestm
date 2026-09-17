@@ -36,7 +36,17 @@
             "binaryDir": "${sourceDir}/build/debug-diag",
             "cacheVariables": {
                 "CRASH_DUMP_UART_ENABLE": "ON",
-                "BL_DEBUG_LOG_ENABLE": "ON"
+                "BL_DEBUG_LOG": "usart"
+            }
+        },
+        {
+            "name": "arm-gcc-debug-diag-rtt",
+            "displayName": "ARM GCC Debug + RTT diagnostics",
+            "inherits": "arm-gcc-debug",
+            "binaryDir": "${sourceDir}/build/debug-diag-rtt",
+            "cacheVariables": {
+                "CRASH_DUMP_UART_ENABLE": "OFF",
+                "BL_DEBUG_LOG": "rtt"
             }
         },
         {
@@ -55,7 +65,17 @@
             "binaryDir": "${sourceDir}/build/release-diag",
             "cacheVariables": {
                 "CRASH_DUMP_UART_ENABLE": "ON",
-                "BL_DEBUG_LOG_ENABLE": "ON"
+                "BL_DEBUG_LOG": "usart"
+            }
+        },
+        {
+            "name": "arm-gcc-release-diag-rtt",
+            "displayName": "ARM GCC Release + RTT diagnostics",
+            "inherits": "arm-gcc-release",
+            "binaryDir": "${sourceDir}/build/release-diag-rtt",
+            "cacheVariables": {
+                "CRASH_DUMP_UART_ENABLE": "OFF",
+                "BL_DEBUG_LOG": "rtt"
             }
         },
         {
@@ -93,12 +113,20 @@
             "configurePreset": "arm-gcc-debug-diag"
         },
         {
+            "name": "arm-gcc-debug-diag-rtt",
+            "configurePreset": "arm-gcc-debug-diag-rtt"
+        },
+        {
             "name": "arm-gcc-release",
             "configurePreset": "arm-gcc-release"
         },
         {
             "name": "arm-gcc-release-diag",
             "configurePreset": "arm-gcc-release-diag"
+        },
+        {
+            "name": "arm-gcc-release-diag-rtt",
+            "configurePreset": "arm-gcc-release-diag-rtt"
         },
         {
             "name": "arm-gcc-release-iap",
@@ -123,6 +151,11 @@
             "output": {
                 "verbosity": "verbose"
             }
+        },
+        {
+            "name": "arm-gcc-debug-diag-rtt",
+            "configurePreset": "arm-gcc-debug-diag-rtt",
+            "output": { "outputOnFailure": true }
         },
         {
             "name": "host-tests",

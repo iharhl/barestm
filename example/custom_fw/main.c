@@ -1,6 +1,6 @@
 /*
  * Example: barestm::startup with a consumer-owned linker script, plus
- * opt-in debug logging via barestm::log.
+ * opt-in debug logging via barestm::log_usart.
  *
  * The package supplies the vector table, isr_reset, C runtime, and crash
  * dump. FLASH/RAM layout comes from this directory's linker.ld (passed to

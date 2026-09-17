@@ -14,6 +14,7 @@
 include_guard(GLOBAL)
 
 find_program(JLINK_EXE JLinkExe)
+find_program(JLINK_RTT_LOGGER JLinkRTTLogger)
 
 function(barestm_jlink_load target address)
     cmake_parse_arguments(ARG "PACKAGED" "FLASH_TARGET" "" ${ARGN})
@@ -76,5 +77,18 @@ if(ARM_SIZE AND TARGET bootloader AND TARGET stub_fw)
         COMMENT "Memory usage (berkeley format)"
         VERBATIM
         DEPENDS bootloader stub_fw
+    )
+endif()
+
+if(JLINK_RTT_LOGGER AND TARGET bootloader AND TARGET stub_fw)
+    add_custom_target(rtt
+        COMMAND ${JLINK_RTT_LOGGER}
+            -Device ${STM32_JLINK_DEVICE}
+            -If SWD
+            -Speed 4000
+            -RTTChannel 0
+            ${CMAKE_BINARY_DIR}/rtt.log
+        COMMENT "Log RTT channel 0 -> ${CMAKE_BINARY_DIR}/rtt.log (Ctrl-C to stop)"
+        VERBATIM
     )
 endif()

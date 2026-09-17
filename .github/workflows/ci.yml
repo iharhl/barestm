@@ -34,41 +34,88 @@ jobs:
             \( -name '*.c' -o -name '*.h' \) -print0 \
             | xargs -0 clang-format-22 --dry-run --Werror
 
-  host-tests:
-    name: Host tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Configure, build, and test
-        run: cmake --workflow host-tests
-
-  arm:
-    name: ARM ${{ matrix.preset }}
+  build:
+    name: Build ${{ matrix.preset }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
+          - preset: host-tests
+            directory: host-tests
+          - preset: consume
+            directory: consume
           - preset: arm-gcc-debug
-            test: true
+            directory: debug
           - preset: arm-gcc-debug-o0
-            test: false
+            directory: debug-o0
           - preset: arm-gcc-debug-diag
-            test: false
+            directory: debug-diag
+          - preset: arm-gcc-debug-diag-rtt
+            directory: debug-diag-rtt
           - preset: arm-gcc-release
-            test: true
+            directory: release
           - preset: arm-gcc-release-diag
-            test: false
+            directory: release-diag
+          - preset: arm-gcc-release-diag-rtt
+            directory: release-diag-rtt
           - preset: arm-gcc-release-iap
-            test: false
+            directory: release-iap
     steps:
       - uses: actions/checkout@v5
 
       - name: Install ARM toolchain and analysis tools
+        if: ${{ matrix.preset != 'host-tests' }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi cppcheck
+          sudo apt-get install -y gcc-arm-none-eabi cppcheck ninja-build
+
+      - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        if: ${{ matrix.preset != 'host-tests' }}
+        with:
+          enable-cache: true
+
+      - name: Sync Python tools
+        if: ${{ matrix.preset != 'host-tests' }}
+        run: uv sync --frozen
+
+      - name: Configure
+        if: ${{ matrix.preset != 'consume' }}
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Configure consumer
+        if: ${{ matrix.preset == 'consume' }}
+        run: |
+          cmake -S tests/consume -B build/consume -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/cmake/toolchain.cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBARESTM_LOG_RTT=ON
+
+      - name: Build
+        run: cmake --build build/${{ matrix.directory }}
+
+      - name: Unit tests
+        if: ${{ matrix.preset == 'host-tests' }}
+        run: ctest --preset host-tests --output-on-failure
+
+      - name: Upload firmware artifacts
+        if: ${{ matrix.preset != 'host-tests' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.preset }}
+          if-no-files-found: error
+          path: |
+            build/**/*.bin
+            build/**/*.hex
+            build/**/*.elf
+            build/**/*.map
+
+  artifact-tests:
+    name: Artifact tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
 
       - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
         with:
@@ -77,33 +124,17 @@ jobs:
       - name: Sync Python tools
         run: uv sync --frozen
 
-      - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+      - name: Download firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: build
+          merge-multiple: true
 
-      - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
-
-      - name: Test
-        if: ${{ matrix.test }}
-        run: ctest --preset ${{ matrix.preset }} --output-on-failure
-
-  consume:
-    name: Nested consume
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install ARM toolchain and Ninja
+      - name: Test artifacts
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi ninja-build
-
-      - name: Configure nested consumer
-        run: |
-          cmake -S tests/consume -B build/consume -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/cmake/toolchain.cmake \
-            -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build nested consumer
-        run: cmake --build build/consume
-
+          uv run --frozen pytest tests/integration \
+            --arm-build-dir build/debug \
+            --arm-build-dir build/debug-diag-rtt \
+            --arm-build-dir build/release \
+            --consumer-build-dir build/consume

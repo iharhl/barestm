@@ -112,7 +112,8 @@ Until tagged releases exist, pin `GIT_TAG` to `master`.
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
 | `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem). **Not** with `malloc` |
 | `barestm::drivers` | USART, RCC, FLASH, CRC |
-| `barestm::log` | Opt-in `LOG_*` debug logging over USART1 (`"log.h"`) |
+| `barestm::log_usart` | Opt-in `LOG_*` debug logging over USART1 (`"log.h"`) |
+| `barestm::log_rtt` | Opt-in `LOG_*` debug logging over SEGGER RTT channel 0 (`"log.h"`, `"log_rtt.h"`); fetches the SEGGER RTT sources at configure time |
 
 `barestm_target_image(<name> [LINKER_SCRIPT ...] [FOOTER] [PAD_TO ...] [DISASM] [SIZE_REPORT ...])`
 is always available. It writes `.hex` / `.bin` next to the ELF (from the
@@ -196,7 +197,12 @@ Set before FetchContent / `add_subdirectory`.
 | `RTOS_TASK_MAX` | 16 | User tasks for `barestm::rtos_preempt` (1..16; idle is extra) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `BL_IAP_ENABLE` | OFF | UART firmware update |
-| `BL_DEBUG_LOG_ENABLE` | OFF | Short `BL: ...` log strings (links `barestm::log` into the bootloader) |
+| `BL_DEBUG_LOG` | `none` | Bootloader log: `none/usart/rtt` (`usart` links `barestm::log_usart`, `rtt` links `barestm::log_rtt` into the bootloader) |
+| `BARESTM_RTT_BUFFER_SIZE` | 256 | RTT output buffer bytes (at least 2); maximum write size is buffer size minus one |
+| `BARESTM_LOG_RTT` | OFF | Opt-in SEGGER RTT log for any image; defines `barestm::log_rtt` and fetches the SEGGER RTT sources at configure time. `FETCHCONTENT_SOURCE_DIR_SEGGER_RTT` overrides the fetch for offline / vendored use |
+
+Do **not** link `barestm::log_usart` and `barestm::log_rtt` into the same image:
+log.h fails to compile with `#error` when both are selected.
 
 Do **not** set `HOST_TESTS=ON` in a parent project expecting package targets.
 That option is ignored unless this repo is the CMake root.
@@ -205,8 +211,8 @@ That option is ignored unless this repo is the CMake root.
 
 Public APIs: `"usart.h"`, `"flash.h"`, `"rcc.h"`, `"crc.h"`, `"malloc.h"`,
 `"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`, `"log.h"`,
-`"rtos_task.h"` / `"rtos_sem.h"` / `"rtos_mutex.h"` / `"rtos_miss.h"` /
-`"rtos_crit.h"`.
+`"log_rtt.h"`, `"rtos_task.h"` / `"rtos_sem.h"` / `"rtos_mutex.h"` /
+`"rtos_miss.h"` / `"rtos_crit.h"`.
 The register map is `"device.h"` (selected pack). Do not include a part
 name from application code unless you are extending that pack.
 
@@ -214,3 +220,15 @@ USART: `usart_console_init` / `usart_console_deinit` are this package's
 IAP / crash-dump / debug UART (USART1 on PA0/PA1). `usart_8n1_poll_enable`
 sets USART1 to 8-N-1 poll + FIFO and leaves pinmux to the caller.
 `usart_write_*` / `usart_read_byte` / `usart_flush` talk to USART1.
+
+### RTT logging
+
+Set `BARESTM_LOG_RTT=ON` before adding the package, then link
+`barestm::log_rtt` and include `log.h`. Increase `BARESTM_RTT_BUFFER_SIZE`
+if longer writes are needed; the maximum write size is buffer size minus
+one bytes.
+
+Writes never wait for a debugger. Each call is accepted whole or dropped
+when it does not fit; lines built with multiple calls can be incomplete or
+interleaved. Submit a complete record in one `LOG_TEXT`/`LOG_TEXT_N` call
+when record atomicity matters. `LOG_FLUSH()` is a no-op for RTT.

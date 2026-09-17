@@ -11,16 +11,40 @@ from intelhex import IntelHex
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--arm-build-dir",
+        action="append",
         required=True,
-        help="ARM CMake binary directory (e.g. build/debug or build/debug-diag)",
+        help="ARM CMake binary directory; repeat to check multiple configurations",
     )
+    parser.addoption(
+        "--consumer-build-dir",
+        help="Optional consumer build directory (e.g. build/consume)",
+    )
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """
+    Run tests using once per supplied `arm_build_dir` directory.
+    Other tests run only once.
+    """
+    if "arm_build_dir" in metafunc.fixturenames:
+        directories = metafunc.config.getoption("--arm-build-dir")
+        assert isinstance(directories, list)
+        metafunc.parametrize(
+            "arm_build_dir", directories, indirect=True, scope="session", ids=directories
+        )
 
 
 @pytest.fixture(scope="session")
 def arm_build_dir(request: pytest.FixtureRequest) -> Path:
-    val = request.config.getoption("--arm-build-dir")
-    assert isinstance(val, str)
-    return Path(val)
+    return Path(request.param)
+
+
+@pytest.fixture(scope="session")
+def consumer_map(request: pytest.FixtureRequest) -> str:
+    directory = request.config.getoption("--consumer-build-dir")
+    if directory is None:
+        pytest.skip("Consumer checks require --consumer-build-dir")
+    return (Path(directory) / "consume_fw.map").read_text()
 
 
 @pytest.fixture(scope="session")

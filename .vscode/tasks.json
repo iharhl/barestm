@@ -9,8 +9,10 @@
                 "arm-gcc-debug",
                 "arm-gcc-debug-o0",
                 "arm-gcc-debug-diag",
+                "arm-gcc-debug-diag-rtt",
                 "arm-gcc-release",
                 "arm-gcc-release-diag",
+                "arm-gcc-release-diag-rtt",
                 "arm-gcc-release-iap"
             ],
             "default": "arm-gcc-debug"
@@ -39,6 +41,14 @@
             "label": "ARM: Build (debug)",
             "type": "shell",
             "command": "cmake --preset arm-gcc-debug && cmake --build --preset arm-gcc-debug",
+            "group": "build",
+            "problemMatcher": ["$gcc"],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+        },
+        {
+            "label": "ARM: Build (debug RTT)",
+            "type": "shell",
+            "command": "cmake --preset arm-gcc-debug-diag-rtt && cmake --build --preset arm-gcc-debug-diag-rtt",
             "group": "build",
             "problemMatcher": ["$gcc"],
             "presentation": { "reveal": "always", "panel": "shared", "clear": true }

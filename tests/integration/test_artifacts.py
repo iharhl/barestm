@@ -4,6 +4,7 @@ Integration tests for the build artifacts.
 
 import struct
 
+import pytest
 from intelhex import IntelHex
 from tools import crc, footer
 from tools.layout import *
@@ -195,7 +196,7 @@ def test_fw_ram_reserves_dump_region(fw_map: str) -> None:
     _assert_dump_reserved(fw_map)
 
 
-def _flash_symbol_addrs(map_text: str, name: str) -> list[int]:
+def _linked_symbol_addrs(map_text: str, name: str) -> list[int]:
     """Linked symbol addresses. Discarded sections stay at 0x00000000."""
     addrs: list[int] = []
     for line in map_text.splitlines():
@@ -208,13 +209,13 @@ def _flash_symbol_addrs(map_text: str, name: str) -> list[int]:
 
 
 def _assert_crash_dump_entry_linked(map_text: str) -> None:
-    save = _flash_symbol_addrs(map_text, "crash_dump_save")
+    save = _linked_symbol_addrs(map_text, "crash_dump_save")
     assert save, "crash_dump_save was not linked"
-    staged = _flash_symbol_addrs(map_text, "crash_dump_capture_staged")
+    staged = _linked_symbol_addrs(map_text, "crash_dump_capture_staged")
     assert staged, "staged crash-dump finalizer was not linked"
-    hardfault = _flash_symbol_addrs(map_text, "isr_hardfault")
-    nmi = _flash_symbol_addrs(map_text, "isr_nmi")
-    defaults = set(_flash_symbol_addrs(map_text, "isr_default"))
+    hardfault = _linked_symbol_addrs(map_text, "isr_hardfault")
+    nmi = _linked_symbol_addrs(map_text, "isr_nmi")
+    defaults = set(_linked_symbol_addrs(map_text, "isr_default"))
     assert hardfault and hardfault[0] not in defaults
     assert nmi and nmi[0] not in defaults
 
@@ -225,3 +226,12 @@ def test_bootloader_links_crash_dump_entry(bootloader_map: str) -> None:
 
 def test_fw_links_crash_dump_entry(fw_map: str) -> None:
     _assert_crash_dump_entry_linked(fw_map)
+
+
+# ------------------------------------------------------------------------------
+# RTT logging (for consumer)
+# ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("symbol", ["_SEGGER_RTT", "rtt_write_str"])
+def test_consumer_retains_rtt(consumer_map: str, symbol: str) -> None:
+    assert _linked_symbol_addrs(consumer_map, symbol), f"RTT consumer is missing {symbol}"

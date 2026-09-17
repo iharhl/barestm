@@ -30,8 +30,10 @@ Build trees:
 | `arm-gcc-debug` | `build/debug/` |
 | `arm-gcc-debug-o0` | `build/debug-o0/` |
 | `arm-gcc-debug-diag` | `build/debug-diag/` |
+| `arm-gcc-debug-diag-rtt` | `build/debug-diag-rtt/` |
 | `arm-gcc-release` | `build/release/` |
 | `arm-gcc-release-diag` | `build/release-diag/` |
+| `arm-gcc-release-diag-rtt` | `build/release-diag-rtt/` |
 | `arm-gcc-release-iap` | `build/release-iap/` |
 | `host-tests` | `build/host-tests/` |
 
@@ -57,9 +59,11 @@ Command Palette entries (names may vary slightly by CMake Tools version):
 | --- | --- |
 | ARM GCC Debug (-Og) | Default on-target debug (`DEBUG`, `-Og`) |
 | ARM GCC Debug (-O0) | Debug with full line stepping |
-| ARM GCC Debug + diagnostics | Debug + USART crash dump + bootloader debug log |
+| ARM GCC Debug + diagnostics | Debug + USART crash dump + bootloader USART log |
+| ARM GCC Debug + RTT diagnostics | Debug + bootloader SEGGER RTT log; UART crash output off |
 | ARM GCC Release | Size-optimized (`-Os -DRELEASE`) |
 | ARM GCC Release + diagnostics | Release + diagnostics |
+| ARM GCC Release + RTT diagnostics | Release + bootloader SEGGER RTT log; UART crash output off |
 | ARM GCC Release + IAP | Release + `BL_IAP_ENABLE` |
 | Host Unit Tests | Host Unity runners (no ARM toolchain) |
 
@@ -89,8 +93,10 @@ Use **CMake: Build Target** after selecting an ARM configure preset.
 | `flash_fw` | J-Link: `stub_fw_packaged.bin` @ `0x08001000` |
 | `flash_all` | Both flash targets |
 | `erase` | J-Link mass erase |
+| `rtt` | J-Link RTT logger: RTT channel 0 -> `build/<preset>/rtt.log` |
 
-Flash/erase targets appear only when `JLinkExe` is on `PATH`.
+Flash/erase targets appear only when `JLinkExe` is on `PATH`. The `rtt`
+target appears only when `JLinkRTTLogger` is on `PATH`.
 
 ### Host Unit Tests preset
 
@@ -110,8 +116,9 @@ for a preset.
 
 | Task | Prompts | Effect |
 | --- | --- | --- |
-| **ARM: Build** | ARM preset (6 options) | `cmake --preset ... && cmake --build --preset ...` |
-| **ARM: Build (debug)** | - | Fixed `arm-gcc-debug` (Cortex-Debug preLaunch) |
+| **ARM: Build** | ARM preset (8 options) | `cmake --preset ... && cmake --build --preset ...` |
+| **ARM: Build (debug)** | - | Fixed `arm-gcc-debug` (standard Cortex-Debug preLaunch) |
+| **ARM: Build (debug RTT)** | - | Fixed `arm-gcc-debug-diag-rtt` (RTT Cortex-Debug preLaunch) |
 | **ARM: Test** | debug or release | Configure + build + integration tests for that preset |
 | **ARM: Cppcheck** | - | Builds debug, then runs `cppcheck` |
 | **ARM: Size report** | - | Builds debug, then runs size report |

@@ -27,8 +27,9 @@ set(BARESTM_PACKAGE_ROOT "${BARESTM_PACKAGE_ROOT}" CACHE INTERNAL
 set(BARESTM_CORE_LINKER_DIR "${BARESTM_PACKAGE_ROOT}/core/linker" CACHE INTERNAL
     "Path to core/linker (sections.ld)")
 
-option(BL_DEBUG_LOG_ENABLE
-       "Enable bootloader debug logging over USART1" OFF)
+set(BL_DEBUG_LOG "none" CACHE STRING
+    "Bootloader debug log: none|usart|rtt")
+set_property(CACHE BL_DEBUG_LOG PROPERTY STRINGS none usart rtt)
 option(BL_IAP_ENABLE
        "Enable UART in-application firmware update" OFF)
 
@@ -185,8 +186,14 @@ function(barestm_add_bootloader name)
         barestm::startup
         barestm::drivers
     )
-    if(BL_DEBUG_LOG_ENABLE)
-        target_link_libraries(${name} PRIVATE barestm::log)
+    if(BL_DEBUG_LOG STREQUAL "usart")
+        target_link_libraries(${name} PRIVATE barestm::log_usart)
+    elseif(BL_DEBUG_LOG STREQUAL "rtt")
+        target_link_libraries(${name} PRIVATE barestm::log_rtt)
+    elseif(NOT BL_DEBUG_LOG STREQUAL "none")
+        message(FATAL_ERROR
+            "BL_DEBUG_LOG must be one of none|usart|rtt "
+            "(got: ${BL_DEBUG_LOG}).")
     endif()
     target_include_directories(${name} PRIVATE ${_bl_dir})
     target_compile_definitions(${name} PRIVATE

@@ -99,14 +99,14 @@ counted. Re-measure after a size-sensitive change.
 
 | Image | Build | Flash | SRAM | Budget |
 | ----- | ----- | ----: | ---: | ------ |
-| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLE=ON`, `BL_DEBUG_LOG_ENABLE=ON` | 2600 B | 128 B | 63.5% of 4 KB flash |
+| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLE=ON`, `BL_DEBUG_LOG=usart` | 2600 B | 128 B | 63.5% of 4 KB flash |
 | Bootloader | `-Os` (release, no extras) | 1240 B | 128 B | 30.3% of 4 KB flash |
 | Bootloader, USART update | `-Os`, `BL_IAP_ENABLE=ON` | 2656 B | 128 B | 64.8% of 4 KB flash |
 | Firmware + malloc | `-Os`, [`example/direct_fw`](../example/direct_fw/) (`barestm::firmware_direct` + `barestm::malloc`) | 1716 B | 144 B | 5.2% of 32 KB flash, 2.3% of 6 KB SRAM |
 | Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2924 B | 1460 B | 8.9% of 32 KB flash, 23.8% of 6 KB SRAM |
-| Firmware + log | `-Os`, [`example/custom_fw`](../example/custom_fw/) (`barestm::log` + `LOG_*` output) | 1040 B | 128 B | 3.6% of 28 KB flash partition, 2.1% of 6 KB SRAM |
+| Firmware + log | `-Os`, [`example/custom_fw`](../example/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 1040 B | 128 B | 3.6% of 28 KB flash partition, 2.1% of 6 KB SRAM |
 
-Bootloader SRAM is only the dump: no `.bss`. Malloc SRAM is dump plus a
+Bootloader SRAM without RTT is only the dump: no `.bss`. Malloc SRAM is dump plus a
 few bytes of example `.bss`; the heap is the leftover RAM at runtime
 (see [malloc.md](malloc.md)) and is **not** a sized ELF section here.
 RTOS SRAM includes the 256 B idle stack, two 384 B example task stacks,
@@ -148,3 +148,28 @@ are the crash-dump trampoline in
 [device/stm32c011xx/vectors.c](../device/stm32c011xx/vectors.c).
 IVT size and 128-byte VTOR alignment are asserted in
 [device/stm32c011xx/linker/ivt.ld](../device/stm32c011xx/linker/ivt.ld).
+
+## RTT logging
+
+RTT channel 0 has one up/down descriptor. The default Cortex-M0+ storage
+is 344 bytes: a 72-byte control block, 256-byte output buffer, and 16-byte
+input buffer. `BARESTM_RTT_BUFFER_SIZE` configures the output buffer; the
+ring reserves one byte to distinguish full from empty.
+
+The control block lives in BSS and initializes lazily on the first write
+after C runtime initialization. Bootloader and firmware reuse SRAM, so
+unread bootloader logs can be overwritten during handoff; reset can also
+clear them. No persistent logging region is reserved.
+
+Setup and write semantics: [RTT logging usage](consume.md#rtt-logging).
+
+RTT measurements, **arm-none-eabi-gcc 15.3.1**, 2026-09-10, with
+`BARESTM_RTT_BUFFER_SIZE=256` and UART crash output disabled:
+
+| Image | Build | Flash | SRAM | Budget |
+| ----- | ----- | ----: | ---: | ------ |
+| Bootloader, RTT | `arm-gcc-debug-diag-rtt` (`-Og`) | 2328 B | 472 B | 56.8% of 4 KB flash |
+| Bootloader, RTT | `arm-gcc-release-diag-rtt` (`-Os`) | 2104 B | 472 B | 51.4% of 4 KB flash |
+
+The totals include the 128-byte crash reserve but exclude runtime stack
+usage.

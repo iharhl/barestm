@@ -103,7 +103,19 @@ cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag
 ```
 
 - `CRASH_DUMP_UART_ENABLE` - labeled hex crash dump on USART1 (PA0 TX).
-- `BL_DEBUG_LOG_ENABLE` - short `BL: ...` strings on USART1.
+- `BL_DEBUG_LOG` - `none|usart|rtt`; short `BL: ...` strings over
+  USART1 (`usart`) or SEGGER RTT channel 0 (`rtt`, fetched from SEGGER's
+  official GitHub at configure time).
+
+RTT log presets (see [docs/consume.md](docs/consume.md)):
+
+```bash
+cmake --preset arm-gcc-debug-diag-rtt && cmake --build --preset arm-gcc-debug-diag-rtt
+cmake --build --preset arm-gcc-debug-diag-rtt --target rtt
+```
+
+The `rtt` target runs JLinkRTTLogger and writes RTT channel 0 to
+`build/debug-diag-rtt/rtt.log` (Ctrl-C to stop).
 
 Flash/SRAM of the bootloader (plain, debug log, USART update) and the
 malloc / RTOS example images: [docs/architecture.md](docs/architecture.md#image-sizes-stm32c011f6).

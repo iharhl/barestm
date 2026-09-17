@@ -9,12 +9,17 @@
 #   barestm::malloc          - opt-in allocator
 #   barestm::rtos_preempt    - opt-in preemptive kernel (not with malloc)
 #   barestm::drivers         - low-layer peripherals
-#   barestm::log             - opt-in debug logging over USART1
+#   barestm::log_usart       - opt-in debug logging over USART1
+#   barestm::log_rtt         - opt-in debug logging over SEGGER RTT
 #
 # Optional USART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
 #   CRASH_DUMP_UART_ENABLE
 #   STARTUP_USART_BAUD_RATE / SYSTEM_CORE_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
+#
+# Optional SEGGER RTT log backend (set before FetchContent /
+# add_subdirectory of this package):
+#   BARESTM_LOG_RTT
 # ------------------------------------------------------------------------------
 
 set(STACK_MARGIN 256 CACHE STRING
@@ -93,23 +98,60 @@ if(CRASH_DUMP_UART_ENABLE)
 endif()
 
 # ------------------------------------------------------------------------------
-# barestm::log - opt-in debug logging over USART1 (bootloader or firmware)
+# barestm::log_usart - opt-in debug logging over USART1 (bootloader or firmware)
 # ------------------------------------------------------------------------------
 # Linking this library enables the LOG_* macros from log.h and pulls the USART
 # driver into the target.
-add_library(barestm_log INTERFACE)
-add_library(barestm::log ALIAS barestm_log)
+add_library(barestm_log_usart INTERFACE)
+add_library(barestm::log_usart ALIAS barestm_log_usart)
 
-target_include_directories(barestm_log INTERFACE
+target_include_directories(barestm_log_usart INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(barestm_log INTERFACE
+target_link_libraries(barestm_log_usart INTERFACE
     barestm::drivers
     barestm::compile_options
 )
-target_compile_definitions(barestm_log INTERFACE
+target_compile_definitions(barestm_log_usart INTERFACE
     BARESTM_LOG_ENABLE=1
+    BARESTM_LOG_BACKEND_UART=1
 )
+
+# ------------------------------------------------------------------------------
+# barestm::log_rtt - opt-in debug logging over SEGGER RTT (bootloader or
+# firmware)
+# ------------------------------------------------------------------------------
+# Linking this library enables the LOG_* macros from log.h on RTT channel 0.
+# The SEGGER RTT sources are fetched at configure time from SEGGER's official
+# GitHub mirror (nothing is fetched unless this backend is enabled). Our
+# SEGGER_RTT_Conf.h shadows the fetched configuration because core/ comes
+# first in the include path. No peripherals are needed.
+option(BARESTM_LOG_RTT
+       "Opt-in SEGGER RTT debug log backend (fetches SEGGER RTT sources at configure time)" OFF)
+
+if(BARESTM_LOG_RTT OR (DEFINED BL_DEBUG_LOG AND BL_DEBUG_LOG STREQUAL "rtt"))
+    include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/segger_rtt.cmake)
+
+    add_library(barestm_log_rtt INTERFACE)
+    add_library(barestm::log_rtt ALIAS barestm_log_rtt)
+
+    target_sources(barestm_log_rtt INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}/log_rtt.c
+        ${SEGGER_RTT_SOURCE_DIR}/RTT/SEGGER_RTT.c
+    )
+    target_include_directories(barestm_log_rtt INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${SEGGER_RTT_SOURCE_DIR}/RTT
+    )
+    target_link_libraries(barestm_log_rtt INTERFACE
+        barestm::compile_options
+    )
+    target_compile_definitions(barestm_log_rtt INTERFACE
+        BARESTM_LOG_ENABLE=1
+        BARESTM_LOG_BACKEND_RTT=1
+        BARESTM_RTT_BUFFER_SIZE=${BARESTM_RTT_BUFFER_SIZE}
+    )
+endif()
 
 # ------------------------------------------------------------------------------
 # barestm::malloc - lightweight allocator (opt-in)

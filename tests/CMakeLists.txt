@@ -223,3 +223,29 @@ target_link_options(rtos_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(rtos_test PRIVATE unity)
 
 add_test(NAME rtos COMMAND rtos_test)
+
+# ------------------------------------------------------------------------------
+# SEGGER RTT log backend tests.
+# ------------------------------------------------------------------------------
+include(${PROJECT_ROOT}/cmake/segger_rtt.cmake)
+
+add_executable(log_rtt_test
+    unit/log_rtt_test.c
+    ${CORE_DIR}/log_rtt.c
+    ${SEGGER_RTT_SOURCE_DIR}/RTT/SEGGER_RTT.c
+)
+target_include_directories(log_rtt_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
+    ${CORE_DIR}
+    ${SEGGER_RTT_SOURCE_DIR}/RTT
+)
+target_compile_options(log_rtt_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(log_rtt_test PRIVATE ${TEST_SANITIZERS})
+target_link_libraries(log_rtt_test PRIVATE unity)
+target_compile_definitions(log_rtt_test PRIVATE
+    BARESTM_LOG_ENABLE=1
+    BARESTM_LOG_BACKEND_RTT=1
+    BARESTM_RTT_BUFFER_SIZE=${BARESTM_RTT_BUFFER_SIZE}
+)
+
+add_test(NAME log_rtt COMMAND log_rtt_test)
