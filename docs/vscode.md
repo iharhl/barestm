@@ -59,7 +59,7 @@ Command Palette entries (names may vary slightly by CMake Tools version):
 | --- | --- |
 | ARM GCC Debug (-Og) | Default on-target debug (`DEBUG`, `-Og`) |
 | ARM GCC Debug (-O0) | Debug with full line stepping |
-| ARM GCC Debug + diagnostics | Debug + USART crash dump + bootloader USART log |
+| ARM GCC Debug + diagnostics | Debug + UART crash dump + bootloader USART log |
 | ARM GCC Debug + RTT diagnostics | Debug + bootloader SEGGER RTT log; UART crash output off |
 | ARM GCC Release | Size-optimized (`-Os -DRELEASE`) |
 | ARM GCC Release + diagnostics | Release + diagnostics |

@@ -105,7 +105,6 @@ target_include_directories(iap_test PRIVATE
     ${DEVICE_DIR}
     unit/helpers
 )
-target_compile_definitions(iap_test PRIVATE IAP_HOST_TEST=1)
 target_compile_options(iap_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(iap_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(iap_test PRIVATE unity)
@@ -214,7 +213,7 @@ target_include_directories(rtos_test PRIVATE
 )
 target_compile_definitions(rtos_test PRIVATE
     RTOS_HOST_TEST=1
-    BARESTM_HAS_RTOS=1
+    RTOS_ENABLED=1
     RTOS_TASK_MAX=16U
     RTOS_TICK_HZ=1000U
 )
@@ -243,9 +242,8 @@ target_compile_options(log_rtt_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(log_rtt_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(log_rtt_test PRIVATE unity)
 target_compile_definitions(log_rtt_test PRIVATE
-    BARESTM_LOG_ENABLE=1
-    BARESTM_LOG_BACKEND_RTT=1
-    BARESTM_RTT_BUFFER_SIZE=${BARESTM_RTT_BUFFER_SIZE}
+    LOG_RTT_ENABLED=1
+    RTT_BUFFER_SIZE=${RTT_BUFFER_SIZE}
 )
 
 add_test(NAME log_rtt COMMAND log_rtt_test)

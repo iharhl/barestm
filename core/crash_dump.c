@@ -4,15 +4,24 @@
 #include "system.h"
 
 /* Firmware defaults; host tests override these before including this file. */
+
 #ifndef CRASH_DUMP_DMB
+/* Instruction to make the memory system observe all memory accesses issued before
+   this call. Does not stall - non-memory instructions can keep running. */
 #define CRASH_DUMP_DMB() __asm__ volatile("dmb" ::: "memory")
 #endif
+
 #ifndef CRASH_DUMP_DSB
+/* Instruction to complete all memory access instructions issued before this call.
+   Stalls execution until all pending memory transactions, cache operations, etc.
+   are fully finished. */
 #define CRASH_DUMP_DSB() __asm__ volatile("dsb" ::: "memory")
 #endif
+
 #ifndef CRASH_DUMP_READ_MSP
 #define CRASH_DUMP_READ_MSP(dst) __asm__ volatile("mrs %0, msp" : "=r"(dst))
 #endif
+
 #ifndef CRASH_DUMP_READ_PSP
 #define CRASH_DUMP_READ_PSP(dst) __asm__ volatile("mrs %0, psp" : "=r"(dst))
 #endif
@@ -119,18 +128,18 @@ void crash_dump_capture(const uint32_t *frame,
 
 int crash_dump_present(void)
 {
-    const volatile uint32_t *v = (const volatile uint32_t *)CRASH_DUMP_BASE;
+    const volatile uint32_t *magic = (const volatile uint32_t *)CRASH_DUMP_BASE;
 
-    return v[0] == CRASH_DUMP_MAGIC;
+    return *magic == CRASH_DUMP_MAGIC;
 }
 
 void crash_dump_clear(void)
 {
-    volatile uint32_t *v = (volatile uint32_t *)CRASH_DUMP_BASE;
+    volatile uint32_t *magic = (volatile uint32_t *)CRASH_DUMP_BASE;
 
-    /* Invalidate first; leave the captured payload available to a debugger. */
-    v[0] = 0U;
-    CRASH_DUMP_DSB(); /* Ensure invalidation reaches SRAM. */
+    /* Invalidate but leave the captured payload available to a debugger. */
+    *magic = 0U;
+    CRASH_DUMP_DSB();
 }
 
 int crash_dump_iap_requested(void)

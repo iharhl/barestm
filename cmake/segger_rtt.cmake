@@ -1,10 +1,15 @@
 # ------------------------------------------------------------------------------
-# Fetch the SEGGER RTT sources at configure time.
+# Fetch the SEGGER RTT sources at configure time for barestm::log_rtt.
 #
-# Included only when the RTT backend is enabled (core/CMakeLists.txt or the
-# host unit tests), so default builds stay fully offline.
+# FetchContent_MakeAvailable implements (in order):
+#   1. FETCHCONTENT_SOURCE_DIR_SEGGER_RTT points at a checkout (vendored)
+#      - uses it, no network
+#   2. the checkout is already populated in FETCHCONTENT_BASE_DIR by an
+#      earlier configure - reuses it, no network
+#   3. otherwise - clones from SEGGER's official GitHub mirror; an offline
+#      first configure would fail
 #
-# Sets SEGGER_RTT_SOURCE_DIR in the caller's scope (the fetched checkout).
+# Sets SEGGER_RTT_SOURCE_DIR in the caller's scope.
 #
 # Override for offline / vendored use:
 #   -DFETCHCONTENT_SOURCE_DIR_SEGGER_RTT=<path-to-RTT-checkout>
@@ -14,10 +19,10 @@ include_guard(GLOBAL)
 
 include(FetchContent)
 
-set(BARESTM_RTT_BUFFER_SIZE 256 CACHE STRING "RTT channel 0 output buffer bytes")
-if(NOT BARESTM_RTT_BUFFER_SIZE MATCHES "^[0-9]+$" OR
-   BARESTM_RTT_BUFFER_SIZE LESS 2 OR BARESTM_RTT_BUFFER_SIZE GREATER 4294967295)
-    message(FATAL_ERROR "BARESTM_RTT_BUFFER_SIZE must be an integer from 2 to 4294967295")
+set(RTT_BUFFER_SIZE 256 CACHE STRING "RTT channel 0 output buffer bytes")
+if(NOT RTT_BUFFER_SIZE MATCHES "^[0-9]+$" OR
+   RTT_BUFFER_SIZE LESS 2 OR RTT_BUFFER_SIZE GREATER 4294967295)
+    message(FATAL_ERROR "RTT_BUFFER_SIZE must be an integer from 2 to 4294967295")
 endif()
 
 FetchContent_Declare(segger_rtt

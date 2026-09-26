@@ -18,7 +18,7 @@
 #error "RTOS_TICK_HZ is too high for SYSTEM_CORE_CLOCK_HZ"
 #endif
 
-#if RTOS_SYSTICK_RELOAD > SYST_RVR_MAX
+#if RTOS_SYSTICK_RELOAD > STK_RVR_MAX
 #error "SysTick reload does not fit in 24 bits"
 #endif
 
@@ -81,10 +81,10 @@ static void exception_priority_init(void)
 
 static void systick_init(void)
 {
-    SYST_CSR = 0U;
-    SYST_RVR = RTOS_SYSTICK_RELOAD;
-    SYST_CVR = 0U;
-    SYST_CSR = SYST_CSR_ENABLE | SYST_CSR_TICKINT | SYST_CSR_CLKSOURCE;
+    STK_CSR = 0U;
+    STK_RVR = RTOS_SYSTICK_RELOAD;
+    STK_CVR = 0U;
+    STK_CSR = STK_CSR_ENABLE | STK_CSR_TICKINT | STK_CSR_CLKSOURCE;
 }
 
 void rtos_port_start(void)

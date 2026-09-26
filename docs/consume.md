@@ -189,7 +189,7 @@ Set before FetchContent / `add_subdirectory`.
 | -------- | ------- | ------ |
 | `STM32_DEVICE` | `stm32c011xx` | Device pack under `device/` |
 | `BARESTM_BUILD_BOOTLOADER` | OFF (FetchContent only) | Build `bootloader`; ignored when this repo is CMake root |
-| `CRASH_DUMP_UART_ENABLE` | OFF | USART crash dump; pulls `barestm::drivers` into startup |
+| `CRASH_DUMP_UART_ENABLE` | OFF | UART crash dump; pulls `barestm::drivers` into startup |
 | `STARTUP_USART_BAUD_RATE` | 115200 | With `SYSTEM_CORE_CLOCK_HZ`, precomputes BRR |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `STARTUP_USART_POLL_LIMIT` | 100000 | UART poll budget |
@@ -198,8 +198,7 @@ Set before FetchContent / `add_subdirectory`.
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `BL_IAP_ENABLE` | OFF | UART firmware update |
 | `BL_DEBUG_LOG` | `none` | Bootloader log: `none/usart/rtt` (`usart` links `barestm::log_usart`, `rtt` links `barestm::log_rtt` into the bootloader) |
-| `BARESTM_RTT_BUFFER_SIZE` | 256 | RTT output buffer bytes (at least 2); maximum write size is buffer size minus one |
-| `BARESTM_LOG_RTT` | OFF | Opt-in SEGGER RTT log for any image; defines `barestm::log_rtt` and fetches the SEGGER RTT sources at configure time. `FETCHCONTENT_SOURCE_DIR_SEGGER_RTT` overrides the fetch for offline / vendored use |
+| `RTT_BUFFER_SIZE` | 256 | RTT output buffer bytes (at least 2); maximum write size is buffer size minus one |
 
 Do **not** link `barestm::log_usart` and `barestm::log_rtt` into the same image:
 log.h fails to compile with `#error` when both are selected.
@@ -223,10 +222,11 @@ sets USART1 to 8-N-1 poll + FIFO and leaves pinmux to the caller.
 
 ### RTT logging
 
-Set `BARESTM_LOG_RTT=ON` before adding the package, then link
-`barestm::log_rtt` and include `log.h`. Increase `BARESTM_RTT_BUFFER_SIZE`
-if longer writes are needed; the maximum write size is buffer size minus
-one bytes.
+Link `barestm::log_rtt` and include `log.h`. The SEGGER RTT sources are
+fetched at configure time via FetchContent from SEGGER's official GitHub
+mirror. First configure needs network, and later reconfigures reuse the
+fetched checkout offline. To configure fully offline, point `FETCHCONTENT_SOURCE_DIR_SEGGER_RTT` at RTT checkout; `FETCHCONTENT_BASE_DIR`. Increase `RTT_BUFFER_SIZE` if longer writes are
+needed; the maximum write size is buffer size minus one bytes.
 
 Writes never wait for a debugger. Each call is accepted whole or dropped
 when it does not fit; lines built with multiple calls can be incomplete or

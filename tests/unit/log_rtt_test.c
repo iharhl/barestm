@@ -10,8 +10,8 @@
 #include "log.h"
 #include "SEGGER_RTT.h"
 
-static char rtt_read_buf[BARESTM_RTT_BUFFER_SIZE + 1U];
-static char payload[BARESTM_RTT_BUFFER_SIZE];
+static char rtt_read_buf[RTT_BUFFER_SIZE + 1U];
+static char payload[RTT_BUFFER_SIZE];
 
 static void rtt_read_all(void)
 {

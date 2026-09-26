@@ -84,7 +84,7 @@ fw_status_t fw_verify(fw_handoff_t *handoff)
     LOG_TEXT_N(footer->version, sizeof footer->version);
     LOG_TEXT("\r\n");
 
-    const uint32_t *isr_vector = (const uint32_t *)FW_BASE;
+    const uint32_t *isr_vector   = (const uint32_t *)FW_BASE;
     const fw_status_t ivt_status = fw_validate_ivt(
         isr_vector, (uint32_t)(uintptr_t)FW_BASE, footer->image_size);
 

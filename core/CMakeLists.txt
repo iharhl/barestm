@@ -12,21 +12,17 @@
 #   barestm::log_usart       - opt-in debug logging over USART1
 #   barestm::log_rtt         - opt-in debug logging over SEGGER RTT
 #
-# Optional USART crash-dump diagnostics (set before FetchContent /
+# Optional UART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
 #   CRASH_DUMP_UART_ENABLE
 #   STARTUP_USART_BAUD_RATE / SYSTEM_CORE_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
-#
-# Optional SEGGER RTT log backend (set before FetchContent /
-# add_subdirectory of this package):
-#   BARESTM_LOG_RTT
 # ------------------------------------------------------------------------------
 
 set(STACK_MARGIN 256 CACHE STRING
     "Bytes reserved below _estack for MSP")
 
 # ------------------------------------------------------------------------------
-# Optional USART crash-dump diagnostics
+# Optional UART crash-dump diagnostics
 # ------------------------------------------------------------------------------
 # Cache variables so a FetchContent consumer can opt in without editing this
 # package. Crash-dump UART causes isr_reset to initialise USART1 before
@@ -113,8 +109,7 @@ target_link_libraries(barestm_log_usart INTERFACE
     barestm::compile_options
 )
 target_compile_definitions(barestm_log_usart INTERFACE
-    BARESTM_LOG_ENABLE=1
-    BARESTM_LOG_BACKEND_UART=1
+    LOG_USART_ENABLED=1
 )
 
 # ------------------------------------------------------------------------------
@@ -122,36 +117,30 @@ target_compile_definitions(barestm_log_usart INTERFACE
 # firmware)
 # ------------------------------------------------------------------------------
 # Linking this library enables the LOG_* macros from log.h on RTT channel 0.
-# The SEGGER RTT sources are fetched at configure time from SEGGER's official
-# GitHub mirror (nothing is fetched unless this backend is enabled). Our
-# SEGGER_RTT_Conf.h shadows the fetched configuration because core/ comes
-# first in the include path. No peripherals are needed.
-option(BARESTM_LOG_RTT
-       "Opt-in SEGGER RTT debug log backend (fetches SEGGER RTT sources at configure time)" OFF)
+# The SEGGER RTT sources are fetched at configure time via FetchContent; a first
+# configure needs network. The SEGGER_RTT_Conf.h shadows fetched configuration
+# because core/ comes first in the include path.
 
-if(BARESTM_LOG_RTT OR (DEFINED BL_DEBUG_LOG AND BL_DEBUG_LOG STREQUAL "rtt"))
-    include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/segger_rtt.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/segger_rtt.cmake)
 
-    add_library(barestm_log_rtt INTERFACE)
-    add_library(barestm::log_rtt ALIAS barestm_log_rtt)
+add_library(barestm_log_rtt INTERFACE)
+add_library(barestm::log_rtt ALIAS barestm_log_rtt)
 
-    target_sources(barestm_log_rtt INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}/log_rtt.c
-        ${SEGGER_RTT_SOURCE_DIR}/RTT/SEGGER_RTT.c
-    )
-    target_include_directories(barestm_log_rtt INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}
-        ${SEGGER_RTT_SOURCE_DIR}/RTT
-    )
-    target_link_libraries(barestm_log_rtt INTERFACE
-        barestm::compile_options
-    )
-    target_compile_definitions(barestm_log_rtt INTERFACE
-        BARESTM_LOG_ENABLE=1
-        BARESTM_LOG_BACKEND_RTT=1
-        BARESTM_RTT_BUFFER_SIZE=${BARESTM_RTT_BUFFER_SIZE}
-    )
-endif()
+target_sources(barestm_log_rtt INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/log_rtt.c
+    ${SEGGER_RTT_SOURCE_DIR}/RTT/SEGGER_RTT.c
+)
+target_include_directories(barestm_log_rtt INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${SEGGER_RTT_SOURCE_DIR}/RTT
+)
+target_link_libraries(barestm_log_rtt INTERFACE
+    barestm::compile_options
+)
+target_compile_definitions(barestm_log_rtt INTERFACE
+    LOG_RTT_ENABLED=1
+    RTT_BUFFER_SIZE=${RTT_BUFFER_SIZE}
+)
 
 # ------------------------------------------------------------------------------
 # barestm::malloc - lightweight allocator (opt-in)
@@ -168,7 +157,7 @@ target_include_directories(barestm_malloc INTERFACE
 )
 target_link_libraries(barestm_malloc INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_malloc INTERFACE
-    BARESTM_HAS_MALLOC=1
+    MALLOC_ENABLED=1
     STACK_MARGIN=${STACK_MARGIN}U
 )
 
