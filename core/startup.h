@@ -27,8 +27,8 @@ extern const ivt_entry_t __isr_vector[STM32_VECTOR_COUNT];
  * early: fault-time crash dumps (any startup consumer, including a fault during
  * runtime_init), debug logs, or the bootloader's UART update path.
  */
-#if (defined(CRASH_DUMP_UART_ENABLE) && CRASH_DUMP_UART_ENABLE) ||     \
-    (defined(BARESTM_LOG_BACKEND_UART) && BARESTM_LOG_BACKEND_UART) || \
+#if (defined(CRASH_DUMP_UART_ENABLE) && CRASH_DUMP_UART_ENABLE) || \
+    (defined(LOG_USART_ENABLED) && LOG_USART_ENABLED) ||           \
     (defined(BL_IAP_ENABLE) && BL_IAP_ENABLE)
 #define STARTUP_USART_EARLY_INIT 1
 #else

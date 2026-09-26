@@ -15,10 +15,10 @@
 #define SEGGER_RTT_MAX_NUM_UP_BUFFERS   1
 #define SEGGER_RTT_MAX_NUM_DOWN_BUFFERS 1
 
-#ifndef BARESTM_RTT_BUFFER_SIZE
-#define BARESTM_RTT_BUFFER_SIZE 256
+#ifndef RTT_BUFFER_SIZE
+#define RTT_BUFFER_SIZE 256
 #endif
-#define BUFFER_SIZE_UP          BARESTM_RTT_BUFFER_SIZE
+#define BUFFER_SIZE_UP          RTT_BUFFER_SIZE
 
 /* Skip an individual write if it does not fit. A line assembled from
    several writes can be partially dropped or interleaved. Never wait

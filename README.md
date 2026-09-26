@@ -117,7 +117,7 @@ cmake --build --preset arm-gcc-debug-diag-rtt --target rtt
 The `rtt` target runs JLinkRTTLogger and writes RTT channel 0 to
 `build/debug-diag-rtt/rtt.log` (Ctrl-C to stop).
 
-Flash/SRAM of the bootloader (plain, debug log, USART update) and the
+Flash/SRAM of the bootloader (plain, debug log, UART update) and the
 malloc / RTOS example images: [docs/architecture.md](docs/architecture.md#image-sizes-stm32c011f6).
 After a dump the bootloader always clears the SRAM magic (so the next
 reset is a fresh boot) and continues to verify/jump. UART is only the

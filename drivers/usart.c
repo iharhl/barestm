@@ -129,6 +129,7 @@ usart_rx_status_t usart_read_byte(uint8_t *byte)
 
     if ((status & USART_RX_ERROR_MASK) != 0U) {
         USART1_ICR = USART_RX_ERROR_CLEAR_MASK;
+        /* Drop the corrupt byte still in RDR. */
         if ((status & USART_ISR_RXNE) != 0U) {
             (void)USART1_RDR;
         }

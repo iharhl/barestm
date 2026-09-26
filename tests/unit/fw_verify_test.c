@@ -56,7 +56,7 @@ void tearDown(void) {}
 
 void test_null_handoff_rejected(void)
 {
-    TEST_ASSERT_EQUAL_INT(FW_ERR_ARG, fw_verify(0));
+    TEST_ASSERT_EQUAL_INT(FW_ERR_ARG_NULL, fw_verify(0));
 }
 
 void test_erased_flash_rejected(void)

@@ -5,7 +5,7 @@
 #include "rtos_port.h"
 #include "system.h"
 
-#if defined(BARESTM_HAS_MALLOC) && (BARESTM_HAS_MALLOC)
+#if defined(MALLOC_ENABLED) && (MALLOC_ENABLED)
 #error "barestm::rtos_preempt cannot be linked with barestm::malloc"
 #endif
 

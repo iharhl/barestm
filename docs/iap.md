@@ -9,7 +9,7 @@ Enable with:
 -DBL_IAP_ENABLE=ON
 ```
 
-Release (`-Os`) IAP bootloader is 2656 B of the 4 KB slot. Other images:
+Release (`-Os`) IAP bootloader is 2672 B of the 4 KB slot. Other images:
 [architecture.md](architecture.md#image-sizes-stm32c011f6).
 
 ## Wiring and clock
@@ -83,7 +83,7 @@ Possible status (`fw_status_t`):
 | 3 | `FW_ERR_SIZE` | Footer `image_size` out of range |
 | 4 | `FW_ERR_IVT` | Vector table rejected |
 | 5 | `FW_ERR_CRC` | Payload CRC mismatch |
-| 6 | `FW_ERR_ARG` | Internal |
+| 6 | `FW_ERR_ARG_NULL` | Internal |
 | 7 | `FW_ERR_FLASH` | Unlock / erase / program failed |
 | 8 | `FW_ERR_TIMEOUT` | Host stalled (500 ms/byte) |
 

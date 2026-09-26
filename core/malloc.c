@@ -12,7 +12,7 @@
 #include "mem.h"
 #include "system.h"
 
-#if defined(BARESTM_HAS_RTOS) && (BARESTM_HAS_RTOS)
+#if defined(RTOS_ENABLED) && (RTOS_ENABLED)
 #error "barestm::malloc cannot be linked with barestm::rtos_preempt"
 #endif
 
