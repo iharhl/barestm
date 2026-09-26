@@ -8,6 +8,12 @@ or CMake FetchContent.
 The CMake package is device-selected (`STM32_DEVICE`); adding another STM32
 part is a new directory under `device/`. See [docs/porting.md](docs/porting.md).
 
+## Hardware reference
+
+[STM32C011F6 hardware documentation](docs/reference/README.md) provides searchable
+register summaries, complete bit layouts, value encodings and usage notes for the
+device and Cortex-M0+ core.
+
 ## Product modes
 
 | Mode | Link | Flash |

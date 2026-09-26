@@ -10,3 +10,11 @@ build/
 docs/*.pdf
 
 compile_commands.json
+
+todo.txt
+
+docs/reference/figures/
+docs/reference/**/*.png
+docs/reference/**/*.jpg
+docs/reference/**/*.jpeg
+docs/reference/**/*.webp
