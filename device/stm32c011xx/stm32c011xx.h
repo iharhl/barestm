@@ -294,15 +294,15 @@ static inline void nvic_disable_irq(uint32_t irqn)
 /* ------------------------------------------------------------------ */
 /*  SysTick - 24-bit system tick timer                                */
 /* ------------------------------------------------------------------ */
-#define SYST_RVR_MAX          0x00FFFFFFU
+#define STK_RVR_MAX           0x00FFFFFFU
 #define USART_BRR_MAX         0xFFFFU
-#define SYST_CSR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x00))
-#define SYST_RVR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x04))
-#define SYST_CVR              (*(volatile uint32_t *)(SYSTICK_BASE + 0x08))
+#define STK_CSR               (*(volatile uint32_t *)(SYSTICK_BASE + 0x00))
+#define STK_RVR               (*(volatile uint32_t *)(SYSTICK_BASE + 0x04))
+#define STK_CVR               (*(volatile uint32_t *)(SYSTICK_BASE + 0x08))
 
-#define SYST_CSR_ENABLE       (1U << 0)
-#define SYST_CSR_TICKINT      (1U << 1) /* Interrupt on wraparound */
-#define SYST_CSR_CLKSOURCE    (1U << 2) /* 0 = external, 1 = core  */
-#define SYST_CSR_COUNTFLAG    (1U << 16)
+#define STK_CSR_ENABLE        (1U << 0)
+#define STK_CSR_TICKINT       (1U << 1) /* Interrupt on wraparound */
+#define STK_CSR_CLKSOURCE     (1U << 2) /* 0 = external, 1 = core  */
+#define STK_CSR_COUNTFLAG     (1U << 16)
 
 #endif /* STM32C011XX_H */

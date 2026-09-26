@@ -11,7 +11,7 @@
  * and implements write_str / write_hex32 on write_byte like the driver.
  *
  * Protocol-specific extras (IAP image stream, SysTick on empty RX) hook
- * through the function pointers; left NULL for UART-only tests.
+ * through the function pointers; left NULL for non-IAP tests.
  */
 
 #define USART_HOST_TX_SIZE 4096U

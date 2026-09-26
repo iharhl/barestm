@@ -32,7 +32,7 @@ typedef enum {
     FW_ERR_SIZE,
     FW_ERR_IVT,
     FW_ERR_CRC,
-    FW_ERR_ARG,
+    FW_ERR_ARG_NULL,
     FW_ERR_FLASH,
     FW_ERR_TIMEOUT
 } fw_status_t;

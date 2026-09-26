@@ -23,7 +23,7 @@ int main(void)
     LOG_TEXT("BL: boot\r\n");
 
 #if BL_IAP_ENABLE
-    /* Firmware wrote IAP_REQUEST_MAGIC then reset. Honor it before dump report. */
+    /* Check if firmware wrote IAP_REQUEST_MAGIC before reset. */
     if (crash_dump_iap_requested()) {
         crash_dump_clear_iap_request();
         iap_forced = 1;
@@ -47,7 +47,7 @@ int main(void)
     crc_init();
 
 #if BL_IAP_ENABLE
-    /* Forced request: listen forever. Otherwise a short window. */
+    /* Listen forever on forced request, otherwise a short window. */
     if (iap_listen(iap_forced ? 0U : IAP_LISTEN_MS)) {
         status         = fw_verify(&handoff);
         report_to_host = (iap_update(status == FW_OK) == FW_OK);
@@ -68,7 +68,7 @@ int main(void)
         }
 #endif
 
-        /* On success - report and jump. Return is not expected. */
+        /* On success - log and jump. Return is not expected. */
         if (status == FW_OK) {
             LOG_TEXT("BL: fw ok ");
             LOG_HEX32(handoff.initial_msp);

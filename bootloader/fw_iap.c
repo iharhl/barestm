@@ -8,24 +8,31 @@
 #include <stddef.h>
 #include <stdint.h>
 
-_Static_assert(IAP_SYSTICK_RELOAD <= SYST_RVR_MAX, "SysTick reload is 24-bit");
+_Static_assert(IAP_SYSTICK_RELOAD <= STK_RVR_MAX, "SysTick reload is 24-bit");
 _Static_assert((FW_SIZE % FLASH_PROGRAM_SIZE) == 0U,
                "IAP programs the firmware slot in FLASH_PROGRAM_SIZE granules");
 _Static_assert((BL_SIZE % FLASH_PROGRAM_SIZE) == 0U,
                "First firmware program address stays granule-aligned");
 
+/*
+ * SysTick is the 1 ms timebase for the IAP timeouts. IAP uses loops to poll,
+ * interrupts are not used.
+ *
+ * DWT cycle counter is not used: Cortex-M0+ has no DWT and its cycle precision
+ * is not needed in this context.
+ */
 static void iap_systick_start(void)
 {
-    SYST_CSR = 0U;
-    SYST_RVR = IAP_SYSTICK_RELOAD;
-    SYST_CVR = 0U;
-    SYST_CSR = SYST_CSR_ENABLE | SYST_CSR_CLKSOURCE;
+    STK_CSR = 0U;
+    STK_RVR = IAP_SYSTICK_RELOAD;
+    STK_CVR = 0U;
+    STK_CSR = STK_CSR_ENABLE | STK_CSR_CLKSOURCE;
 }
 
 static void iap_systick_stop(void)
 {
-    SYST_CSR = 0U;
-    SYST_CVR = 0U;
+    STK_CSR = 0U;
+    STK_CVR = 0U;
 }
 
 static int iap_match_magic(uint32_t *matched, uint8_t byte)
@@ -68,7 +75,7 @@ int iap_listen(uint32_t timeout_ms)
             continue;
         }
 
-        if ((SYST_CSR & SYST_CSR_COUNTFLAG) != 0U) {
+        if ((STK_CSR & STK_CSR_COUNTFLAG) != 0U) {
             elapsed++;
             if (elapsed >= timeout_ms) {
                 iap_systick_stop();
@@ -89,7 +96,7 @@ static int iap_read_byte(uint8_t *out, uint32_t timeout_ms)
             return 1;
         }
 
-        if ((SYST_CSR & SYST_CSR_COUNTFLAG) != 0U) {
+        if ((STK_CSR & STK_CSR_COUNTFLAG) != 0U) {
             elapsed++;
             if (elapsed >= timeout_ms) {
                 return 0;
@@ -126,16 +133,30 @@ static fw_status_t iap_fail(fw_status_t status, int flash_held)
     return status;
 }
 
+/*
+ * Drops stale bytes on the wire until the RX line has been quiet for
+ * IAP_DRAIN_MS.
+ *
+ * Capped at IAP_DRAIN_MAX_MS: a chattering line (noise, or a host
+ * streaming without waiting for the ACK) must not block forever.
+ */
 static void iap_drain_rx(void)
 {
     uint8_t byte;
-    uint32_t idle_ms = 0U;
+    uint32_t idle_ms  = 0U;
+    uint32_t total_ms = 0U;
 
-    while (idle_ms < IAP_DRAIN_MS) {
-        if (usart_read_byte(&byte) == USART_RX_DATA) {
+    while (idle_ms < IAP_DRAIN_MS && total_ms < IAP_DRAIN_MAX_MS) {
+        const usart_rx_status_t rx = usart_read_byte(&byte);
+        const int tick             = (STK_CSR & STK_CSR_COUNTFLAG) != 0U;
+
+        if (rx == USART_RX_DATA) {
             idle_ms = 0U;
-        } else if ((SYST_CSR & SYST_CSR_COUNTFLAG) != 0U) {
+        } else if (tick) {
             idle_ms++;
+        }
+        if (tick) {
+            total_ms++;
         }
     }
 }
@@ -177,9 +198,7 @@ static int iap_major_accepted(unsigned want)
 
 static int iap_erase_fw(void)
 {
-    uint32_t page;
-
-    for (page = FW_START_PAGE; page < FLASH_PAGE_COUNT; page++) {
+    for (uint32_t page = FW_START_PAGE; page < FLASH_PAGE_COUNT; page++) {
         if (!flash_erase_page(page)) {
             return 0;
         }
@@ -265,15 +284,3 @@ void iap_report(fw_status_t status)
     (void)usart_write_byte(IAP_ACK, 0U);
     (void)usart_flush(0U);
 }
-
-#ifdef IAP_HOST_TEST
-int iap_erase_fw_for_test(void)
-{
-    return iap_erase_fw();
-}
-
-int iap_program_granule_for_test(uintptr_t addr, const uint8_t *buf)
-{
-    return iap_program_granule(addr, buf);
-}
-#endif

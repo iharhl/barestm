@@ -5,7 +5,7 @@ Firmware metadata footer - mirrors bootloader/fw_footer.h.
 import struct
 from tools.layout import FW_FOOTER_SIZE, FW_MAGIC
 
-FW_VERSION_DEFAULT = "1.0.0"
+FW_VERSION_DEFAULT = "0.0.1"
 FW_VERSION_SIZE = 8
 
 # magic (4) + image_size (4) + image_crc (4) + version[FW_VERSION_SIZE] (8) +

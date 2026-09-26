@@ -16,7 +16,7 @@
  * ASCII SemVer written into the FW_VERSION_SIZE footer field
  * (fits up to "99.99.99") when packaging omits --version.
  */
-#define FW_VERSION_DEFAULT "1.0.0"
+#define FW_VERSION_DEFAULT "0.0.1"
 
 /* Firmware image footer structure. */
 typedef struct {

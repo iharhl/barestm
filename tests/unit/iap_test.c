@@ -7,7 +7,7 @@
  * Host tests for bootloader/fw_iap.c.
  *
  * USART is helpers/usart_host.c. Flash stubs and the simulated slot live
- * in helpers/iap_host.c. This file redirects FW_BASE / SYST_* onto that
+ * in helpers/iap_host.c. This file redirects FW_BASE / STK_* onto that
  * fixture, then compiles the production sources so those macros take effect.
  */
 
@@ -22,20 +22,17 @@
 
 #include "device.h"
 
-#undef SYST_CSR
-#undef SYST_RVR
-#undef SYST_CVR
-#define SYST_CSR iap_host.syst_csr
-#define SYST_RVR iap_host.syst_rvr
-#define SYST_CVR iap_host.syst_cvr
+#undef STK_CSR
+#undef STK_RVR
+#undef STK_CVR
+#define STK_CSR iap_host.stk_csr
+#define STK_RVR iap_host.stk_rvr
+#define STK_CVR iap_host.stk_cvr
 
 #include "fw_iap.h"
 #include "flash.h"
 #include "fw_verify.c"
 #include "fw_iap.c"
-
-int iap_erase_fw_for_test(void);
-int iap_program_granule_for_test(uintptr_t addr, const uint8_t *buf);
 
 static void assert_nak(fw_status_t status)
 {
@@ -158,6 +155,22 @@ void test_timeout_before_version_does_not_erase(void)
     assert_nak(FW_ERR_TIMEOUT);
 }
 
+void test_drain_gives_up_on_continuous_rx(void)
+{
+    fw_image_install_valid(iap_host.flash, 256, "1.0.0");
+    iap_host_queue_version("1.0.0");
+    iap_host_arm_incoming("1.0.0");
+    iap_host.drain_noise = 1;
+    TEST_ASSERT_EQUAL_INT(FW_OK, iap_update(1));
+    TEST_ASSERT_EQUAL_INT(1, iap_host.erase_calls);
+    TEST_ASSERT_EQUAL_INT(1, iap_host.erase_calls_at_ack);
+    TEST_ASSERT_EQUAL_INT(1, (int)usart_host.tx_len);
+    TEST_ASSERT_EQUAL_UINT8(IAP_ACK, usart_host.tx[0]);
+    TEST_ASSERT_EQUAL_INT((int)(FW_SIZE / FLASH_PROGRAM_SIZE),
+                          iap_host.program_calls);
+    TEST_ASSERT_EQUAL_MEMORY(iap_host.incoming, iap_host.flash, FW_SIZE);
+}
+
 void test_timeout_mid_transfer(void)
 {
     uint8_t partial[16];
@@ -213,7 +226,7 @@ void test_erase_fw_skips_bootloader_pages(void)
 {
     const uint32_t fw_page0 = BL_SIZE / FLASH_PAGE_SIZE;
 
-    TEST_ASSERT_TRUE(iap_erase_fw_for_test());
+    TEST_ASSERT_TRUE(iap_erase_fw());
     TEST_ASSERT_EQUAL_UINT32(fw_page0, iap_host.erase_min_page);
     TEST_ASSERT_EQUAL_UINT32(FLASH_PAGE_COUNT - 1U, iap_host.erase_max_page);
 }
@@ -222,8 +235,7 @@ void test_program_granule_rejects_below_slot(void)
 {
     uint8_t buf[FLASH_PROGRAM_SIZE] = { 0 };
 
-    TEST_ASSERT_FALSE(
-        iap_program_granule_for_test((uintptr_t)FW_BASE - 8U, buf));
+    TEST_ASSERT_FALSE(iap_program_granule((uintptr_t)FW_BASE - 8U, buf));
     TEST_ASSERT_EQUAL_INT(0, iap_host.program_calls);
 }
 
@@ -231,8 +243,7 @@ void test_program_granule_rejects_past_slot(void)
 {
     uint8_t buf[FLASH_PROGRAM_SIZE] = { 0 };
 
-    TEST_ASSERT_FALSE(
-        iap_program_granule_for_test((uintptr_t)FW_BASE + FW_SIZE, buf));
+    TEST_ASSERT_FALSE(iap_program_granule((uintptr_t)FW_BASE + FW_SIZE, buf));
     TEST_ASSERT_EQUAL_INT(0, iap_host.program_calls);
 }
 
@@ -250,6 +261,7 @@ int main(void)
     RUN_TEST(test_unparsable_installed_accepted);
     RUN_TEST(test_unparsable_incoming_naks);
     RUN_TEST(test_timeout_before_version_does_not_erase);
+    RUN_TEST(test_drain_gives_up_on_continuous_rx);
     RUN_TEST(test_timeout_mid_transfer);
     RUN_TEST(test_unlock_failure_naks_without_ack);
     RUN_TEST(test_erase_failure_naks_without_ack);

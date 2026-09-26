@@ -28,7 +28,7 @@ static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
                                    uint32_t image_size)
 {
     if (isr_vector == 0) {
-        return FW_ERR_ARG;
+        return FW_ERR_ARG_NULL;
     }
 
     if (image_size < FW_IMAGE_MIN_SIZE || image_size > FW_IMAGE_MAX_SIZE) {
@@ -66,7 +66,7 @@ static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
 fw_status_t fw_verify(fw_handoff_t *handoff)
 {
     if (handoff == 0) {
-        return FW_ERR_ARG;
+        return FW_ERR_ARG_NULL;
     }
     handoff->initial_msp   = 0U;
     handoff->reset_handler = 0U;
@@ -85,11 +85,11 @@ fw_status_t fw_verify(fw_handoff_t *handoff)
     LOG_TEXT("\r\n");
 
     const uint32_t *isr_vector = (const uint32_t *)FW_BASE;
-    const fw_status_t ivt      = fw_validate_ivt(
+    const fw_status_t ivt_status = fw_validate_ivt(
         isr_vector, (uint32_t)(uintptr_t)FW_BASE, footer->image_size);
 
-    if (ivt != FW_OK) {
-        return ivt;
+    if (ivt_status != FW_OK) {
+        return ivt_status;
     }
 
     const uint32_t initial_msp   = isr_vector[0];

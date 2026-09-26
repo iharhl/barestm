@@ -49,12 +49,21 @@ static void iap_on_tx_byte(uint8_t byte)
 
 static void iap_on_rx_empty(void)
 {
-    iap_host.syst_csr |= SYST_CSR_COUNTFLAG;
+    iap_host.stk_csr |= STK_CSR_COUNTFLAG;
 }
 
 static usart_rx_status_t iap_rx_more(uint8_t *byte)
 {
     if (stream_pos >= stream_len) {
+        /* Noise stops once the ACK is on the wire (tx_len != 0). */
+        if (iap_host.drain_noise && usart_host.tx_len == 0U) {
+            iap_host.stk_csr |= STK_CSR_COUNTFLAG;
+            if (byte == 0) {
+                return USART_RX_ERROR;
+            }
+            *byte = 0x55U;
+            return USART_RX_DATA;
+        }
         return USART_RX_EMPTY;
     }
     if (byte == 0) {

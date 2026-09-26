@@ -18,15 +18,14 @@ void fw_jump(const fw_handoff_t *handoff)
     const uint32_t msp  = handoff->initial_msp;
     const uint32_t addr = handoff->reset_handler;
 
-    /* Disable SysTick timer and interrupt, clear the register and COUNTFLAG. */
-    SYST_CSR = 0U;
-    SYST_CVR = 0U;
+    /* Disable and clear the SysTick timer. */
+    STK_CSR = 0U;
+    STK_CVR = 0U;
 
     /* Clear pending SysTick and PendSV exceptions. */
     SCB_ICSR = SCB_ICSR_PENDSTCLR | SCB_ICSR_PENDSVCLR;
 
-    /* Disable every NVIC IRQ and clear its pending bit. On Cortex-M0+
-       a single 32-bit register covers all IRQs. */
+    /* Disable every NVIC IRQ and clear its pending bit. */
     const uint32_t nvic_words =
         (STM32_IRQ_COUNT + NVIC_IRQS_PER_WORD - 1U) / NVIC_IRQS_PER_WORD;
     for (uint32_t i = 0U; i < nvic_words; i++) {
@@ -55,7 +54,7 @@ void fw_jump(const fw_handoff_t *handoff)
         "msr control, %2\n\t" /* Privileged Thread mode, use MSP. */
         "isb\n\t"             /* Apply the CONTROL stack-mode change. */
         "bx  %1\n\t"          /* Enter the firmware reset handler.
-                                      Can use "mov pc, %1" alternative here. */
+                                 Can use "mov pc, %1" alternative here. */
         : /* Output operands - empty as no return expected. */
         : "r"(msp), "r"(addr),
           "r"(control) /* Input operands - ('msp' in '%0', etc.). */

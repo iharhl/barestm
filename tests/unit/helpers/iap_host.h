@@ -23,11 +23,13 @@ typedef struct {
     int erase_ok;
     int program_ok;
     int fail_program_after;
+    /* Chattering RX line before the erase ACK. */
+    int drain_noise;
     uint32_t erase_min_page;
     uint32_t erase_max_page;
-    uint32_t syst_csr;
-    uint32_t syst_rvr;
-    uint32_t syst_cvr;
+    uint32_t stk_csr;
+    uint32_t stk_rvr;
+    uint32_t stk_cvr;
 } iap_host_t;
 
 extern iap_host_t iap_host;

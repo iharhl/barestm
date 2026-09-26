@@ -10,19 +10,21 @@
 #define IAP_SYSTICK_RELOAD  ((SYSTEM_CORE_CLOCK_HZ / IAP_TICK_HZ) - 1U)
 #define IAP_BYTE_TIMEOUT_MS 500U /* 87 us/byte at 115200 */
 #define IAP_DRAIN_MS        5U
+#define IAP_DRAIN_MAX_MS    100U
 
 /*
  * Poll the console UART for the 4-byte enter magic.
- * timeout_ms == 0 waits forever (recovery).
+ * timeout_ms == 0 waits forever.
  * Returns 1 if the magic matched.
  */
 int iap_listen(uint32_t timeout_ms);
 
 /*
  * Run one IAP transfer: version check, erase, receive, program.
- * slot_ok skips the check when the installed image is not trusted.
+ * slot_ok skips the version check when the installed image is not trusted.
  * Returns FW_OK after successful programming.
- * Note: caller should still verify the complete image and send another ACK
+ *
+ * NOTE: caller should still verify the complete image and send another ACK
  * to the host.
  */
 fw_status_t iap_update(int slot_ok);
