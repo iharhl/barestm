@@ -146,7 +146,7 @@ in [core/startup.c](../core/startup.c). Weak `isr_hardfault` / `isr_nmi`
 are the crash-dump trampoline in
 [core/crash_dump_entry.c](../core/crash_dump_entry.c). The device IRQ table is
 [device/stm32c011xx/vectors.c](../device/stm32c011xx/vectors.c).
-IVT size and 128-byte VTOR alignment are asserted in
+IVT size and 256-byte VTOR alignment are asserted in
 [device/stm32c011xx/linker/ivt.ld](../device/stm32c011xx/linker/ivt.ld).
 
 ## RTT logging

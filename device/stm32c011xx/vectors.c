@@ -2,8 +2,7 @@
  * STM32C011xx vector table and weak device-IRQ aliases.
  *
  * Core exceptions (NMI, HardFault, SVCall, PendSV, SysTick) are provided
- * by core/startup.c. Override a device IRQ by defining the matching
- * strong symbol (e.g. isr_usart1).
+ * by core/startup.c.
  */
 
 #include "startup.h"

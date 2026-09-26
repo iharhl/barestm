@@ -27,7 +27,7 @@ Address: `0xE000ED90`. Reset: `0x00000800 with MPU present`. [PM0223 ch 4.5.1](.
 |---|---|---|---|
 | 31:24 | Reserved | — | Reserved; preserve the reset value. |
 | 23:16 | `IREGION` | r | 0: no separate instruction regions; instruction and data accesses share the same regions. |
-| 15:8 | `DREGION` | r | 8 on a core with the MPU; 0 would indicate no MPU. DS13866 confirms the C011 includes an MPU. |
+| 15:8 | `DREGION` | r | Number of supported regions: 8 on C011. A value of 0 indicates no MPU. |
 | 7:1 | Reserved | — | Reserved; preserve the reset value. |
 | 0 | `SEPARATE` | r | 0: unified instruction/data memory map. |
 
@@ -68,7 +68,7 @@ Address: `0xE000ED9C`. Reset: unknown. [PM0223 ch 4.5.4](../../stm32-cortexm0-mc
 | 4 | `VALID` | rw | Write 0: update the region selected by RNR, ignoring REGION here. Write 1: use REGION here and also update RNR. Reads return 0. |
 | 3:0 | `REGION` | rw | Region number 0–7. Used on writes only when VALID = 1; reads return the current RNR selection. |
 
-The layout depends on N. PM0223 ch 4.5.5 specifies N = 8–32 (256 B–4 GiB); its earlier 32 B example conflicts with that minimum. See [source review](../REVIEW.md).
+Select a power-of-two region size from 256 B to 4 GiB (N = 8–32), and align its base address to that size. For example, a 1 KiB region must start at a multiple of `0x400`. [Arm DDI 0484C ch 6.2](https://documentation-service.arm.com/static/60411750ee937942ba301773#page=42).
 
 ### MPU_RASR — region attributes and size
 
@@ -82,13 +82,13 @@ Address: `0xE000EDA0`. Reset: `Unknown; each region ENABLE resets to 0`. [PM0223
 | 28 | `XN` | rw | 0: instruction fetches permitted, subject to access permissions; 1: execution prohibited. |
 | 27 | Reserved | — | Reserved; hardware forces zero. |
 | 26:24 | `AP` | rw | Privileged / unprivileged permissions:<br>`000`: none / none.<br>`001`: read-write / none.<br>`010`: read-write / read-only.<br>`011`: read-write / read-write.<br>`100`: reserved, unpredictable.<br>`101`: read-only / none.<br>`110`, `111`: read-only / read-only. |
-| 23:19 | Reserved | — | Reserved; hardware forces zero. There is no TEX field in this PM0223 layout. |
+| 23:19 | Reserved | — | Reserved; hardware forces zero. |
 | 18 | `S` | rw | For normal memory (C = 1): 0 not shareable; 1 shareable. Ignored when C = 0. |
 | 17 | `C` | rw | With B, selects memory type. C:B = 00 strongly ordered; 01 device; 10 normal write-through; 11 normal write-back. Strongly ordered/device regions are shareable; normal regions use S. |
 | 16 | `B` | rw | Lower bit of C:B memory-type encoding above. Normal write-through/write-back attributes use no write allocate; this does not imply the MCU has a data cache. |
 | 15:8 | `SRD` | rw | One bit per eighth of the region: 0 enables that subregion; 1 disables it. A disabled subregion falls through to another matching region or the permitted background map. |
 | 7:6 | Reserved | — | Reserved; hardware forces zero. |
-| 5:1 | `SIZE` | rw | Region size = 2^(SIZE + 1) bytes. PM0223 specifies 7–31: 7 = 256 B, 9 = 1 KiB, 19 = 1 MiB, 29 = 1 GiB, 31 = 4 GiB. Values below 7 are outside its specified range. |
+| 5:1 | `SIZE` | rw | Region size = 2^(SIZE + 1) bytes. Valid encodings are 7–31: 7 = 256 B, 9 = 1 KiB, 19 = 1 MiB, 29 = 1 GiB, 31 = 4 GiB. Values below 7 are not supported. |
 | 0 | `ENABLE` | rw | 0: region disabled; 1: region participates in address matching. |
 
 Higher-numbered overlapping regions take priority. Permission violations cause HardFault on Cortex-M0+. Use DSB/ISB around MPU reconfiguration as described in PM0223 ch 4.5.8; ensure executing code and its stack remain accessible.

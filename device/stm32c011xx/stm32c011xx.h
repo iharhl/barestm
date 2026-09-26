@@ -3,8 +3,6 @@
 
 /*
  * Minimal register map for STM32C011F6 (Cortex-M0+).
- * Only the registers needed by the current startup and low-layer
- * drivers are defined.
  */
 
 #include <stdint.h>
@@ -75,7 +73,7 @@
 #define FLASH_ACR_LATENCY_MASK (7U << 0)
 #define FLASH_ACR_LATENCY_0    (0U << 0)
 #define FLASH_ACR_LATENCY_1    (1U << 0)
-#define FLASH_ACR_PRFTEN       (1U << 3) /* Prefetch buffer enable */
+#define FLASH_ACR_PRFTEN       (1U << 8) /* Prefetch buffer enable */
 
 #define FLASH_KEY1             0x45670123U
 #define FLASH_KEY2             0xCDEF89ABU
@@ -105,16 +103,6 @@
  * the default generator polynomial 0x04C11DB7 (CRC-32/MPEG2).  It
  * supports configurable polynomial size (7/8/16/32 bit), input bit
  * reversal, and output bit reversal via CRC_CR.
- *
- * IMPORTANT:
- *   The CRC peripheral processes bit 31 (MSB) of the written 32-bit
- *   value first. On a little-endian Cortex-M0+, reading 4 bytes from
- *   memory [b0,b1,b2,b3] as a uint32_t gives value b0|b1<<8|b2<<16|b3<<24
- *   which has b3 at the MSB. This means the CRC processes b3 first,
- *   then b2, then b1, then b0 - the REVERSE of their memory order.
- *
- *   To match a byte-by-byte CRC, the C driver (drivers/crc.c) and
- *   tools/crc.py MUST both use the SAME word-based algorithm.
  */
 
 #define CRC_DR                 (*(volatile uint32_t *)(CRC_BASE + 0x00))

@@ -58,7 +58,7 @@ Address: `0xE000ED04`. Reset: `0x00000000`. [PM0223 ch 4.3.3](../../stm32-cortex
 | 11:9 | Reserved | — | Reserved; preserve the reset value. |
 | 8:0 | `VECTACTIVE` | r | Current exception number; 0 means Thread mode. External IRQ number = exception number − 16. |
 
-Write action masks directly. Setting and clearing the same pending exception in one write is unpredictable. PM0223 has conflicting reserved-range/access labels here; this table follows the bit diagram for bit 21 and the field prose for VECTACTIVE. See [source review](../REVIEW.md).
+Use ICSR to inspect active and pending exceptions and to request or cancel PendSV/SysTick. Write action masks directly; setting and clearing the same pending exception in one write is unpredictable. ISRPREEMPT reports debug-halt state. [Arm DDI 0419E ch B3.2.4](https://documentation-service.arm.com/static/5f8ff05ef86e16515cdbf826#page=230); [source notes](../REVIEW.md#scb-source-inconsistencies).
 
 ### VTOR — vector table offset
 
@@ -68,7 +68,7 @@ Address: `0xE000ED08`. Reset: `0x00000000`. [PM0223 ch 4.3.4](../../stm32-cortex
 
 | Bits | Name | Type | Function |
 |---|---|---|---|
-| 31:7 | `TBLOFF` | rw | Vector-table base address. Alignment is at least 128 bytes; populate the table before changing its base. |
+| 31:7 | `TBLOFF` | rw | Vector-table base address. Implemented address bits are 31:8; keep bit 7 clear for 256-byte alignment. Populate the new table before changing its base. |
 | 6:0 | Reserved | — | Reserved; write zero to preserve vector-table alignment. |
 
 ### AIRCR — application interrupt and reset control
@@ -103,7 +103,7 @@ Address: `0xE000ED10`. Reset: `0x00000000`. [PM0223 ch 4.3.6](../../stm32-cortex
 
 ### CCR — configuration and control
 
-Address: `0xE000ED14`. Reset: `See source discrepancy`. [PM0223 ch 4.3.7](../../stm32-cortexm0-mcus-programming-manual.pdf#page=61).
+Address: `0xE000ED14`. Reset: `0x00000208`. [PM0223 ch 4.3.7](../../stm32-cortexm0-mcus-programming-manual.pdf#page=61).
 
 <!-- field-table: width=32 -->
 
@@ -112,10 +112,10 @@ Address: `0xE000ED14`. Reset: `See source discrepancy`. [PM0223 ch 4.3.7](../../
 | 31:10 | Reserved | — | Reserved; keep clear. |
 | 9 | `STKALIGN` | r | Fixed at 1: exception entry uses 8-byte stack alignment. Stacked xPSR bit 9 records any alignment adjustment so exception return can undo it. |
 | 8:4 | Reserved | — | Reserved; keep clear. |
-| 3 | `UNALIGN_TRP` | r | Fixed at 1 according to the field prose: unaligned accesses generate HardFault. |
+| 3 | `UNALIGN_TRP` | r | Fixed at 1: unaligned word or halfword accesses generate HardFault. |
 | 2:0 | Reserved | — | Reserved; keep clear. |
 
-PM0223 describes CCR as read-only, but its drawing shows unrelated writable fields and its summary reset (`0x00000204`) conflicts with the stated bit positions. The table above follows ch 4.3.7 field prose; see [source review](../REVIEW.md).
+CCR reports fixed core behavior: exception entry aligns the stack to 8 bytes, and unaligned word or halfword accesses cause HardFault. These settings are always enabled and cannot be changed by software. [Arm DDI 0419E ch B3.2.8](https://documentation-service.arm.com/static/5f8ff05ef86e16515cdbf826#page=235).
 
 ### SHPR2 — SVCall priority
 

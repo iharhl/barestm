@@ -1,72 +1,96 @@
-# Known discrepancies
+# Source discrepancy tracker
 
-These notes apply to RM0490 Rev 6, PM0223 Rev 9 and DS13866 Rev 5.
+Applies to RM0490 Rev 6, PM0223 Rev 9 and DS13866 Rev 5. Official-source audit:
+2026-09-26. Only open questions are tracked here. No on-target results have been
+collected.
 
-## C011 SRAM
-
-The C011F6 has **6 KiB SRAM**. RM0490's shared C011/C031 table on p47 displays
-12 KiB, but its device-specific table on p51 and DS13866 p9 both specify 6 KiB.
-Use the [memory map](topics/memory.md) for C011F6.
-
-## SysTick calibration
-
-PM0223 p63 lists `STK_CALIB` reset as `0xC0000000`, with NOREF set. Its p64 prose
-says NOREF reads zero and describes HCLK/8 as a reference clock. RM0490 ch 13.2
-separately gives calibration value 1000. These statements do not establish a
-consistent reset value. The [SysTick guide](topics/systick.md) uses explicit
-processor-clock/reload configuration rather than assuming a calibration value.
-
-The PM address map also lists the SysTick range both as reserved and as the system
-timer. Use the dedicated SysTick register addresses on p63. `STK_*` and `SYST_*`
-refer to the same timer in these documents.
-
-## Flash prefetch bit
-
-During the initial documentation review, the device header defined
-`FLASH_ACR_PRFTEN` as `(1U << 3)`. RM0490 ch 4.7.1 places it at **bit 8** and
-reserves bits 7:3. The [Flash guide](topics/flash.md) follows the manual; no firmware
-fix was included in this documentation work.
-
-## Family and package scope
-
-The C0 manual describes peripherals and fields absent from C011. Check the
-[device capabilities](topics/device.md), especially timer instances, DMA channel
-count and serial peripherals. Pin/AF availability also depends on package and
-remapping. These notes do not incorporate separate silicon errata or on-target
-measurements.
+| Item | Status | Decision / next step |
+|---|---|---|
+| [ICSR](#scb-source-inconsistencies) | Conflicting core documentation | Retain the ST/architecture layout; clarify the generic guide’s narrower layout if needed. |
+| [SysTick calibration](#systick-calibration) | Needs board verification | Read CALIB; configure timing from the known clock. |
+| [RTC alarm access](#rtc-alarm-subsecond-access-label) | Needs verification | Test SS bit 2 readback or obtain ST clarification. |
+| [Trigger routes](#trigger-routes-absent-from-the-implementation-tables) | Deferred until needed | Avoid undocumented routes; investigate only if a configuration requires one. |
 
 ## SCB source inconsistencies
 
-PM0223 ch 4.3.3, pp58–59: the ICSR diagram reserves bit 21 and shows VECTPENDING
-at 20:12, but the table also labels 21:9 reserved, overlapping that field. The
-reference uses bit 21 as reserved. VECTACTIVE is `r` in the field table but `rw`
-in the drawing; the Markdown follows its read-only status behavior.
+The [ICSR table](topics/scb.md#icsr--interrupt-control-and-state) uses
+VECTPENDING[20:12], VECTACTIVE[8:0] and read-only ISRPREEMPT[23]. These agree
+with [Arm DDI 0419E, ch B3.2.4, Table B3-6](https://documentation-service.arm.com/static/5f8ff05ef86e16515cdbf826#page=230),
+which defines ISRPREEMPT for the Armv6-M Debug Extension. Its presence and the
+wider field boundaries are not evidence of an Armv7-M copy-paste error.
 
-PM0223 ch 4.3.7, p61: CCR is described as read-only, with STKALIGN at bit 9 and
-UNALIGN_TRP at bit 3 both fixed at 1. Its drawing includes unrelated writable
-fields, and the summary reset `0x00000204` conflicts with those positions. The
-Markdown follows the field prose and leaves the reset value explicitly unresolved.
+The remaining disagreement is with
+[Arm DUI 0662A, ch 4.3.3](https://documentation-service.arm.com/static/5f04aadfdbdee951c1cdc957#page=94),
+which shows narrower exception fields and reserved bit 23. Retain the ST layout,
+corroborated by the architecture manual, rather than replacing it with that generic
+layout. Seek C011/core-specific clarification if software needs the disputed
+behavior. Reading zero at reset cannot distinguish a reserved bit from an inactive
+status bit. PM0223's overlapping reserved range and VECTACTIVE access typo are
+already corrected in the topic table.
 
-## MPU region size
+## SysTick calibration
 
-PM0223 ch 4.5.4 mentions a 32-byte region example, while ch 4.5.5, pp69–70,
-specifies a minimum SIZE of 7 (256 bytes). The reference follows the explicit
-SIZE definition and labels the conflict; it does not infer support for smaller
-regions from the example.
+**Needs board verification.** PM0223 p63 gives CALIB reset `0xC0000000`, whereas
+p64 says NOREF = 0 and describes HCLK/8. RM0490 ch 13.2 gives calibration 1000.
+These do not establish a consistent device value. Arm DDI 0484C ch 4.2 identifies
+CALIB as implementer-configured, so a generic core reset value cannot settle it.
+The [SysTick guide](topics/systick.md) uses explicit processor-clock/reload setup.
+
+Read `0xE000E01C` before startup and record NOREF, SKEW and TENMS separately.
+A read establishes the encoded value on that silicon; independently measure the
+reference-clock countdown if HCLK/8 operation is needed. Do not infer its rate
+from the name TENMS or the number 1000 alone.
 
 ## RTC alarm subsecond access label
 
-RM0490 ch 24.6.14, p673, labels SS bit 2 `w` and the other SS bits `rw` in its
-diagram. The prose treats SS[14:0] as one alarm comparison value and does not
-explain a different bit-2 read behavior. The field table retains `rw/w` with the
-bit-specific labels; do not treat a normalized `rw` label as verified readback.
+**Needs verification.** RM0490 ch 24.6.14, p673, labels SS bit 2 `w` and the
+other SS bits `rw`; its prose describes one comparison field. The
+[RTC table](topics/rtc.md) retains the bit-specific caveat. A CMSIS register-wide
+read/write qualifier would not prove every bit's readback behavior.
+
+On a test setup with no active alarm consumer, save the RTC/alarm configuration,
+disable Alarm A, wait for ALRAWF and unlock writes using the documented sequence.
+Write comparison values differing only in bit 2, then read ALRMASSR after each
+write; include another SS bit as a control. Restore configuration and protection.
+Readback verifies storage access only, not alarm-match behavior. ES0569 ch 2.7
+also describes RTC reset/debug limitations; avoid resets and halt-dependent alarm
+observations during this test. Obtain ST clarification for a general access-type
+correction; record a board result with its silicon revision rather than silently
+normalizing the table to `rw`.
 
 ## Trigger routes absent from the implementation tables
 
-RM0490 Tables 50–51 name DMAMUX input 22 `tim14_trgo`, but the TIM14 chapter does
-not document a TRGO selection/control. The field descriptions show that route as
-unresolved rather than silently substituting TIM14_OC1.
+**Needs ST clarification or functional testing.** RM0490 Tables 50–51 name
+DMAMUX input 22 `tim14_trgo`, but TIM14 has no documented TRGO control. Do not
+substitute TIM14_OC1 based on another STM32 family's implementation.
 
-TIM3's TS description names ITR4–ITR8, while Table 85 provides connections only
-for ITR0–ITR3. The reference retains those field encodings but does not invent
-routes for the unmapped inputs. TIM2/TIM15 routes are unavailable on C011.
+TIM3's TS encodings include ITR4–ITR8, but Table 85 maps only ITR0–ITR3.
+TIM2/TIM15 routes are unavailable on C011. Keep unmapped inputs out of normal
+configurations until their source is established.
+
+Investigation is deferred until a configuration needs one of these routes. At that
+point, obtain ST clarification or run an isolated functional test with a known
+working trigger as a control, accounting for ES0569 DMAMUX/timer limitations.
+Do not assume an undocumented input is disconnected or harmless; lack of a trigger
+can stall a transfer, and a failed test alone does not establish that a route is absent.
+
+## Verification record and scope
+
+For board checks, record exact part/package, DBG_IDCODE device/revision, CPUID,
+reset method, debugger/reset-halt settings, firmware revision, clock settings,
+raw reads, expected behavior and observed behavior. Capture core reset reads
+before startup executes; attaching to running firmware is not a reset test.
+
+A minimal debugger read checklist (32-bit reads, after reset halt):
+
+| Register | Address | Purpose |
+|---|---|---|
+| CPUID | `0xE000ED00` | Identify the actual core revision. |
+| STK_CALIB | `0xE000E01C` | Decode NOREF[31], SKEW[30], TENMS[23:0]. |
+
+The [ES0569 Rev 4 errata](https://www.st.com/resource/en/errata_sheet/es0569-stm32c011x4x6-device-errata-stmicroelectronics.pdf)
+was checked for these conflicts; it does not settle the remaining field/route
+questions. This is not a complete audit of its workarounds against the firmware.
+Family/peripheral exclusions and package bonding are ordinary applicability
+rules in [device capabilities](topics/device.md) and [pins](topics/pins.md), not
+unresolved source discrepancies.
