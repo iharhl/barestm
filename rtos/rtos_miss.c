@@ -3,7 +3,9 @@
 #include "crash_dump.h"
 #include "rtos_task.h"
 
-/* Weak default: crash dump then halt. Override to limp-home. */
+/* Weak default: crash dump then halt.
+ * Keep tcb mutable so overrides can update the missed task. */
+// cppcheck-suppress constParameterPointer
 void __attribute__((weak)) rtos_on_deadline_miss(rtos_tcb_t *tcb)
 {
     /* SysTick has no stacked fault frame. crash_dump_capture() also halts. */

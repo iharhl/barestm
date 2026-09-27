@@ -97,6 +97,7 @@ static void task_init(rtos_tcb_t *tcb,
     rtos_ready_push(tcb);
 }
 
+// cppcheck-suppress-begin funcArgNamesDifferentUnnamed
 void rtos_task_create(rtos_tcb_t *tcb,
                       void (*fn)(void *),
                       void *arg,
@@ -112,6 +113,7 @@ void rtos_task_create(rtos_tcb_t *tcb,
     }
     task_init(tcb, fn, arg, stack, stack_bytes, prio, budget_ticks);
 }
+// cppcheck-suppress-end funcArgNamesDifferentUnnamed
 
 void rtos_start(void)
 {
@@ -137,8 +139,10 @@ void rtos_delay(uint32_t ticks)
     /* Delay FOREVER: task has no wake path. */
     if (ticks == RTOS_WAIT_FOREVER) {
         system_halt();
+#if defined(RTOS_HOST_TEST)
         rtos_crit_exit(key);
         return;
+#endif
     }
     rtos_require_can_block(key);
     if (ticks == 0U) {

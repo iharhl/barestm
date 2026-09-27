@@ -31,6 +31,7 @@
 extern uint32_t _estack;
 
 /* First PSP frame so PendSV can "return" into fn as if from an exception. */
+// cppcheck-suppress-begin funcArgNamesDifferentUnnamed
 void rtos_port_stack_init(rtos_tcb_t *tcb,
                           void (*fn)(void *),
                           // cppcheck-suppress constParameterPointer
@@ -50,6 +51,7 @@ void rtos_port_stack_init(rtos_tcb_t *tcb,
     top[15] = RTOS_XPSR_THUMB; /* xPSR: Thumb bit required on M0+ */
     tcb->sp = top;
 }
+// cppcheck-suppress-end funcArgNamesDifferentUnnamed
 
 void rtos_port_pend_switch(void)
 {

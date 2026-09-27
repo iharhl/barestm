@@ -2,7 +2,7 @@
 #define STM32C011XX_H
 
 /*
- * Minimal register map for STM32C011F6 (Cortex-M0+).
+ * Minimal register map for STM32C011xx (Cortex-M0+).
  * Only the registers needed by the current startup and low-layer
  * drivers are defined.
  */

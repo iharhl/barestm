@@ -92,6 +92,12 @@ set(CPPCHECK_ARGS
     --suppress=checkersReport
 )
 
+# Suppress checks from fetched RTT folder
+FetchContent_GetProperties(segger_rtt SOURCE_DIR _segger_rtt_source_dir)
+if(_segger_rtt_source_dir)
+    list(APPEND CPPCHECK_ARGS "--suppress=*:${_segger_rtt_source_dir}/*")
+endif()
+
 if(ENABLE_CPPCHECK AND CPPCHECK_BIN)
     message(STATUS "Deep Cppcheck enabled: ${CPPCHECK_BIN}")
     set(CMAKE_C_CPPCHECK
