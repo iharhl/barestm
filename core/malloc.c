@@ -54,7 +54,7 @@ typedef struct {
 /*
  * Bit layout of block->hdr:
  *   31 ........................................ 16 15 ........ 1 0
- *   |<------------ MAGIC_VALUE -------------->| |<-- SIZE -->| |U|
+ *   |<--------------- MAGIC_VALUE -------------->| |<- SIZE ->| |U|
  *
  * Block layout in memory (SIZE includes the header):
  *
@@ -66,10 +66,10 @@ typedef struct {
  *
  *   free_list -> [free A] -> [free B] -> [free C] -> MALLOC_LINK_NONE
  */
-#define MALLOC_SIZE_MASK  0x0000FFFEU /* bits 15:1  - block size */
 #define MALLOC_USED_FLAG  0x00000001U /* bit 0      - used / free  */
-#define MALLOC_HEAP_MAGIC 0xCAFEU     /* 16-bit signature */
+#define MALLOC_SIZE_MASK  0x0000FFFEU /* bits 15:1  - block size */
 #define MALLOC_MAGIC_MASK 0xFFFF0000U /* bits 31:16 */
+#define MALLOC_HEAP_MAGIC 0xCAFEU     /* 16-bit signature */
 #define MALLOC_MAGIC_VALUE \
     ((uint32_t)MALLOC_HEAP_MAGIC << 16U) /* MALLOC_HEAP_MAGIC in position */
 
@@ -316,7 +316,7 @@ static void coalesce(block_t *b)
 }
 
 /* ------------------------------------------------------------------ */
-/*  Heap initialisation                                               */
+/*  Heap initialization                                               */
 /* ------------------------------------------------------------------ */
 
 /*
@@ -326,27 +326,23 @@ static void coalesce(block_t *b)
  */
 static void heap_init(void)
 {
-    uintptr_t start;
-    uintptr_t end;
-    uint32_t total;
-
     if (heap_ready) {
         return;
     }
 
-    start = (uintptr_t)MALLOC_HEAP_START;
-    end   = (uintptr_t)MALLOC_HEAP_END;
+    uintptr_t start = (uintptr_t)MALLOC_HEAP_START;
+    uintptr_t end   = (uintptr_t)MALLOC_HEAP_END;
 
     /* Reserve stack headroom at the top of RAM. */
     if (end > start + STACK_MARGIN) {
         end -= STACK_MARGIN;
     } else {
-        end = start; /* RAM too small for both heap and stack margin */
+        end = start; /* RAM too small. */
     }
 
     heap_start_ptr = (uint8_t *)start;
     heap_end_ptr   = (uint8_t *)end;
-    total          = (uint32_t)(end - start);
+    uint32_t total = (uint32_t)(end - start);
 
     /* Carve a single free block spanning the entire heap. */
     if (total >= MALLOC_MIN_BLOCK_SIZE) {
@@ -567,22 +563,19 @@ void *realloc(void *ptr, uint32_t size)
     return new_ptr;
 }
 
-void *calloc(uint32_t nmemb, uint32_t size)
+void *calloc(uint32_t num, uint32_t size)
 {
-    uint32_t total;
-
-    if (nmemb != 0U && size > (UINT32_MAX / nmemb)) {
+    if (num != 0U && size > (UINT32_MAX / num)) {
         return NULL;
     }
-    total = nmemb * size;
+    uint32_t total = num * size;
 
     void *ptr = malloc(total);
     if (ptr == NULL) {
         return NULL;
     }
 
-    /* Zero the allocation. IRQs are already enabled (malloc drops its
-       gate before returning), so memset runs without disabled IRQs. */
+    /* Zero the allocation. */
     memset(ptr, 0, total);
     return ptr;
 }

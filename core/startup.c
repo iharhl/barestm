@@ -37,7 +37,7 @@ void __attribute__((weak)) isr_default(void)
     system_halt();
 }
 
-/* Core exceptions. NMI and HardFault are weak dump trampolines
+/* Core exceptions. NMI and HardFault are weak crash dump handlers
    in crash_dump_entry.c */
 void __attribute__((weak, alias("isr_default"))) isr_svcall(void);
 void __attribute__((weak, alias("isr_default"))) isr_pendsv(void);

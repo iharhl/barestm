@@ -21,9 +21,21 @@
 #error "barestm::malloc cannot be linked with barestm::rtos_preempt"
 #endif
 
+/* Allocate size bytes, uninitialized. Returns NULL for zero size or failure. */
 void *malloc(uint32_t size);
+
+/* Release an allocation for reuse. NULL is a no-op. */
 void free(void *ptr);
+
+/*
+ * Resize an allocation, possibly moving it; preserves existing data up to
+ * the smaller size. NULL ptr acts as malloc; zero size frees and returns NULL.
+ * On allocation failure, returns NULL and leaves the original block intact.
+ */
 void *realloc(void *ptr, uint32_t size);
-void *calloc(uint32_t nmemb, uint32_t size);
+
+/* Allocate num elements of size bytes, zeroed. Returns NULL for zero size,
+ * multiplication overflow, or allocation failure. */
+void *calloc(uint32_t num, uint32_t size);
 
 #endif /* MALLOC_H */

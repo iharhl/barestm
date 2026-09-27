@@ -4,10 +4,15 @@
 #include <stdint.h>
 
 /*
- * Mask and unmask configurable interrupts through PRIMASK.
- * NMI and HardFault are not affected by these operations.
+ * Use irq_save / irq_restore for critical sections: save disables interrupts,
+ * and restore reinstates the previous state, so nested sections stay safe.
  *
- * Nested code must use irq_save / irq_restore.
+ * Use irq_disable / irq_enable to set the state explicitly (e.g. at startup).
+ * Pair them only when interrupts were enabled on entry; otherwise irq_enable
+ * could re-enable interrupts inside an enclosing critical section.
+ *
+ * All four operate on PRIMASK and do not change individual IRQ enables or
+ * priorities; NMI and HardFault are unaffected.
  */
 
 __attribute__((always_inline)) static inline void irq_disable(void)

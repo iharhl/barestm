@@ -32,8 +32,12 @@ RAM layout (simplified):
 - The allocator treats the usable heap as
   `[_sheap, _estack - STACK_MARGIN)`.
 - Default margin is **256 bytes** (`STACK_MARGIN`, shared with linker `_stack_margin`).
-  There is **no** hardware stack/heap collision check at runtime - if the
-  stack grows into the heap, corruption is silent until something faults.
+- At link time, [`sections.ld`](../core/linker/sections.ld) asserts
+  `_sheap + _stack_margin <= _estack`, rejecting static RAM usage that leaves
+  less than the reserved stack margin. This does not check actual stack usage
+  or guarantee any usable heap space.
+- There is **no** hardware stack/heap collision check at runtime. If the
+  stack outgrows the reserved margin, it can corrupt the heap undetected.
 
 Init (`heap_init`) runs on the first `malloc` (including via `calloc` or
 `realloc(NULL, ...)`) and carves **one** free block covering that whole range.
@@ -59,22 +63,18 @@ payload. The size field **includes** the header.
 ```
  31                    16 15             1 0
  +----------------------+----------------+-+
- | magic                | size (bytes)   |U|
+ | Magic                | Size (bytes)   |U|
  +----------------------+----------------+-+
 ```
 
 | Field | Bits | Meaning |
 |-------|------|---------|
-| Magic | 31:16 | `0xCAFE` - corruption tripwire |
+| Magic | 31:16 | `0xCAFE` - corruption guard |
 | Size | 15:1 | Total block size in bytes (always 4-byte aligned, bit 0 of size is unused) |
 | Used | 0 | `1` = allocated, `0` = free |
 
 Minimum block size is **8 bytes**: 4-byte header + 4-byte freelist offset
 slot (`uint32_t` byte offset from heap start, or `0xFFFFFFFF` for end).
-
-Alignment is **4 bytes only**. Do not rely on this allocator for `uint64_t` /
-`double` on Cortex-M0+ (unaligned access traps); use static 8-byte-aligned
-buffers for those.
 
 
 ## Free list vs physical layout
@@ -115,70 +115,6 @@ Used blocks do **not** carry a next pointer; their payload is entirely owned
 by the caller.
 
 
-## `malloc`
-
-High-level flow:
-
-1. Reject `size == 0` and overflowed `needed`.
-2. Disable IRQs; init the heap if needed.
-3. First-fit search of the free list for a block with `MALLOC_BLOCK_SIZE >= needed`.
-4. Either **split** or take the **whole** block.
-5. Enable IRQs.
-6. Return `data_from_block(cur)` (payload pointer) if found.
-   Return `NULL` if no free block is large enough.
-
-### Split (leftover is large enough)
-
-When `remaining = MALLOC_BLOCK_SIZE(cur) - needed` is at least `MALLOC_MIN_BLOCK_SIZE`:
-
-```
-  before:  [------------ free cur ------------]
-  after:   [## used cur ##][--- free split ---]
-           |<-- needed -->|<-- remaining ---->|
-```
-
-Steps:
-
-1. `split = (uint8_t *)cur + needed` - byte offset into the same region
-   (not `block_t *` arithmetic).
-2. Write a free header on `split` with size `remaining`.
-3. Copy `cur`’s free-list next pointer onto `split` (hand off the list link;
-   `cur`’s payload is about to become user data).
-4. Rewrite `cur`’s header with size `needed`, used = 1
-   (`malloc_block_encode` - size changed).
-5. Point `free_list` / `prev` at `split` instead of `cur`.
-
-### No split (leftover too small)
-
-If the block fits but leftover is smaller than `MALLOC_MIN_BLOCK_SIZE`, a leftover
-free block would be illegal. The allocator gives the **entire** `cur` to the
-caller (internal fragmentation at the end):
-
-```
-  before:  [-------- free cur --------]
-  after:   [######## used cur ########]
-```
-
-Magic and size in `hdr` are already correct, so only the used bit is set:
-
-```c
-cur->hdr |= MALLOC_USED_FLAG;
-```
-
-Then `cur` is unlinked from the free list (`prev` -> `cur`’s former next).
-
-
-## `free`
-
-1. `free(NULL)` is a no-op.
-2. Recover the header: `block_from_data(ptr)` = `ptr - 4`.
-3. Ignore pointers outside the heap.
-4. Bad magic, not sane size, or an already-free block ->
-   `system_halt()` (heap corruption / double-free).
-5. Clear the used bit (`hdr &= ~MALLOC_USED_FLAG`); size/magic stay as-is.
-6. `coalesce(b)` then re-insert into the free list.
-
-
 ## Coalescing
 
 On `free`, merge with physically adjacent free neighbours so the heap does
@@ -208,23 +144,70 @@ size via `malloc_block_encode` (magic/used stay free).
 Finally `free_list_insert` puts the merged block back in address order.
 
 
-## `realloc` / `calloc`
+## Public APIs
 
-**`realloc(ptr, size)`**
+### `malloc`
 
-- `ptr == NULL` -> `malloc(size)`.
-- `size == 0` -> `free(ptr)`, return `NULL`.
-- Pointer outside the heap -> `NULL`.
-- Already-freed in-heap pointer -> `system_halt()`.
-- If the existing payload already fits the aligned request -> return `ptr`
-  (no shrink/split).
-- Otherwise `malloc` a new block, `memcpy` the old payload, `free` the old
-  pointer. Overflowing sizes return `NULL`.
+```c
+void *malloc(uint32_t size);
+```
 
-**`calloc(nmemb, size)`**
+- **Input:** `size` is the number of payload bytes requested, excluding the header.
+- **Returns:** a 4-byte-aligned pointer to uninitialized memory, or `NULL` if
+  `size` is zero, the request is too large, or no free block fits.
+- **Behavior:** initializes the heap on first use, then takes the first free
+  block that fits. Splits it if the remainder can hold another free block;
+  otherwise uses the whole block. Detected bad header magic calls `system_halt()`.
+  Saves and restores the caller's interrupt state around heap operations.
 
-- Reject `nmemb * size` overflow.
-- `malloc` then `memset` to zero (memset runs with IRQs enabled).
+### `free`
+
+```c
+void free(void *ptr);
+```
+
+- **Input:** `ptr` is an allocation returned by this allocator that has not
+  already been freed, or `NULL`.
+- **Returns:** nothing (`void`).
+- **Behavior:** releases the block and merges adjacent free blocks for reuse.
+  `NULL` is a no-op; an uninitialized heap or a pointer outside the heap is
+  ignored. Detected header corruption or double-free calls `system_halt()`.
+  Saves and restores the caller's interrupt state around heap operations.
+
+### `realloc`
+
+```c
+void *realloc(void *ptr, uint32_t size);
+```
+
+- **Inputs:** `ptr` is a live allocation from this allocator or `NULL`;
+  `size` is the new payload size in bytes.
+- **Returns:** a pointer to the resized allocation, which may move. For a
+  nonzero size, allocation failure or an oversized request returns `NULL`
+  and leaves the original allocation intact. An uninitialized heap or a
+  pointer outside the heap also returns `NULL` when `ptr` is non-NULL.
+- **Behavior:** `ptr == NULL` acts as `malloc(size)`; otherwise `size == 0`
+  frees the block and returns `NULL`. If the request fits the existing
+  payload, returns the same pointer without splitting. Growth allocates a
+  new block, copies the old payload, and frees the old block; additional
+  bytes are uninitialized. Detected header corruption or an already-freed
+  block calls `system_halt()`. Restores the caller's interrupt state before
+  allocating and copying on the growth path.
+
+### `calloc`
+
+```c
+void *calloc(uint32_t num, uint32_t size);
+```
+
+- **Inputs:** `num` is the element count; `size` is the size of each element
+  in bytes.
+- **Returns:** a 4-byte-aligned pointer to `num * size` zeroed bytes, or `NULL`
+  if either input is zero, multiplication overflows, or allocation fails.
+- **Behavior:** checks multiplication for overflow, calls `malloc`, then
+  zeroes the allocated bytes. Zeroing happens after `malloc` restores the
+  caller's interrupt state, which may still have interrupts disabled.
+
 
 ## IRQ / concurrency model
 
@@ -235,8 +218,9 @@ out. Nested thread-mode callers keep the outer mask. That protects
 Limitations:
 
 - The heap is not reentrant. Do not call from interrupt context.
-- `realloc`’s grow path restores PRIMASK before calling `malloc`/`free`
-  again (those take their own locks).
+- When growing a block, `realloc` restores the caller's interrupt state
+  before allocating, copying, and freeing. `malloc` and `free` each disable
+  interrupts during their own heap changes, then restore the previous state.
 
 ## Corruption handling
 
@@ -255,7 +239,10 @@ They:
 
 - Shadow firmware headers via [`tests/unit/stubs/`](../tests/unit/stubs/).
 - Override `MALLOC_HEAP_START` / `MALLOC_HEAP_END` onto a simulated buffer.
-- Compile with `-fno-builtin-malloc` (and friends) so the host does not
-  rewrite calls to libc.
-- `MALLOC_HOST_TEST` renames `malloc` / `free` / `realloc` / `calloc` so
-  the test binary does not replace host libc (Linux CI + ASan).
+- Use `MALLOC_HOST_TEST` to rename `malloc` / `free` / `realloc` / `calloc`
+  to `*_under_test`, leaving libc's allocator available to the test framework
+  and AddressSanitizer (ASan).
+- Also compile with `-fno-builtin-malloc` (and the corresponding flags for
+  the other three functions), disabling compiler assumptions about the
+  standard allocator names. These flags are redundant for the renamed
+  `*_under_test` functions; renaming is what keeps the two allocators separate.

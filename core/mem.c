@@ -1,56 +1,56 @@
 #include "mem.h"
 
-void *memcpy(void *dest, const void *src, size_t n)
+void *memcpy(void *dest, const void *src, size_t num)
 {
-    unsigned char *d       = (unsigned char *)dest;
-    const unsigned char *s = (const unsigned char *)src;
+    unsigned char *dest_bytes      = (unsigned char *)dest;
+    const unsigned char *src_bytes = (const unsigned char *)src;
 
     /*
      * Optional word path: faster for aligned bulk copies,
      * but kept out to save memory (for now).
      */
-    // if (n >= 4U && (((uintptr_t)d | (uintptr_t)s) & 3U) == 0U) {
-    //     uint32_t *dw = (uint32_t *)(void *)d;
-    //     const uint32_t *sw = (const uint32_t *)(const void *)s;
-    //     while (n >= 4U) {
-    //         *dw++ = *sw++;
-    //         n -= 4U;
+    // if (num >= 4U && (((uintptr_t)dest_bytes | (uintptr_t)src_bytes) & 3U) == 0U) {
+    //     uint32_t *dest_words = (uint32_t *)(void *)dest_bytes;
+    //     const uint32_t *src_words = (const uint32_t *)(const void *)src_bytes;
+    //     while (num >= 4U) {
+    //         *dest_words++ = *src_words++;
+    //         num -= 4U;
     //     }
-    //     d = (unsigned char *)dw;
-    //     s = (const unsigned char *)sw;
+    //     dest_bytes = (unsigned char *)dest_words;
+    //     src_bytes = (const unsigned char *)src_words;
     // }
 
-    while (n != 0U) {
-        *d++ = *s++;
-        n--;
+    while (num != 0U) {
+        *dest_bytes++ = *src_bytes++;
+        num--;
     }
 
     return dest;
 }
 
-void *memset(void *s, int c, size_t n)
+void *memset(void *ptr, int value, size_t num)
 {
-    unsigned char *p         = (unsigned char *)s;
-    const unsigned char byte = (unsigned char)c;
+    unsigned char *ptr_bytes = (unsigned char *)ptr;
+    const unsigned char byte = (unsigned char)value;
 
     /*
      * Optional word path: replicate byte into a word and store 4 B at
-     * a time when dst is aligned. Kept out to save memory (for now).
+     * a time when ptr is aligned. Kept out to save memory (for now).
      */
-    // if (n >= 4U && ((uintptr_t)p & 3U) == 0U) {
+    // if (num >= 4U && ((uintptr_t)ptr_bytes & 3U) == 0U) {
     //     uint32_t word = (uint32_t)byte * 0x01010101U;
-    //     uint32_t *pw = (uint32_t *)(void *)p;
-    //     while (n >= 4U) {
-    //         *pw++ = word;
-    //         n -= 4U;
+    //     uint32_t *ptr_words = (uint32_t *)(void *)ptr_bytes;
+    //     while (num >= 4U) {
+    //         *ptr_words++ = word;
+    //         num -= 4U;
     //     }
-    //     p = (unsigned char *)pw;
+    //     ptr_bytes = (unsigned char *)ptr_words;
     // }
 
-    while (n != 0U) {
-        *p++ = byte;
-        n--;
+    while (num != 0U) {
+        *ptr_bytes++ = byte;
+        num--;
     }
 
-    return s;
+    return ptr;
 }

@@ -7,14 +7,13 @@
  * Opt-in debug logging over the linked backend: USART1 (PA0/PA1, 115200 8N1)
  * or SEGGER RTT channel 0.
  *
- * Link barestm::log_usart or barestm::log_rtt to enable: it defines
- * the matching BARESTM_LOG_BACKEND_* flag.
- * barestm::log_usart also makes the shared isr_reset bring
- * the console up before the C runtime. Without either backend, every macro below
- * compiles to nothing.
+ * Link barestm::log_usart or barestm::log_rtt to enable: it defines the
+ * matching BARESTM_LOG_BACKEND_* flag.
+ * Without either backend, every macro below compiles to nothing.
  *
- * USART backend: blocking polled writes with no wait limit. RTT backend:
- * non-blocking, drops individual writes that do not fit the ring buffer.
+ * USART backend: blocking polled writes with no wait limit.
+ * RTT backend: non-blocking, drops individual writes that do not fit the
+ * ring buffer.
  */
 
 #if LOG_USART_ENABLED && LOG_RTT_ENABLED
