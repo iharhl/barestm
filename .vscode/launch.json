@@ -24,7 +24,9 @@
                 }
             ],
             "preLaunchCommands": [
-                "set multiple-symbols all"
+                "set multiple-symbols all",
+                "monitor halt",
+                "monitor reset"
             ],
             "preLaunchTask": "ARM: Build (debug)"
         },
@@ -50,7 +52,9 @@
                 }
             ],
             "preLaunchCommands": [
-                "set multiple-symbols all"
+                "set multiple-symbols all",
+                "monitor halt",
+                "monitor reset"
             ],
             "preLaunchTask": "ARM: Build (debug)"
         },
@@ -98,7 +102,9 @@
                 }
             ],
             "preLaunchCommands": [
-                "set multiple-symbols all"
+                "set multiple-symbols all",
+                "monitor halt",
+                "monitor reset"
             ],
             "preLaunchTask": "ARM: Build (debug RTT)",
             "rttConfig": {

@@ -91,7 +91,7 @@ Use **CMake: Build Target** after selecting an ARM configure preset.
 | `size` | `arm-none-eabi-size` on bootloader + stub_fw |
 | `flash_bootloader` | J-Link: bootloader @ `0x08000000` |
 | `flash_fw` | J-Link: `stub_fw_packaged.bin` @ `0x08001000` |
-| `flash_all` | Both flash targets |
+| `flash_all` | Flash both targets |
 | `erase` | J-Link mass erase |
 | `rtt` | J-Link RTT logger: RTT channel 0 -> `build/<preset>/rtt.log` |
 
