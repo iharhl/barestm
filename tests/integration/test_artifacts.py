@@ -2,6 +2,7 @@
 Integration tests for the build artifacts.
 """
 
+import re
 import struct
 
 import pytest
@@ -194,6 +195,21 @@ def test_bootloader_ram_reserves_dump_region(bootloader_map: str) -> None:
 
 def test_fw_ram_reserves_dump_region(fw_map: str) -> None:
     _assert_dump_reserved(fw_map)
+
+
+@pytest.mark.parametrize("section", [".data.data_vars", ".bss.bss_vars"])
+def test_arrays_live_in_ram(fw_map: str, section: str) -> None:
+    """Test mutable arrays in the stub fw are copied to RAM."""
+    entries = re.findall(
+        rf"^\s+{re.escape(section)}\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)",
+        fw_map,
+        re.MULTILINE,
+    )
+    assert any(
+        int(size, 16) == 8 * 4
+        and CRASH_DUMP_END <= int(address, 16) <= SRAM_END - 8 * 4
+        for address, size in entries
+    ), f"CRT fixture {section} must retain eight words in RAM"
 
 
 def _linked_symbol_addrs(map_text: str, name: str) -> list[int]:

@@ -16,6 +16,9 @@ include_guard(GLOBAL)
 find_program(JLINK_EXE JLinkExe)
 find_program(JLINK_RTT_LOGGER JLinkRTTLogger)
 
+# One probe can serve only one flash/erase job at a time in a Ninja build.
+set_property(GLOBAL APPEND PROPERTY JOB_POOLS barestm_jlink=1)
+
 function(barestm_jlink_load target address)
     cmake_parse_arguments(ARG "PACKAGED" "FLASH_TARGET" "" ${ARGN})
 
@@ -41,11 +44,12 @@ function(barestm_jlink_load target address)
 
     set(_script "${CMAKE_BINARY_DIR}/jlink_${_flash}.jlink")
     file(GENERATE OUTPUT "${_script}" CONTENT
-        "device ${STM32_JLINK_DEVICE}\nsi SWD\nspeed 4000\nconnect\nloadfile ${_bin} ${address}\nr\nq\n")
+        "device ${STM32_JLINK_DEVICE}\nsi SWD\nspeed 4000\nconnect\nexec SetRestartOnClose = 0\nr\nloadfile \"${_bin}\" ${address}\nverifybin \"${_bin}\" ${address}\nr\ng\nq\n")
 
     add_custom_target(${_flash}
-        COMMAND ${JLINK_EXE} -CommanderScript "${_script}"
+        COMMAND ${JLINK_EXE} -ExitOnError 1 -NoGui 1 -CommanderScript "${_script}"
         DEPENDS ${target}
+        JOB_POOL barestm_jlink
         COMMENT "Flash ${target} @ ${address}"
         VERBATIM
     )
@@ -59,9 +63,10 @@ if(JLINK_EXE AND TARGET bootloader AND TARGET stub_fw)
 
     set(_erase "${CMAKE_BINARY_DIR}/jlink_erase.jlink")
     file(WRITE "${_erase}"
-        "device ${STM32_JLINK_DEVICE}\nsi SWD\nspeed 4000\nconnect\nerase\nq\n")
+        "device ${STM32_JLINK_DEVICE}\nsi SWD\nspeed 4000\nconnect\nexec SetRestartOnClose = 0\nr\nerase\nq\n")
     add_custom_target(erase
-        COMMAND ${JLINK_EXE} -CommanderScript "${_erase}"
+        COMMAND ${JLINK_EXE} -ExitOnError 1 -NoGui 1 -CommanderScript "${_erase}"
+        JOB_POOL barestm_jlink
         COMMENT "Mass-erase ${STM32_JLINK_DEVICE} flash"
         VERBATIM
     )

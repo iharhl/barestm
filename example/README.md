@@ -14,3 +14,7 @@ external firmware project. Full FetchContent / submodule recipes:
 For `barestm::firmware`, use the existing handoff image under
 [`tests/stub_fw/`](../tests/stub_fw/) — it already links that target, runs
 CRT self-checks, and produces `stub_fw_packaged.bin` via `append-footer`.
+
+The examples also serve as manual validators on real hardware, so they include
+small self-checks and debugger-visible results to help verify the project's
+behavior.
