@@ -125,6 +125,7 @@ add_subdirectory(tests/stub_fw)
 add_subdirectory(example/direct_fw)
 add_subdirectory(example/custom_fw)
 add_subdirectory(example/rtos_preempt)
+add_subdirectory(example/watchdog)
 
 # ------------------------------------------------------------------------------
 # Integration tests (CTest): verify the built binary artifacts.

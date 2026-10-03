@@ -3,6 +3,8 @@ add_library(ll_drivers STATIC
     rcc.c
     usart.c
     flash.c
+    iwdg.c
+    wwdg.c
 )
 
 # Public so linkers of ll_drivers see driver headers and the device pack.

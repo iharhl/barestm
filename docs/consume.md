@@ -111,7 +111,7 @@ Until tagged releases exist, pin `GIT_TAG` to `master`.
 | `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
 | `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem). **Not** with `malloc` |
-| `barestm::drivers` | USART, RCC, FLASH, CRC |
+| `barestm::drivers` | USART, RCC, FLASH, CRC, IWDG, WWDG |
 | `barestm::log_usart` | Opt-in `LOG_*` debug logging over USART1 (`"log.h"`) |
 | `barestm::log_rtt` | Opt-in `LOG_*` debug logging over SEGGER RTT channel 0 (`"log.h"`, `"log_rtt.h"`); fetches the SEGGER RTT sources at configure time |
 
@@ -206,21 +206,28 @@ log.h fails to compile with `#error` when both are selected.
 Do **not** set `HOST_TESTS=ON` in a parent project expecting package targets.
 That option is ignored unless this repo is the CMake root.
 
-## Headers
+## Drivers
 
-Public APIs: `"usart.h"`, `"flash.h"`, `"rcc.h"`, `"crc.h"`, `"malloc.h"`,
-`"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`, `"log.h"`,
-`"log_rtt.h"`, `"rtos_task.h"` / `"rtos_sem.h"` / `"rtos_mutex.h"` /
-`"rtos_miss.h"` / `"rtos_crit.h"`.
-The register map is `"device.h"` (selected pack). Do not include a part
-name from application code unless you are extending that pack.
+Link `barestm::drivers` and include the corresponding header below.
+Include `device.h` for the selected MCU's register map.
 
-USART: `usart_console_init` / `usart_console_deinit` are this package's
+| Driver | Header | Purpose |
+| ------ | ------ | ------- |
+| USART | [`usart.h`](../drivers/usart.h) | Polling USART1 transmit/receive and console setup |
+| RCC | [`rcc.h`](../drivers/rcc.h) | Peripheral clock gates and reset-cause flags |
+| FLASH | [`flash.h`](../drivers/flash.h) | Flash unlock, page erase, programming, and lock |
+| CRC | [`crc.h`](../drivers/crc.h) | Hardware CRC-32/MPEG2 calculation |
+| IWDG | [`iwdg.h`](../drivers/iwdg.h) | Independent LSI watchdog; reset when refreshes stop |
+| WWDG | [`wwdg.h`](../drivers/wwdg.h) | PCLK watchdog; reset on early or late refreshes |
+
+### USART
+
+`usart_console_init` / `usart_console_deinit` are this package's
 IAP / crash-dump / debug UART (USART1 on PA0/PA1). `usart_8n1_poll_enable`
 sets USART1 to 8-N-1 poll + FIFO and leaves pinmux to the caller.
 `usart_write_*` / `usart_read_byte` / `usart_flush` talk to USART1.
 
-### RTT logging
+## RTT logging
 
 Link `barestm::log_rtt` and include `log.h`. The SEGGER RTT sources are
 fetched at configure time via FetchContent from SEGGER's official GitHub

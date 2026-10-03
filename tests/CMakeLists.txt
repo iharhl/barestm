@@ -88,6 +88,23 @@ target_link_libraries(flash_test PRIVATE unity)
 add_test(NAME flash COMMAND flash_test)
 
 # ------------------------------------------------------------------------------
+# Watchdog driver tests.
+# ------------------------------------------------------------------------------
+add_executable(watchdog_test
+    unit/watchdog_test.c
+)
+target_include_directories(watchdog_test PRIVATE
+    ${PROJECT_ROOT}/drivers
+    ${CORE_DIR}
+    ${DEVICE_DIR}
+)
+target_compile_options(watchdog_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(watchdog_test PRIVATE ${TEST_SANITIZERS})
+target_link_libraries(watchdog_test PRIVATE unity)
+
+add_test(NAME watchdog COMMAND watchdog_test)
+
+# ------------------------------------------------------------------------------
 # UART IAP protocol tests.
 # ------------------------------------------------------------------------------
 add_executable(iap_test
