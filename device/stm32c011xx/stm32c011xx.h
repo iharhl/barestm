@@ -17,6 +17,9 @@
 #define FLASH_REG_BASE (PERIPH_BASE + 0x00022000U)
 #define CRC_BASE       (PERIPH_BASE + 0x00023000U)
 #define USART1_BASE    (PERIPH_BASE + 0x00013800U)
+#define IWDG_BASE      (PERIPH_BASE + 0x00003000U)
+#define WWDG_BASE      (PERIPH_BASE + 0x00002C00U)
+#define DBG_BASE       (PERIPH_BASE + 0x00015800U)
 
 /* I/O port registers live on the separate IOPORT bus. */
 #define GPIOA_BASE     0x50000000U
@@ -43,12 +46,16 @@
 #define RCC_CR_OFFSET      0x00U
 #define RCC_IOPENR_OFFSET  0x34U
 #define RCC_AHBENR_OFFSET  0x38U
+#define RCC_APBENR1_OFFSET 0x3CU
 #define RCC_APBENR2_OFFSET 0x40U
+#define RCC_CSR2_OFFSET    0x60U
 
 #define RCC_CR             (*(volatile uint32_t *)(RCC_BASE + RCC_CR_OFFSET))
 #define RCC_IOPENR       (*(volatile uint32_t *)(RCC_BASE + RCC_IOPENR_OFFSET))
 #define RCC_AHBENR       (*(volatile uint32_t *)(RCC_BASE + RCC_AHBENR_OFFSET))
+#define RCC_APBENR1      (*(volatile uint32_t *)(RCC_BASE + RCC_APBENR1_OFFSET))
 #define RCC_APBENR2      (*(volatile uint32_t *)(RCC_BASE + RCC_APBENR2_OFFSET))
+#define RCC_CSR2         (*(volatile uint32_t *)(RCC_BASE + RCC_CSR2_OFFSET))
 
 /* RCC_CR bit definitions. */
 #define RCC_CR_HSION     (1U << 8)
@@ -63,6 +70,50 @@
 
 /* RCC_APBENR2 - APB peripheral clock enable (USART1 is on APB2). */
 #define RCC_APBENR2_USART1EN   (1U << 14)
+
+#define RCC_APBENR1_WWDGEN     (1U << 11)
+#define RCC_APBENR1_DBGEN      (1U << 27)
+
+#define RCC_CSR2_RMVF          (1U << 23)
+#define RCC_CSR2_OBLRSTF       (1U << 25)
+#define RCC_CSR2_PINRSTF       (1U << 26)
+#define RCC_CSR2_PWRRSTF       (1U << 27)
+#define RCC_CSR2_SFTRSTF       (1U << 28)
+#define RCC_CSR2_IWDGRSTF      (1U << 29)
+#define RCC_CSR2_WWDGRSTF      (1U << 30)
+#define RCC_CSR2_LPWRRSTF      (1U << 31)
+#define RCC_CSR2_RESET_FLAGS   (0x7FU << 25)
+
+/* ------------------------------------------------------------------ */
+/*  Watchdogs and debug freeze                                        */
+/* ------------------------------------------------------------------ */
+#define IWDG_KR                (*(volatile uint32_t *)(IWDG_BASE + 0x00U))
+#define IWDG_PR                (*(volatile uint32_t *)(IWDG_BASE + 0x04U))
+#define IWDG_RLR               (*(volatile uint32_t *)(IWDG_BASE + 0x08U))
+#define IWDG_SR                (*(volatile uint32_t *)(IWDG_BASE + 0x0CU))
+#define IWDG_WINR              (*(volatile uint32_t *)(IWDG_BASE + 0x10U))
+
+#define IWDG_KR_START          0xCCCCU
+#define IWDG_KR_UNLOCK         0x5555U
+#define IWDG_KR_REFRESH        0xAAAAU
+#define IWDG_SR_PVU            (1U << 0)
+#define IWDG_SR_RVU            (1U << 1)
+#define IWDG_SR_WVU            (1U << 2)
+#define IWDG_SR_UPDATE_MASK    (IWDG_SR_PVU | IWDG_SR_RVU | IWDG_SR_WVU)
+
+#define WWDG_CR                (*(volatile uint32_t *)(WWDG_BASE + 0x00U))
+#define WWDG_CFR               (*(volatile uint32_t *)(WWDG_BASE + 0x04U))
+#define WWDG_SR                (*(volatile uint32_t *)(WWDG_BASE + 0x08U))
+
+#define WWDG_CR_WDGA           (1U << 7)
+#define WWDG_CFR_WDGTB_POS     11U
+#define WWDG_CFR_WDGTB_MASK    (7U << WWDG_CFR_WDGTB_POS)
+#define WWDG_CFR_EWI           (1U << 9)
+#define WWDG_SR_EWIF           (1U << 0)
+
+#define DBG_APB_FZ1            (*(volatile uint32_t *)(DBG_BASE + 0x08U))
+#define DBG_APB_FZ1_WWDG_STOP  (1U << 11)
+#define DBG_APB_FZ1_IWDG_STOP  (1U << 12)
 
 /* ------------------------------------------------------------------ */
 /*  FLASH controller                                                  */

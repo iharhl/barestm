@@ -111,7 +111,7 @@ Until tagged releases exist, pin `GIT_TAG` to `master`.
 | `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
 | `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem). **Not** with `malloc` |
-| `barestm::drivers` | USART, RCC, FLASH, CRC |
+| `barestm::drivers` | USART, RCC, FLASH, CRC, IWDG, WWDG |
 | `barestm::log_usart` | Opt-in `LOG_*` debug logging over USART1 (`"log.h"`) |
 | `barestm::log_rtt` | Opt-in `LOG_*` debug logging over SEGGER RTT channel 0 (`"log.h"`, `"log_rtt.h"`); fetches the SEGGER RTT sources at configure time |
 
@@ -208,7 +208,8 @@ That option is ignored unless this repo is the CMake root.
 
 ## Headers
 
-Public APIs: `"usart.h"`, `"flash.h"`, `"rcc.h"`, `"crc.h"`, `"malloc.h"`,
+Public APIs: `"usart.h"`, `"flash.h"`, `"rcc.h"`, `"crc.h"`, `"iwdg.h"`,
+`"wwdg.h"`, `"malloc.h"`,
 `"mem.h"`, `"system.h"`, `"startup.h"`, `"crash_dump.h"`, `"log.h"`,
 `"log_rtt.h"`, `"rtos_task.h"` / `"rtos_sem.h"` / `"rtos_mutex.h"` /
 `"rtos_miss.h"` / `"rtos_crit.h"`.

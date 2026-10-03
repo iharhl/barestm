@@ -8,6 +8,7 @@ external firmware project. Full FetchContent / submodule recipes:
 | ------ | ------- | ------------ |
 | `barestm::firmware_direct` | [`direct_fw/`](direct_fw/) | Full flash @ `0x08000000`, no bootloader; with allocator |
 | `barestm::firmware_direct` + `barestm::rtos_preempt` | [`rtos_preempt/`](rtos_preempt/) | Full flash @ `0x08000000`; two tasks, ISR semaphore, ceiling mutex; no allocator |
+| `barestm::firmware_direct` + `barestm::drivers` | [`watchdog/`](watchdog/) | Full flash @ `0x08000000`; separate `iwdg_fw` and `wwdg_fw` periodic-work demos; no allocator |
 | `barestm::startup` | [`custom_fw/`](custom_fw/) | Consumer-owned `linker.ld` which uses full flash |
 | `barestm::firmware` | [`stub_fw/`](../tests/stub_fw/) | Handoff @ `0x08001000` + CRC footer |
 
