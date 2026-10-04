@@ -26,7 +26,6 @@ are same as C (`SRAM_*`, `CRASH_DUMP_*`, `FW_FOOTER_SIZE`, ...).
 - **CRC:** Known-answer pairs in [tests/helpers/crc_known_answers.py](../tests/helpers/crc_known_answers.py)
   (and the matching `.h`) are checked against `crc.py` (pytest) and
   `tests/unit/helpers/crc_reference.c` (host unit test).
-  On-target hardware CRC is not exercised automatically.
 - **IAP constants:** [bootloader/fw_iap.h](../bootloader/fw_iap.h) `IAP_ACK` /
   `IAP_NAK` / `IAP_LISTEN_MS` must match [iap.py](iap.py).
   Footer width `FW_VERSION_SIZE` must match [footer.py](footer.py).
@@ -44,18 +43,17 @@ uv run --frozen append-footer <input.bin> <output.bin> [--version MAJOR.MINOR.PA
 ```
 
 `append-footer` stores an ASCII SemVer in the footer's `version` field
-(NUL-padded to `FW_VERSION_SIZE`). Version compatibility check and recovery:
+(NUL-padded to `FW_VERSION_SIZE`); `--version` is optional. Compatibility and recovery:
 [docs/iap.md](../docs/iap.md).
 
 ## UART update (IAP)
 
-Opt-in: `-DBL_IAP_ENABLE=ON` (off in the default presets). USART1 on
-PA0 (TX) / PA1 (RX), 115200 8N1. Design notes: [docs/iap.md](../docs/iap.md).
-
-1. Package the image.
-2. Run the updater, then reset the MCU (or reset first if the current image
-   is invalid - the bootloader then waits forever):
+With an IAP-enabled bootloader, run:
 
 ```bash
-uv run --frozen fw-update --port /dev/cu.usbserial-XXXX build/debug/tests/stub_fw/stub_fw_packaged.bin
+uv run --frozen fw-update --port /dev/cu.usbserial-XXXX firmware_packaged.bin
 ```
+
+Reset the MCU while the updater waits for `K`, or request the update from firmware.
+The [handoff example](../example/README.md#handoff-and-iap) demonstrates that flow.
+Wiring, timing, version checks, and recovery: [IAP guide](../docs/iap.md).

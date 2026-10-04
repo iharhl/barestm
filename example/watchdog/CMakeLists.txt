@@ -1,8 +1,19 @@
 # ------------------------------------------------------------------------------
-# Example: independent watchdog on direct-reset firmware
+# Example: independent and window watchdogs on direct-reset firmware
 #
-# Links barestm::firmware_direct + barestm::drivers.
+# Builds separate IWDG and WWDG images using barestm::drivers.
 # ------------------------------------------------------------------------------
+
+cmake_minimum_required(VERSION 3.20)
+project(watchdog_example C ASM)
+
+# For a copied example, point this at your barestm checkout/submodule.
+set(BARESTM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH
+    "barestm source checkout")
+
+# Alternative: FetchContent_Declare()/FetchContent_MakeAvailable() can add
+# barestm from a checkout or Git repository. See docs/consume.md.
+add_subdirectory("${BARESTM_SOURCE_DIR}" barestm)
 
 add_executable(iwdg_fw iwdg.c)
 
@@ -12,12 +23,6 @@ target_link_libraries(iwdg_fw PRIVATE
 )
 
 barestm_target_image(iwdg_fw)
-
-# ------------------------------------------------------------------------------
-# Example: window watchdog on direct-reset firmware
-#
-# Links barestm::firmware_direct + barestm::drivers.
-# ------------------------------------------------------------------------------
 
 add_executable(wwdg_fw wwdg.c)
 

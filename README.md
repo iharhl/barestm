@@ -1,128 +1,82 @@
 # barestm
 
-Bare-metal startup, low-layer drivers, and an optional bootloader for STM32
-(no libc). Pull this tree into another firmware project with a git submodule
-or CMake FetchContent.
+barestm is a reusable C firmware package for STM32 microcontrollers. It provides
+the startup code and hardware support needed to run your application directly on
+the chip, without the standard C library (libc). You supply the application code
+and choose the components it uses:
 
-**Supported device today:** STM32C011F6 (Cortex-M0+, 32 KB flash, 6 KB SRAM).
-The CMake package is device-selected (`STM32_DEVICE`); adding another STM32
-part is a new directory under `device/`. See [docs/porting.md](docs/porting.md).
+- **Startup and fault handling:** interrupt vectors, RAM initialization before
+  `main()`, and crash dumps for diagnosing faults.
+- **Hardware drivers:** serial communication (USART), flash memory, hardware CRC,
+  clock/reset control, and watchdog timers.
+- **Optional application services:** a heap allocator or preemptive task scheduler
+  (RTOS), plus logging over USART or SEGGER RTT.
+- **Optional bootloader:** verifies firmware before launching it and can receive
+  firmware updates over a serial connection.
 
-## Product modes
+Firmware can boot directly, run after the bootloader, or use a custom memory layout.
+Add the package to your own CMake project through a git submodule or FetchContent;
+the examples demonstrate standalone applications using its public targets.
 
-| Mode | Link | Flash |
-| ---- | ---- | ----- |
-| Direct reset | `barestm::firmware_direct` | Full flash @ `0x08000000`, no bootloader |
-| Bootloader handoff | `barestm::firmware` (+ opt-in bootloader) | 4 KB bootloader @ `0x08000000`, firmware @ `0x08001000` with a CRC footer |
-| Custom layout | `barestm::startup` | Your `MEMORY` map; must `INCLUDE sections.ld` and `INCLUDE ivt.ld` |
+Currently supports **STM32C011F6** (Cortex-M0+, 32 KB flash, 6 KB SRAM).
 
-Opt-in: `barestm::malloc`, `barestm::rtos_preempt`, `barestm::drivers`.
-Do not link malloc and the RTOS in the same image. RTOS details:
-[docs/rtos.md](docs/rtos.md).
+| Guide | Covers |
+| --- | --- |
+| [Examples](example/README.md) | Runnable consumer projects and expected hardware results |
+| [Consuming the package](docs/consume.md) | Toolchains, dependency setup, targets, and configuration options |
+| [Architecture](docs/architecture.md) | Layers, memory layout, reset/handoff, and image sizes |
+| [Allocator](docs/malloc.md) / [RTOS](docs/rtos.md) | APIs and design |
+| [UART IAP](docs/iap.md) | Update protocol, version policy, and recovery |
+| [Host tools](tools/README.md) | Packaging, updater commands, and test contracts |
+| [VS Code tooling](docs/vscode.md) | Repository presets, tasks, flashing, and debugging |
+| [Porting](docs/porting.md) | Adding a device pack |
 
-How to wire this from another repo: [docs/consume.md](docs/consume.md).
-Memory map, reset/handoff, and layers: [docs/architecture.md](docs/architecture.md).
-In-tree examples: [example/README.md](example/README.md).
+## Development
 
-Minimal handoff consumer:
-
-```cmake
-set(BARESTM_BUILD_BOOTLOADER ON CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(barestm)
-
-add_executable(app src/main.c)
-target_link_libraries(app PRIVATE barestm::firmware)
-barestm_target_image(app FOOTER)
-```
-
-Set the ARM toolchain **before** `project()` - [docs/consume.md](docs/consume.md)
-explains submodule vs FetchContent.
-
-## This repo as CMake root
-
-Requires `arm-none-eabi-gcc`, CMake 3.20+, Ninja, and
-[uv](https://docs.astral.sh/uv/) (integration tests + firmware packaging).
+ARM repository builds require `arm-none-eabi-gcc`, CMake 3.25+, Ninja, and
+[uv](https://docs.astral.sh/uv/). uv handles footer packaging during the build
+and the Python artifact tests. From the repository root:
 
 ```bash
-uv sync
-cmake --preset arm-gcc-debug && cmake --build --preset arm-gcc-debug
+uv sync --frozen
+cmake --preset arm-gcc-debug
+cmake --build --preset arm-gcc-debug
+```
+
+Optionally run the Python artifact integration tests after building:
+
+```bash
 ctest --preset arm-gcc-debug --output-on-failure
 ```
 
-Host unit tests: `cmake --preset host-tests && cmake --build --preset host-tests`
-then `ctest --preset host-tests --output-on-failure`.
+Host C unit tests use a native C compiler, CMake, and Ninja; they require neither
+uv nor the ARM toolchain:
 
-Presets, workflows, flash/erase targets, and VS Code / CMake Tools usage:
-[docs/vscode.md](docs/vscode.md).
+```bash
+cmake --preset host-tests
+cmake --build --preset host-tests
+ctest --preset host-tests --output-on-failure
+```
 
-### Format
+CI runs formatting checks, host tests, the repository's ARM configuration matrix,
+and one Debug build per example. Artifact tests check layout, vectors, packaging,
+and retained features; firmware is not executed on hardware.
+`tests/stub_fw` provides dedicated CRT, VTOR, SVC, and fault fixtures.
 
-[`.clang-format`](.clang-format) matches the usual tree style (Allman functions,
-K&R control flow, `type *name`, ~80 columns). clangd and the Clang-Format
-extension pick it up automatically.
+## Format
+
+[.clang-format](.clang-format) defines the tree style. clangd and the
+Clang-Format extension use it automatically.
+
+Format one file:
 
 ```bash
 clang-format -i path/to/file.c
+```
+
+Or format all project C sources and headers:
+
+```bash
 find bootloader core device drivers example rtos tests \( -name '*.c' -o -name '*.h' \) \
   | xargs clang-format -i
 ```
-
-### Flash (J-Link)
-
-Requires `JLinkExe` on `PATH`. Without it, the `flash_*` / `erase` targets
-are not created.
-
-```bash
-cmake --build --preset arm-gcc-debug --target flash_all
-```
-
-Flashes `bootloader_packaged.bin` @ `0x08000000` and `stub_fw_packaged.bin` @
-`0x08001000`. Consumers: `barestm_jlink_load(<target> <address> [PACKAGED])`.
-
-### UART firmware update (opt-in)
-
-Off by default. Enable `BL_IAP_ENABLE` (preset `arm-gcc-release-iap`,
-or `-DBL_IAP_ENABLE=ON` on any ARM preset). USART1 PA0/PA1 at
-115200 8N1 listens briefly after reset (and forever if the image is invalid,
-or if firmware wrote `IAP_REQUEST_MAGIC` via `crash_dump_request_iap()`).
-Incoming major must be >= a still-valid installed major. Protocol, version
-gate, and recovery: [docs/iap.md](docs/iap.md).
-
-```bash
-cmake --preset arm-gcc-release-iap && cmake --build --preset arm-gcc-release-iap
-uv run --frozen fw-update --port /dev/cu.usbserial-XXXX \
-    build/release-iap/tests/stub_fw/stub_fw_packaged.bin
-```
-
-Reset the MCU while the tool waits for `K`. Details: [tools/README.md](tools/README.md).
-
-### Optional diagnostics
-
-```bash
-cmake --preset arm-gcc-debug-diag && cmake --build --preset arm-gcc-debug-diag
-```
-
-- `CRASH_DUMP_UART_ENABLE` - labeled hex crash dump on USART1 (PA0 TX).
-- `BL_DEBUG_LOG` - `none|usart|rtt`; short `BL: ...` strings over
-  USART1 (`usart`) or SEGGER RTT channel 0 (`rtt`, fetched from SEGGER's
-  official GitHub at configure time).
-
-RTT log presets (see [docs/consume.md](docs/consume.md)):
-
-```bash
-cmake --preset arm-gcc-debug-diag-rtt && cmake --build --preset arm-gcc-debug-diag-rtt
-cmake --build --preset arm-gcc-debug-diag-rtt --target rtt
-```
-
-The `rtt` target runs JLinkRTTLogger and writes RTT channel 0 to
-`build/debug-diag-rtt/rtt.log` (Ctrl-C to stop).
-
-Flash/SRAM of the bootloader (plain, debug log, UART update) and the
-malloc / RTOS example images: [docs/architecture.md](docs/architecture.md#image-sizes-stm32c011f6).
-After a dump the bootloader always clears the SRAM magic (so the next
-reset is a fresh boot) and continues to verify/jump. UART is only the
-report path; it does not control whether magic is kept.
-
-### Tools
-
-Host Python helpers: [tools/README.md](tools/README.md).

@@ -9,7 +9,7 @@ int main(void)
     volatile unsigned res = num / den;
     (void)res;
 
-    LOG_TEXT("consumer: ");
+    LOG_TEXT("RTT: ");
     LOG_TEXT_N("RTT ready", 3U);
     LOG_HEX32(res);
     LOG_TEXT("\n");

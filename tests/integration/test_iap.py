@@ -13,6 +13,7 @@ HELPER_SRC = Path(__file__).resolve().parent / "helpers" / "print_iap_constants.
 
 
 def _packaged(version: str) -> bytes:
+    """Construct a full-slot fixture with versioned footer metadata."""
     image = bytearray(FW_SIZE)
     image[-FW_FOOTER_SIZE:] = footer.pack_footer(256, 0, version)
     return bytes(image)
@@ -47,6 +48,10 @@ def test_get_version_major(version: str, expected: int | None) -> None:
 
 
 def test_iap_constants_match_c() -> None:
+    """
+    Compile a host helper against the firmware headers, then compare its output
+    with the Python values used to send updates and construct footer metadata.
+    """
     c_values = print_constants(
         HELPER_SRC,
         [REPO_ROOT / "bootloader", REPO_ROOT / "core", REPO_ROOT / "device" / "stm32c011xx"],

@@ -38,22 +38,6 @@
             "presentation": { "reveal": "always", "panel": "shared", "clear": true }
         },
         {
-            "label": "ARM: Build (debug)",
-            "type": "shell",
-            "command": "cmake --preset arm-gcc-debug && cmake --build --preset arm-gcc-debug",
-            "group": "build",
-            "problemMatcher": ["$gcc"],
-            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
-        },
-        {
-            "label": "ARM: Build (debug RTT)",
-            "type": "shell",
-            "command": "cmake --preset arm-gcc-debug-diag-rtt && cmake --build --preset arm-gcc-debug-diag-rtt",
-            "group": "build",
-            "problemMatcher": ["$gcc"],
-            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
-        },
-        {
             "label": "ARM: Test",
             "type": "shell",
             "command": "cmake --preset ${input:armTestPreset} && cmake --build --preset ${input:armTestPreset} && ctest --preset ${input:armTestPreset} --output-on-failure",
@@ -65,28 +49,28 @@
             "label": "ARM: Cppcheck",
             "type": "shell",
             "command": "cmake --build --preset arm-gcc-debug --target cppcheck",
-            "dependsOn": ["ARM: Build (debug)"],
+            "dependsOn": ["ARM: Build"],
             "presentation": { "reveal": "always", "panel": "shared" }
         },
         {
             "label": "ARM: Size report",
             "type": "shell",
             "command": "cmake --build --preset arm-gcc-debug --target size",
-            "dependsOn": ["ARM: Build (debug)"],
+            "dependsOn": ["ARM: Build"],
             "presentation": { "reveal": "always", "panel": "shared" }
         },
         {
             "label": "ARM: Flash all (J-Link)",
             "type": "shell",
             "command": "cmake --build --preset arm-gcc-debug --target flash_all",
-            "dependsOn": ["ARM: Build (debug)"],
+            "dependsOn": ["ARM: Build"],
             "presentation": { "reveal": "always", "panel": "shared" }
         },
         {
             "label": "ARM: Flash bootloader (J-Link)",
             "type": "shell",
             "command": "cmake --build --preset arm-gcc-debug --target flash_bootloader",
-            "dependsOn": ["ARM: Build (debug)"],
+            "dependsOn": ["ARM: Build"],
             "presentation": { "reveal": "always", "panel": "shared" }
         },
         {

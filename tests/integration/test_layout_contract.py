@@ -1,4 +1,4 @@
-"""layout.h, tools/layout.py, device.cmake STM32_*, and .ld MEMORY must agree."""
+"""Validate layout.h, tools/layout.py, device.cmake STM32_*, and .ld MEMORY agree."""
 
 import re
 from pathlib import Path
@@ -89,12 +89,16 @@ def _ld_memory(path: Path) -> dict[str, tuple[int, int]]:
 
 
 def test_layout_h_matches_python() -> None:
+    # Read actual C macro values through a host helper instead of parsing headers.
     c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
     for name, py_val in PY_VALUES.items():
         assert c_values[name] == py_val, f"{name}: C={c_values[name]!r} py={py_val!r}"
 
 
 def test_layout_matches_device_cmake() -> None:
+    """
+    Compare the values CMake uses to configure images with the firmware constants.
+    """
     c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
     cmake = _cmake_stm32_values((DEVICE_DIR / "device.cmake").read_text())
 
@@ -107,9 +111,11 @@ def test_layout_matches_device_cmake() -> None:
 
 
 def test_layout_matches_linker_memory() -> None:
+    # Derive usable RAM once, excluding the persistent crash-dump reservation.
     c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
     ram = (c_values["CRASH_DUMP_END"], c_values["SRAM_SIZE"] - c_values["CRASH_DUMP_SIZE"])
 
+    # Handoff excludes bootloader/footer space; direct and bootloader use their slots.
     handoff = _ld_memory(DEVICE_DIR / "linker" / "handoff.ld")
     assert handoff["FLASH"] == (
         c_values["FW_BASE"],
@@ -127,6 +133,7 @@ def test_layout_matches_linker_memory() -> None:
 
 
 def test_core_clock_cmake_matches_header_fallback() -> None:
+    # CMake normally defines the clock; the header fallback must match that default.
     cmake = (DEVICE_DIR / "device.cmake").read_text()
     header = (DEVICE_DIR / "stm32c011xx.h").read_text()
     cmake_hz = int(

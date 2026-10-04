@@ -37,7 +37,7 @@ The bootloader and `tests/stub_fw` stay kernel-free.
 [`fw_jump()`](../bootloader/fw_jump.c) already stops SysTick and clears
 PendSV, because IAP owns that tick during an update.
 
-In-tree demo: [example/rtos_preempt/](../example/rtos_preempt/). It
+Standalone consumer demo: [example/rtos_preempt/](../example/rtos_preempt/). It
 enables `EXTI0_1` with `nvic_enable_irq` and software-pends it with
 `NVIC_ISPR`. Host tests: [`tests/unit/rtos_test.c`](../tests/unit/rtos_test.c).
 

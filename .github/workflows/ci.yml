@@ -43,8 +43,6 @@ jobs:
         include:
           - preset: host-tests
             directory: host-tests
-          - preset: consume
-            directory: consume
           - preset: arm-gcc-debug
             directory: debug
           - preset: arm-gcc-debug-o0
@@ -80,15 +78,7 @@ jobs:
         run: uv sync --frozen
 
       - name: Configure
-        if: ${{ matrix.preset != 'consume' }}
         run: cmake --preset ${{ matrix.preset }}
-
-      - name: Configure consumer
-        if: ${{ matrix.preset == 'consume' }}
-        run: |
-          cmake -S tests/consume -B build/consume -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/cmake/toolchain.cmake \
-            -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
         run: cmake --build build/${{ matrix.directory }}
@@ -109,9 +99,48 @@ jobs:
             build/**/*.elf
             build/**/*.map
 
+  examples:
+    name: Examples Debug
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi ninja-build
+
+      - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          enable-cache: true
+
+      - name: Sync Python tools
+        run: uv sync --frozen
+
+      - name: Build standalone consumers
+        run: |
+          for source in example/*/CMakeLists.txt; do
+            example_dir="${source%/CMakeLists.txt}"
+            example_name="${example_dir##*/}"
+            build_dir="build/examples/debug/${example_name}"
+            cmake -S "$example_dir" --preset debug -B "$build_dir"
+            cmake --build "$build_dir"
+          done
+
+      - name: Upload example artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-examples-debug
+          if-no-files-found: error
+          path: |
+            build/**/*.bin
+            build/**/*.hex
+            build/**/*.elf
+            build/**/*.map
+
   artifact-tests:
     name: Artifact tests
-    needs: build
+    needs: [build, examples]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -136,4 +165,4 @@ jobs:
             --arm-build-dir build/debug \
             --arm-build-dir build/debug-diag-rtt \
             --arm-build-dir build/release \
-            --consumer-build-dir build/consume
+            --example-build-root build/examples/debug --expect-iap
