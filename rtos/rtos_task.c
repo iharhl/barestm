@@ -5,7 +5,7 @@
 #include "rtos_port.h"
 #include "system.h"
 
-#if defined(MALLOC_ENABLED) && (MALLOC_ENABLED)
+#ifdef MALLOC_ENABLED
 #error "barestm::rtos_preempt cannot be linked with barestm::malloc"
 #endif
 
@@ -77,7 +77,7 @@ static void task_init(rtos_tcb_t *tcb,
     tcb->wait_head   = 0;
     tcb->held        = 0;
     tcb->delay_ticks = 0U;
-#if RTOS_WDG
+#ifdef RTOS_WDG_ENABLED
     tcb->wdg_period    = 0U;
     tcb->wdg_remaining = 0U;
 #endif

@@ -213,7 +213,7 @@ void rtos_sched_tick(void)
          remaining--, task++) {
         rtos_tcb_t *tcb = task->tcb;
 
-#if RTOS_WDG
+#ifdef RTOS_WDG_ENABLED
         /* Time since start or feed includes RUNNING, READY and blocked
          * states. Check before the current-task sleep exclusion below. */
         if (tcb->wdg_remaining != 0U && --tcb->wdg_remaining == 0U) {

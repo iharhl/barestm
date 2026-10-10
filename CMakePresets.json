@@ -35,7 +35,7 @@
             "inherits": "arm-gcc-debug",
             "binaryDir": "${sourceDir}/build/debug-diag",
             "cacheVariables": {
-                "CRASH_DUMP_UART_ENABLE": "ON",
+                "CRASH_DUMP_UART_ENABLED": "ON",
                 "BL_DEBUG_LOG": "usart"
             }
         },
@@ -45,7 +45,7 @@
             "inherits": "arm-gcc-debug",
             "binaryDir": "${sourceDir}/build/debug-diag-rtt",
             "cacheVariables": {
-                "CRASH_DUMP_UART_ENABLE": "OFF",
+                "CRASH_DUMP_UART_ENABLED": "OFF",
                 "BL_DEBUG_LOG": "rtt"
             }
         },
@@ -64,7 +64,7 @@
             "inherits": "arm-gcc-release",
             "binaryDir": "${sourceDir}/build/release-diag",
             "cacheVariables": {
-                "CRASH_DUMP_UART_ENABLE": "ON",
+                "CRASH_DUMP_UART_ENABLED": "ON",
                 "BL_DEBUG_LOG": "usart"
             }
         },
@@ -74,7 +74,7 @@
             "inherits": "arm-gcc-release",
             "binaryDir": "${sourceDir}/build/release-diag-rtt",
             "cacheVariables": {
-                "CRASH_DUMP_UART_ENABLE": "OFF",
+                "CRASH_DUMP_UART_ENABLED": "OFF",
                 "BL_DEBUG_LOG": "rtt"
             }
         },
@@ -84,7 +84,7 @@
             "inherits": "arm-gcc-release",
             "binaryDir": "${sourceDir}/build/release-iap",
             "cacheVariables": {
-                "BL_IAP_ENABLE": "ON"
+                "BL_IAP_ENABLED": "ON"
             }
         },
         {

@@ -3,7 +3,7 @@
 
 #include "rtos_task.h"
 
-#if RTOS_WDG
+#ifdef RTOS_WDG_ENABLED
 /* Arm or re-arm a per-task software watchdog. Task or ISR context, after init.
  * tcb must be an initialized user task registered with rtos_init().
  * ticks is the reload period; zero halts. Starting an armed watchdog replaces

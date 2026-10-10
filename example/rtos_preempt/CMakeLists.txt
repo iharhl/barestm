@@ -12,7 +12,7 @@ set(BARESTM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH
     "barestm source checkout")
 
 # The demo uses the RTOS watchdog.
-set(RTOS_WDG ON)
+set(RTOS_WDG_ENABLED ON)
 
 # Alternative: FetchContent_Declare()/FetchContent_MakeAvailable() can add
 # barestm from a checkout or Git repository. See docs/consume.md.

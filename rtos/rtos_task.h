@@ -14,12 +14,8 @@
 
 #include "compiler.h"
 
-#if defined(MALLOC_ENABLED) && (MALLOC_ENABLED)
+#ifdef MALLOC_ENABLED
 #error "barestm::rtos_preempt cannot be linked with barestm::malloc"
-#endif
-
-#ifndef RTOS_WDG
-#define RTOS_WDG 0
 #endif
 
 #define RTOS_PRIO_COUNT       16U
@@ -43,7 +39,7 @@ typedef struct rtos_tcb {
     struct rtos_tcb **wait_head; /* so tick timeout can unlink this TCB */
     struct rtos_mutex *held;     /* mutexes this task owns, most-recent first */
     uint32_t delay_ticks;
-#if RTOS_WDG
+#ifdef RTOS_WDG_ENABLED
     uint32_t wdg_period;    /* 0 = stopped; reload value for feed */
     uint32_t wdg_remaining; /* 0 = stopped; elapsed tick countdown */
 #endif

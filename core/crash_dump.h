@@ -127,7 +127,7 @@ void crash_dump_clear_iap_request(void);
 /* Reqeust IAP and reset the system. */
 void crash_dump_request_iap(void) NORETURN;
 
-#if CRASH_DUMP_UART_ENABLE
+#ifdef CRASH_DUMP_UART_ENABLED
 /* Transmit one complete record. */
 int crash_dump_uart_report(const volatile crash_dump_t *dump);
 #endif

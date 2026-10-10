@@ -16,11 +16,11 @@
  * ring buffer.
  */
 
-#if LOG_USART_ENABLED && LOG_RTT_ENABLED
+#if defined(LOG_USART_ENABLED) && defined(LOG_RTT_ENABLED)
 #error "barestm::log_usart and barestm::log_rtt are mutually exclusive backends"
 #endif
 
-#if LOG_USART_ENABLED
+#ifdef LOG_USART_ENABLED
 
 #include "usart.h"
 
@@ -30,7 +30,7 @@
 #define LOG_HEX32(value) ((void)usart_write_hex32((value), 0U))
 #define LOG_FLUSH()      ((void)usart_flush(0U))
 
-#elif LOG_RTT_ENABLED
+#elif defined(LOG_RTT_ENABLED)
 
 #include "log_rtt.h"
 

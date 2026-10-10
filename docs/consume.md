@@ -159,7 +159,7 @@ Handoff firmware at `0x08001000` is only useful with **this** 4 KB image at
 When this repo **is** CMake root, the bootloader is always built. The option
 only applies to FetchContent / `add_subdirectory` consumers.
 
-IAP (UART update): also set `BL_IAP_ENABLE=ON` before adding the
+IAP (UART update): also set `BL_IAP_ENABLED=ON` before adding the
 package. Pins, protocol, and recovery: [iap.md](iap.md).
 Updater commands: [tools/README.md](../tools/README.md#uart-update-iap).
 
@@ -200,14 +200,14 @@ Use separate build directories to retain multiple configurations.
 | -------- | ------- | ------ |
 | `STM32_DEVICE` | `stm32c011xx` | Device pack under `device/` |
 | `BARESTM_BUILD_BOOTLOADER` | OFF (consumers) | Build `bootloader`; ignored when this repo is CMake root |
-| `CRASH_DUMP_UART_ENABLE` | OFF | UART crash dump; pulls `barestm::drivers` into startup |
+| `CRASH_DUMP_UART_ENABLED` | OFF | UART crash dump; pulls `barestm::drivers` into startup |
 | `STARTUP_USART_BAUD_RATE` | 115200 | With `SYSTEM_CORE_CLOCK_HZ`, precomputes BRR |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `STARTUP_USART_POLL_LIMIT` | 100000 | UART poll budget |
 | `STACK_MARGIN` | 256 | Bytes below `_estack` for MSP (linker `_stack_margin`); heap ends at the same gap ([malloc.md](malloc.md), [rtos.md](rtos.md)) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
-| `RTOS_WDG` | OFF | Optional per-task software watchdog |
-| `BL_IAP_ENABLE` | OFF | UART firmware update |
+| `RTOS_WDG_ENABLED` | OFF | Optional per-task software watchdog |
+| `BL_IAP_ENABLED` | OFF | UART firmware update |
 | `BL_DEBUG_LOG` | `none` | Bootloader log: `none/usart/rtt` (`usart` links `barestm::log_usart`, `rtt` links `barestm::log_rtt` into the bootloader) |
 | `RTT_BUFFER_SIZE` | 256 | RTT output buffer bytes (at least 2); maximum write size is buffer size minus one |
 

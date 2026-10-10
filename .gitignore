@@ -10,3 +10,5 @@ build/
 docs/*.pdf
 
 compile_commands.json
+
+todo.txt

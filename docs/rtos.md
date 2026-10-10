@@ -467,7 +467,7 @@ the delay countdown. Host test:
 
 ## Optional task watchdog
 
-Configure with `-DRTOS_WDG=ON` and include `"rtos_wdg.h"`.
+Configure with `-DRTOS_WDG_ENABLED=ON` and include `"rtos_wdg.h"`.
 The default is OFF: no watchdog code or runtime counter is compiled in.
 The public compile definition controls the TCB layout and is propagated by
 `barestm::rtos_preempt`; all translation units must agree. Each TCB, including
@@ -503,7 +503,7 @@ fires only if the hard task stalls or stops being released for 20 ticks.
 The background task is unmonitored.
 
 ```c
-/* In main, after rtos_init(), with RTOS_WDG=ON: */
+/* In main, after rtos_init(), with RTOS_WDG_ENABLED=ON: */
 rtos_wdg_start(&hard_tcb, HARD_WDG_TICKS);
 
 /* In that task, after each unit of work: */
@@ -582,7 +582,7 @@ whose ceiling is less urgent than your base priority. Unlock one you
 do not own, or unlock out of LIFO order. `rtos_mutex_init` with ceiling 15 or worse. A null mutex
 or semaphore pointer.
 
-With `RTOS_WDG=ON`: `rtos_wdg_start` with a zero period, or
+With `RTOS_WDG_ENABLED=ON`: `rtos_wdg_start` with a zero period, or
 `rtos_wdg_start` / `rtos_wdg_stop` on a null, unregistered or idle TCB or
 before `rtos_init()`. `rtos_wdg_feed` from an ISR, before start, or from a
 task that is not RUNNING.

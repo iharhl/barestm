@@ -33,7 +33,7 @@ To reuse an example, follow [Starting from an example](../docs/consume.md#starti
 
 ## Handoff and IAP
 
-Handoff's Debug preset enables IAP and UART crash reporting. After building it,
+Handoff always builds with IAP and UART crash reporting. After building it,
 program these files from `example/handoff/build/debug`:
 
 - `barestm/bootloader/bootloader_packaged.hex`

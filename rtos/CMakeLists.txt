@@ -7,7 +7,7 @@
 set(RTOS_TICK_HZ 1000 CACHE STRING
     "Kernel SysTick rate in Hz for barestm::rtos_preempt")
 
-option(RTOS_WDG "Optional per-task software watchdog" OFF)
+option(RTOS_WDG_ENABLED "Optional per-task software watchdog" OFF)
 
 # Sanity checks on variables
 if(NOT RTOS_TICK_HZ MATCHES "^[0-9]+$" OR RTOS_TICK_HZ LESS 1)
@@ -33,7 +33,7 @@ target_sources(barestm_rtos_preempt INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/rtos_mutex.c
     ${RTOS_PORT_SRC}
 )
-if(RTOS_WDG)
+if(RTOS_WDG_ENABLED)
     target_sources(barestm_rtos_preempt INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}/rtos_wdg.c
     )
@@ -45,7 +45,7 @@ target_include_directories(barestm_rtos_preempt INTERFACE
 )
 target_link_libraries(barestm_rtos_preempt INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_rtos_preempt INTERFACE
-    RTOS_ENABLED=1
-    RTOS_WDG=$<BOOL:${RTOS_WDG}>
+    RTOS_ENABLED
+    $<$<BOOL:${RTOS_WDG_ENABLED}>:RTOS_WDG_ENABLED>
     RTOS_TICK_HZ=${RTOS_TICK_HZ}U
 )

@@ -6,7 +6,7 @@ Host tool: [`tools/fw_update.py`](../tools/fw_update.py).
 
 Enable with:
 ```
--DBL_IAP_ENABLE=ON
+-DBL_IAP_ENABLED=ON
 ```
 
 Release (`-Os`) IAP bootloader is 2672 B of the 4 KB slot. Other images:

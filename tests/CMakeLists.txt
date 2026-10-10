@@ -160,7 +160,7 @@ target_include_directories(crash_dump_uart_test PRIVATE
     unit/helpers
 )
 target_compile_definitions(crash_dump_uart_test PRIVATE
-    CRASH_DUMP_UART_ENABLE=1
+    CRASH_DUMP_UART_ENABLED
     STARTUP_USART_POLL_LIMIT=32U
 )
 target_compile_options(crash_dump_uart_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
@@ -199,7 +199,7 @@ target_include_directories(malloc_test PRIVATE
     ${CORE_DIR}
 )
 target_compile_definitions(malloc_test PRIVATE
-    MALLOC_HOST_TEST=1
+    MALLOC_HOST_TEST
     STACK_MARGIN=64U
 )
 target_compile_options(malloc_test PRIVATE
@@ -229,10 +229,10 @@ target_include_directories(rtos_test PRIVATE
     ${DEVICE_DIR}
 )
 target_compile_definitions(rtos_test PRIVATE
-    RTOS_HOST_TEST=1
-    RTOS_ENABLED=1
+    RTOS_HOST_TEST
+    RTOS_ENABLED
     RTOS_TICK_HZ=1000U
-    RTOS_WDG=1
+    RTOS_WDG_ENABLED
 )
 target_compile_options(rtos_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(rtos_test PRIVATE ${TEST_SANITIZERS})
@@ -259,7 +259,7 @@ target_compile_options(log_rtt_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(log_rtt_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(log_rtt_test PRIVATE unity)
 target_compile_definitions(log_rtt_test PRIVATE
-    LOG_RTT_ENABLED=1
+    LOG_RTT_ENABLED
     RTT_BUFFER_SIZE=${RTT_BUFFER_SIZE}
 )
 

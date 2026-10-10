@@ -14,7 +14,7 @@
 #
 # Optional UART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
-#   CRASH_DUMP_UART_ENABLE
+#   CRASH_DUMP_UART_ENABLED
 #   STARTUP_USART_BAUD_RATE / SYSTEM_CORE_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
 # ------------------------------------------------------------------------------
 
@@ -27,7 +27,7 @@ set(STACK_MARGIN 256 CACHE STRING
 # Cache variables so a FetchContent consumer can opt in without editing this
 # package. Crash-dump UART causes isr_reset to initialise USART1 before
 # C runtime.
-option(CRASH_DUMP_UART_ENABLE
+option(CRASH_DUMP_UART_ENABLED
        "Transmit crash dumps immediately over USART1" OFF)
 
 set(STARTUP_USART_BAUD_RATE 115200 CACHE STRING
@@ -72,7 +72,7 @@ target_sources(barestm_startup INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/mem.c
     ${STM32_DEVICE_DIR}/vectors.c
 )
-if(CRASH_DUMP_UART_ENABLE)
+if(CRASH_DUMP_UART_ENABLED)
     target_sources(barestm_startup INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump_uart.c
     )
@@ -83,13 +83,13 @@ target_include_directories(barestm_startup INTERFACE
 )
 target_link_libraries(barestm_startup INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_startup INTERFACE
-    CRASH_DUMP_UART_ENABLE=$<BOOL:${CRASH_DUMP_UART_ENABLE}>
+    $<$<BOOL:${CRASH_DUMP_UART_ENABLED}>:CRASH_DUMP_UART_ENABLED>
     STARTUP_USART_BRR=${STARTUP_USART_BRR}U
     STARTUP_USART_POLL_LIMIT=${STARTUP_USART_POLL_LIMIT}U
 )
 
 # Crash-dump UART pulls the USART driver into every startup consumer.
-if(CRASH_DUMP_UART_ENABLE)
+if(CRASH_DUMP_UART_ENABLED)
     target_link_libraries(barestm_startup INTERFACE barestm::drivers)
 endif()
 
@@ -109,7 +109,7 @@ target_link_libraries(barestm_log_usart INTERFACE
     barestm::compile_options
 )
 target_compile_definitions(barestm_log_usart INTERFACE
-    LOG_USART_ENABLED=1
+    LOG_USART_ENABLED
 )
 
 # ------------------------------------------------------------------------------
@@ -138,7 +138,7 @@ target_link_libraries(barestm_log_rtt INTERFACE
     barestm::compile_options
 )
 target_compile_definitions(barestm_log_rtt INTERFACE
-    LOG_RTT_ENABLED=1
+    LOG_RTT_ENABLED
     RTT_BUFFER_SIZE=${RTT_BUFFER_SIZE}
 )
 
@@ -157,7 +157,7 @@ target_include_directories(barestm_malloc INTERFACE
 )
 target_link_libraries(barestm_malloc INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_malloc INTERFACE
-    MALLOC_ENABLED=1
+    MALLOC_ENABLED
     STACK_MARGIN=${STACK_MARGIN}U
 )
 

@@ -15,14 +15,14 @@ int main(void)
 {
     fw_handoff_t handoff = { 0U, 0U };
     fw_status_t status;
-#if BL_IAP_ENABLE
+#ifdef BL_IAP_ENABLED
     int report_to_host = 0;
     int iap_forced     = 0;
 #endif
 
     LOG_TEXT("BL: boot\r\n");
 
-#if BL_IAP_ENABLE
+#ifdef BL_IAP_ENABLED
     /* Check if firmware wrote IAP_REQUEST_MAGIC before reset. */
     if (crash_dump_iap_requested()) {
         crash_dump_clear_iap_request();
@@ -34,7 +34,7 @@ int main(void)
     /* Pending SRAM dump from a prior fault: report if UART, then continue. */
     if (crash_dump_present()) {
         LOG_TEXT("BL: crash dump\r\n");
-#if CRASH_DUMP_UART_ENABLE
+#ifdef CRASH_DUMP_UART_ENABLED
         (void)crash_dump_uart_report(
             (const volatile crash_dump_t *)CRASH_DUMP_BASE);
 #endif
@@ -46,7 +46,7 @@ int main(void)
     rcc_enable_crc_clock();
     crc_init();
 
-#if BL_IAP_ENABLE
+#ifdef BL_IAP_ENABLED
     /* Listen forever on forced request, otherwise a short window. */
     if (iap_listen(iap_forced ? 0U : IAP_LISTEN_MS)) {
         status         = fw_verify(&handoff);
@@ -60,7 +60,7 @@ int main(void)
         /* Verify newly programmed firmware image. */
         status = fw_verify(&handoff);
 
-#if BL_IAP_ENABLE
+#ifdef BL_IAP_ENABLED
         /* Second reply with the status of the new firmware. */
         if (report_to_host) {
             iap_report(status);
@@ -85,7 +85,7 @@ int main(void)
         LOG_FLUSH();
 
         /* No bootable image: wait for another update, or halt. */
-#if BL_IAP_ENABLE
+#ifdef BL_IAP_ENABLED
         if (iap_listen(0U)) { /* timeout_ms == 0: wait forever */
             report_to_host = (iap_update(0) == FW_OK);
         }

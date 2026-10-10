@@ -63,7 +63,7 @@ void crash_dump_capture_staged(uint32_t exc_return,
     dump->magic = CRASH_DUMP_MAGIC;
     CRASH_DUMP_DSB(); /* Ensure magic reaches SRAM before halt. */
 
-#if CRASH_DUMP_UART_ENABLE
+#ifdef CRASH_DUMP_UART_ENABLED
     if (crash_dump_uart_report(dump)) {
         /* Mark the dump invalid in SRAM if already transferred via USART. */
         crash_dump_clear();

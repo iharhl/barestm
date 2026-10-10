@@ -21,7 +21,7 @@
 #include "startup.h"
 #include "system.h"
 
-#if STARTUP_USART_EARLY_INIT
+#ifdef STARTUP_USART_EARLY_INIT
 #include "usart.h"
 #endif
 
@@ -62,7 +62,7 @@ void isr_reset(void)
 {
     irq_disable();
 
-#if STARTUP_USART_EARLY_INIT
+#ifdef STARTUP_USART_EARLY_INIT
     (void)usart_console_init(STARTUP_USART_BRR);
 #endif
 
