@@ -1,6 +1,7 @@
 """Validate artifact contracts for independently configured consumer examples."""
 
 from pathlib import Path
+import struct
 
 import pytest
 from intelhex import IntelHex
@@ -41,7 +42,7 @@ REQUIRED_SYMBOLS = {
     "direct_fw": ("application_started",),
     "malloc": ("malloc", "calloc", "realloc", "free"),
     "custom_fw": ("usart_write_str", "usart_write_hex32"),
-    "rtos_preempt": ("rtos_start", "isr_pendsv", "isr_systick", "isr_exti0_1"),
+    "rtos_preempt": ("rtos_init", "rtos_start", "isr_pendsv", "isr_systick", "isr_exti0_1"),
     "log_rtt": ("_SEGGER_RTT", "rtt_write_str", "__aeabi_uidiv"),
     "handoff": ("application_started",),
     "crc": ("crc_calculate", "rcc_enable_crc_clock", "crc_status"),
@@ -69,6 +70,45 @@ def test_example_retains_features(
         assert not artifacts.linked_symbol_addrs(linkmap, "malloc")
     if example_name != "rtos_preempt":
         assert not artifacts.linked_symbol_addrs(linkmap, "rtos_start")
+
+
+def test_rtos_static_footprint(
+    example_build_dir: Path, example_name: str, target_name: str,
+) -> None:
+    """Require the compact ARM layouts and task descriptors stored in flash."""
+    if example_name != "rtos_preempt":
+        pytest.skip("RTOS-specific allocation contract")
+    linkmap = (example_build_dir / f"{target_name}.map").read_text()
+
+    def section(name: str) -> tuple[int, int]:
+        return artifacts.input_section(linkmap, name)
+
+    hard_tcb, hard_size = section(".bss.hard_tcb")
+    bg_tcb, bg_size = section(".bss.bg_tcb")
+    assert hard_size == bg_size == section(".bss.s_idle_tcb")[1] == 36  # TCB = 36 B
+    assert section(".bss.irq_sem")[1] == 8  # count + wait_head
+    assert section(".bss.shared_mutex")[1] == 12  # two uint8_t (padded) + two pointers
+    assert section(".bss.s_idle_stack")[1] == 128
+
+    # The const task table must be placed in flash.
+    table, size = section(".rodata.tasks")
+    assert FLASH_BASE <= table < FLASH_BASE + FLASH_SIZE
+    assert size == 2 * 24  # two rtos_task_config_t entries
+
+    # Decode the table from the raw image; .bin offset 0 is FLASH_BASE.
+    raw = (example_build_dir / f"{target_name}.bin").read_bytes()
+    for index, (tcb, priority) in enumerate(((hard_tcb, 0), (bg_tcb, 5))):
+        # rtos_task_config_t: tcb, fn, arg, stack, stack_bytes, prio + 3 pad bytes.
+        entry = struct.unpack_from("<IIIIIB3x", raw, table - FLASH_BASE + index * 24)
+        assert entry[0] == tcb  # points at the TCB found in .bss above
+        assert entry[1] & 1 == 1  # task entry must have the Thumb bit
+        assert entry[2] == 0  # demo arguments
+        assert entry[4] == 384  # uint32_t[96] task stacks
+        assert entry[5] == priority
+
+    # The demo starts, feeds and overrides the watchdog handler, so these must be in.
+    for symbol in ("rtos_wdg_start", "rtos_wdg_feed", "rtos_wdg_expired"):
+        assert artifacts.linked_symbol_addrs(linkmap, symbol)
 
 
 def test_handoff_packaging(

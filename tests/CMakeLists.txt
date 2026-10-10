@@ -231,8 +231,8 @@ target_include_directories(rtos_test PRIVATE
 target_compile_definitions(rtos_test PRIVATE
     RTOS_HOST_TEST=1
     RTOS_ENABLED=1
-    RTOS_TASK_MAX=16U
     RTOS_TICK_HZ=1000U
+    RTOS_WDG=1
 )
 target_compile_options(rtos_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(rtos_test PRIVATE ${TEST_SANITIZERS})

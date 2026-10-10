@@ -10,7 +10,8 @@
 #endif
 
 static rtos_tcb_t s_idle_tcb;
-static uint32_t s_idle_stack[64] __attribute__((aligned(8)));
+/* 128 B: idle call frames + 64 B saved context + guard/alignment headroom. */
+static uint32_t s_idle_stack[32] __attribute__((aligned(8)));
 
 /* Task functions must not return. The initial PSP frame's LR points here. */
 void rtos_task_exit(void)
@@ -37,7 +38,7 @@ static void stack_fill(void *stack, uint32_t stack_bytes)
     }
 }
 
-static uint8_t task_create_ok(const rtos_tcb_t *tcb,
+static uint8_t task_config_ok(const rtos_tcb_t *tcb,
                               void (*fn)(void *),
                               const void *stack,
                               uint32_t stack_bytes)
@@ -57,8 +58,8 @@ static uint8_t task_create_ok(const rtos_tcb_t *tcb,
     if ((stack_bytes & 7U) != 0U) {
         return 0U;
     }
-    /* Reuse of an already-registered TCB would corrupt the ready FIFOs. */
-    if (tcb->state != RTOS_STATE_INACTIVE || rtos_task_known(tcb) != 0U) {
+    /* Reuse of an already-initialized TCB would corrupt the ready FIFOs. */
+    if (tcb->state != RTOS_STATE_INACTIVE) {
         return 0U;
     }
     return 1U;
@@ -69,61 +70,71 @@ static void task_init(rtos_tcb_t *tcb,
                       void *arg,
                       void *stack,
                       uint32_t stack_bytes,
-                      uint8_t prio,
-                      uint32_t budget_ticks)
+                      uint8_t prio)
 {
-    if (task_create_ok(tcb, fn, stack, stack_bytes) == 0U) {
-        system_halt();
-        return;
-    }
-
-    tcb->stack_low    = (uint32_t *)stack;
-    tcb->next         = 0;
-    tcb->wait_next    = 0;
-    tcb->wait_head    = 0;
-    tcb->wait_tail    = 0;
-    tcb->held         = 0;
-    tcb->delay_ticks  = 0U;
-    tcb->budget_ticks = budget_ticks;
-    tcb->used_ticks   = 0U;
-    tcb->prio         = prio;
-    tcb->run_prio     = prio;
-    tcb->state        = RTOS_STATE_READY;
-    tcb->wait_result  = 0U;
+    tcb->stack_low   = (uint32_t *)stack;
+    tcb->next        = 0;
+    tcb->wait_head   = 0;
+    tcb->held        = 0;
+    tcb->delay_ticks = 0U;
+#if RTOS_WDG
+    tcb->wdg_period    = 0U;
+    tcb->wdg_remaining = 0U;
+#endif
+    tcb->prio        = prio;
+    tcb->run_prio    = prio;
+    tcb->state       = RTOS_STATE_READY;
+    tcb->wait_result = 0U;
 
     stack_fill(stack, stack_bytes);
     rtos_port_stack_init(tcb, fn, arg, stack, stack_bytes);
-    rtos_task_register(tcb);
     rtos_ready_push(tcb);
 }
 
-// cppcheck-suppress-begin funcArgNamesDifferentUnnamed
-void rtos_task_create(rtos_tcb_t *tcb,
-                      void (*fn)(void *),
-                      void *arg,
-                      void *stack,
-                      uint32_t stack_bytes,
-                      uint8_t prio,
-                      uint32_t budget_ticks)
+void rtos_init(const rtos_task_config_t *tasks, size_t count)
 {
-    /* 15 is the internal idle task. */
-    if (prio > RTOS_PRIO_USER_LOWEST) {
+    if (tasks == 0 || count == 0U || count > UINT8_MAX ||
+        rtos_initialized() != 0U || rtos_port_in_isr() != 0U) {
         system_halt();
         return;
     }
-    task_init(tcb, fn, arg, stack, stack_bytes, prio, budget_ticks);
+    /* Validate the whole table before mutating any TCB or ready queue. */
+    for (size_t i = 0U; i < count; i++) {
+        const rtos_task_config_t *task = &tasks[i];
+        if (task->prio > RTOS_PRIO_USER_LOWEST ||
+            task_config_ok(task->tcb, task->fn, task->stack,
+                           task->stack_bytes) == 0U) {
+            system_halt();
+            return;
+        }
+        for (size_t j = 0U; j < i; j++) {
+            if (tasks[j].tcb == task->tcb) {
+                system_halt();
+                return;
+            }
+        }
+    }
+    rtos_sched_init(tasks, (uint8_t)count);
+    for (size_t i = 0U; i < count; i++) {
+        const rtos_task_config_t *task = &tasks[i];
+        task_init(task->tcb, task->fn, task->arg, task->stack,
+                  task->stack_bytes, task->prio);
+    }
 }
-// cppcheck-suppress-end funcArgNamesDifferentUnnamed
 
 void rtos_start(void)
 {
+    if (rtos_initialized() == 0U || g_rtos_current != 0 ||
+        rtos_port_in_isr() != 0U) {
+        system_halt();
+    }
     /*
      * Hold IRQs until SysTick and the first PendSV are armed. This lock is
      * never exited; rtos_port_start() unmasks with cpsie i.
      */
     (void)rtos_crit_enter();
     task_init(&s_idle_tcb, idle_fn, 0, s_idle_stack, sizeof(s_idle_stack),
-              RTOS_PRIO_LOWEST, 0U);
+              RTOS_PRIO_LOWEST);
     rtos_mark_started();
     /* No running task yet; PendSV skips the save and just pops the first. */
     g_rtos_current = 0;
@@ -150,7 +161,6 @@ void rtos_delay(uint32_t ticks)
         g_rtos_current->state = RTOS_STATE_READY;
         rtos_ready_push(g_rtos_current);
     } else {
-        rtos_budget_new_job();
         g_rtos_current->state       = RTOS_STATE_DELAYED;
         g_rtos_current->delay_ticks = ticks;
     }

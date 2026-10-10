@@ -115,7 +115,7 @@ void crash_dump_capture(const uint32_t *frame,
         uint32_t msp;
         uint32_t psp;
 
-        /* Deadline miss still has a real SP. */
+        /* RTOS watchdog expiry still has a real SP. */
         CRASH_DUMP_READ_MSP(msp);
         CRASH_DUMP_READ_PSP(psp);
         dump->msp = msp;

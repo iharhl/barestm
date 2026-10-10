@@ -41,7 +41,7 @@ typedef enum {
     CRASH_FAULT_NMI       = 2,
     CRASH_FAULT_HARDFAULT = 3,
     CRASH_FAULT_SW_BASE   = 0x100,
-    CRASH_FAULT_DEADLINE  = CRASH_FAULT_SW_BASE,
+    CRASH_FAULT_WDG       = CRASH_FAULT_SW_BASE,
 } crash_fault_t;
 
 /* Values in the spare frame-status word. */
@@ -57,7 +57,7 @@ typedef struct {
     uint32_t frame[8];     /* r0,r1,r2,r3,r12,lr,pc,xpsr        */
     uint32_t frame_status; /* CRASH_DUMP_FRAME_*                */
     uint32_t iap_request;  /* IAP_REQUEST_MAGIC or 0            */
-    uint32_t aux;          /* 0, or TCB on deadline miss        */
+    uint32_t aux;          /* 0, or TCB on RTOS watchdog expiry */
     uint32_t cfsr;         /* v7-M/v8-M Mainline CFSR; else 0   */
     uint32_t hfsr;         /* v7-M/v8-M Mainline HFSR; else 0   */
     uint32_t mmfar;        /* v7-M/v8-M Mainline MMFAR; else 0  */
@@ -93,7 +93,7 @@ _Static_assert(offsetof(crash_dump_t, psp) == CRASH_DUMP_OFFSET_PSP,
 
 /*
  * Copy the stacked frame and CPU regs into the dump, then write SCB/magic
- * and halt. Deadline miss and host tests call this.
+ * and halt. RTOS watchdog expiry and host tests call this.
  * cpu is CRASH_DUMP_CPU_WORDS (r4-r11, msp, psp), or 0 if none.
  */
 void crash_dump_capture(const uint32_t *frame,

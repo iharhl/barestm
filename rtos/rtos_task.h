@@ -2,11 +2,10 @@
 #define RTOS_TASK_H
 
 /*
- * Static preemptive tasks. Create before rtos_start(); no delete.
- * TCB, stack, and objects must have static storage: the first PendSV
+ * Static preemptive tasks. Initialize once from a static const table.
+ * Table, TCBs, stacks, and objects must have static storage: the first PendSV
  * discards the MSP call chain from main().
  * User prio is 0..RTOS_PRIO_USER_LOWEST (14). 15 is idle.
- * budget_ticks is a per-job CPU cap sampled at SysTick; 0 means none.
  * Link barestm::rtos_preempt. Do not link barestm::malloc in the same image.
  */
 
@@ -19,8 +18,8 @@
 #error "barestm::rtos_preempt cannot be linked with barestm::malloc"
 #endif
 
-#ifndef RTOS_TASK_MAX
-#define RTOS_TASK_MAX 16U
+#ifndef RTOS_WDG
+#define RTOS_WDG 0
 #endif
 
 #define RTOS_PRIO_COUNT       16U
@@ -40,14 +39,14 @@ struct rtos_mutex;
 typedef struct rtos_tcb {
     uint32_t *sp;          /* saved PSP; PendSV loads this from offset 0 */
     uint32_t *stack_low;   /* lowest word is the 0xA5A5A5A5 overflow guard */
-    struct rtos_tcb *next; /* circular ready FIFO at this run_prio */
-    struct rtos_tcb *wait_next;  /* semaphore waiter FIFO */
+    struct rtos_tcb *next; /* ready FIFO or semaphore queue, never both */
     struct rtos_tcb **wait_head; /* so tick timeout can unlink this TCB */
-    struct rtos_tcb **wait_tail;
-    struct rtos_mutex *held; /* mutexes this task owns, most-recent first */
+    struct rtos_mutex *held;     /* mutexes this task owns, most-recent first */
     uint32_t delay_ticks;
-    uint32_t budget_ticks; /* per-job CPU cap in ticks; 0 = none */
-    uint32_t used_ticks;
+#if RTOS_WDG
+    uint32_t wdg_period;    /* 0 = stopped; reload value for feed */
+    uint32_t wdg_remaining; /* 0 = stopped; elapsed tick countdown */
+#endif
     uint8_t prio;     /* base; 0 = most urgent, 14 = lowest user */
     uint8_t run_prio; /* prio, or the most urgent held mutex ceiling */
     uint8_t state;
@@ -57,13 +56,19 @@ typedef struct rtos_tcb {
 _Static_assert(offsetof(rtos_tcb_t, sp) == 0,
                "PendSV loads saved PSP from the first TCB field");
 
-void rtos_task_create(rtos_tcb_t *tcb,
-                      void (*fn)(void *),
-                      void *arg,
-                      void *stack,
-                      uint32_t stack_bytes,
-                      uint8_t prio,
-                      uint32_t budget_ticks);
+typedef struct {
+    rtos_tcb_t *tcb;
+    void (*fn)(void *);
+    void *arg;
+    void *stack;
+    uint32_t stack_bytes;
+    uint8_t prio;
+} rtos_task_config_t;
+
+/* Call once, from main before enabling task-producing interrupts.
+ * 1..255 entries; TCBs must initially be zeroed. No create/delete API.
+ */
+void rtos_init(const rtos_task_config_t *tasks, size_t count);
 
 void rtos_start(void) NORETURN;
 
