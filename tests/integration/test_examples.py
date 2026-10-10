@@ -85,11 +85,10 @@ def test_rtos_static_footprint(
 
     hard_tcb, hard_size = section(".bss.hard_tcb")
     bg_tcb, bg_size = section(".bss.bg_tcb")
-    idle_tcb, idle_size = section(".bss.s_idle_tcb")
-    assert hard_size == bg_size == idle_tcb == 36  # TCB = 36 B 
+    assert hard_size == bg_size == section(".bss.s_idle_tcb")[1] == 36  # TCB = 36 B
     assert section(".bss.irq_sem")[1] == 8  # count + wait_head
     assert section(".bss.shared_mutex")[1] == 12  # two uint8_t (padded) + two pointers
-    assert idle_size == 128
+    assert section(".bss.s_idle_stack")[1] == 128
 
     # The const task table must be placed in flash.
     table, size = section(".rodata.tasks")

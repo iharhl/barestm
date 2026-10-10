@@ -3,6 +3,7 @@
  * ceiling mutex. Links barestm::firmware_direct + barestm::rtos_preempt.
  */
 
+#include "crash_dump.h"
 #include "device.h"
 #include "rtos_mutex.h"
 #include "rtos_sem.h"
