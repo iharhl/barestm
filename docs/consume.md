@@ -205,8 +205,8 @@ Use separate build directories to retain multiple configurations.
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `STARTUP_USART_POLL_LIMIT` | 100000 | UART poll budget |
 | `STACK_MARGIN` | 256 | Bytes below `_estack` for MSP (linker `_stack_margin`); heap ends at the same gap ([malloc.md](malloc.md), [rtos.md](rtos.md)) |
-| `RTOS_TASK_MAX` | 16 | User tasks for `barestm::rtos_preempt` (1..16; idle is extra) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
+| `RTOS_WDG` | OFF | Optional per-task software watchdog |
 | `BL_IAP_ENABLE` | OFF | UART firmware update |
 | `BL_DEBUG_LOG` | `none` | Bootloader log: `none/usart/rtt` (`usart` links `barestm::log_usart`, `rtt` links `barestm::log_rtt` into the bootloader) |
 | `RTT_BUFFER_SIZE` | 256 | RTT output buffer bytes (at least 2); maximum write size is buffer size minus one |

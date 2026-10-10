@@ -7,6 +7,10 @@
 #include "rtos_mutex.h"
 #include "rtos_sem.h"
 #include "rtos_task.h"
+#include "rtos_wdg.h"
+#include "system.h"
+
+#define HARD_WDG_TICKS 20U
 
 static rtos_tcb_t hard_tcb;
 static rtos_tcb_t bg_tcb;
@@ -20,6 +24,15 @@ static volatile uint32_t hard_count;
 static volatile uint32_t bg_count;
 static volatile uint32_t shared_count;
 static volatile uint32_t irq_count;
+
+/* Replaces the weak default that triggers when watchdog timeouts.
+    Default just does crash dump capture and halts. */
+void rtos_wdg_expired(const rtos_tcb_t *tcb)
+{
+    /* do something... */
+
+    crash_dump_capture(0, 0U, CRASH_FAULT_WDG, (uint32_t)(uintptr_t)tcb, 0);
+}
 
 void isr_exti0_1(void)
 {
@@ -36,6 +49,7 @@ static void hard_task(void *arg)
         shared_count++;
         hard_count++;
         rtos_mutex_unlock(&shared_mutex);
+        rtos_wdg_feed();
     }
 }
 
@@ -56,14 +70,30 @@ static void bg_task(void *arg)
     }
 }
 
+static const rtos_task_config_t tasks[] = {
+    {
+        .tcb         = &hard_tcb,
+        .fn          = hard_task,
+        .stack       = hard_stack,
+        .stack_bytes = sizeof(hard_stack),
+        .prio        = 0U,
+    },
+    {
+        .tcb         = &bg_tcb,
+        .fn          = bg_task,
+        .stack       = bg_stack,
+        .stack_bytes = sizeof(bg_stack),
+        .prio        = 5U,
+    },
+};
+
 int main(void)
 {
     rtos_sem_init(&irq_sem, 0U);
     rtos_mutex_init(&shared_mutex, 0U);
 
-    rtos_task_create(&hard_tcb, hard_task, 0, hard_stack, sizeof(hard_stack),
-                     0U, 0U);
-    rtos_task_create(&bg_tcb, bg_task, 0, bg_stack, sizeof(bg_stack), 5U, 0U);
+    rtos_init(tasks, sizeof(tasks) / sizeof(tasks[0]));
+    rtos_wdg_start(&hard_tcb, HARD_WDG_TICKS);
 
     nvic_enable_irq(EXTI0_1_IRQn);
     rtos_start();

@@ -87,8 +87,7 @@ flowchart LR
 - **Preemptive, fixed priority (ships).** `barestm::rtos_preempt`. The
   CPU always runs the most urgent ready task. A tick or a device IRQ
   can steal the CPU the moment a more urgent task wakes. Hard work
-  gets a smaller priority number and, if you want, a CPU budget.
-  Background work gets a worse number and no budget.
+  gets a smaller priority number. Background work gets a worse number.
 
 - **Calendar (next).** A timetable you can read on paper:
 
@@ -102,7 +101,7 @@ flowchart LR
 
   Each slot is a function that runs and returns. One stack. No pause
   inside a slot. Expected runtime is the slot width. Overrun uses the
-  same miss hook. Awkward for "wake me when this UART byte arrives."
+  calendar-specific overrun policy. Awkward for "wake me when this UART byte arrives."
   The ISR stashes data, the slot processes it later. Own headers when
   it exists, so calendar apps do not include preemptive-only APIs.
   Checklist: [Calendar, later](#calendar-later).
@@ -130,41 +129,56 @@ calendar is one stack.
 
 | Knob | Default |
 | --- | --- |
-| User tasks | at most 16 (`RTOS_TASK_MAX`, CMake cache). Idle is extra. |
+| User tasks | 1-255 entries in a static const task table. Idle is extra. |
 | Tick | 1000 Hz (`RTOS_TICK_HZ`, CMake cache). Reload must fit in SysTick's 24 bits. |
 | Priorities | 16 levels, 0 = highest. Users 0-14. Idle owns 15. |
 | Same priority | FIFO. No time slice. |
 | Stack | app-provided, 8-byte aligned, size a multiple of 8, at least 72 B (64 B initial frame plus the 4 B overflow guard, rounded up to 8). |
 
-Create 16 stacks and SRAM dies first. The cap is an array bound.
+RAM limits the practical task count. There is no reserved registry capacity.
 
 ## Start
 
-`isr_reset` still calls `main()`. You create objects and tasks there,
-then call `rtos_start()`. That call never returns.
+`isr_reset` still calls `main()`. Initialize synchronization objects, call
+`rtos_init()` once, then enable task-producing interrupts and call
+`rtos_start()`. The latter never returns.
 
 ```c
-rtos_task_create(&tcb, fn, arg, stack, sizeof(stack), prio, budget_ticks);
-rtos_start(); /* noreturn */
+static rtos_tcb_t tcb;
+static uint32_t stack[96] __attribute__((aligned(8)));
+static const rtos_task_config_t tasks[] = {
+    { &tcb, task_fn, 0, stack, sizeof(stack), 0U },
+};
+
+/* In main(), after initializing objects: */
+rtos_init(tasks, sizeof(tasks) / sizeof(tasks[0]));
+rtos_start();
 ```
 
-The TCB and stack must outlive `rtos_start()`. Use static storage. The
-first PendSV rebases MSP to `_estack` and discards the `main()` call
-chain, so an automatic array in `main` is gone.
+The table, TCBs, stacks, and objects must have static storage. TCBs must
+initially be zeroed. The first PendSV rebases MSP to `_estack` and discards
+`main()`'s call chain. Never pass an automatic table or modify the table
+after initialization. Declaring it `static const` places it in flash.
+
+`rtos_init()` validates the entire table before populating TCBs and ready
+queues. It rejects duplicates, invalid entries, and repeated initialization.
+Initialization does O(N^2) duplicate validation once, before scheduling.
+The tick's table traversal is O(N), and excludes idle. Each expired semaphore
+waiter also requires an O(N) queue unlink, so the complete tick can take O(N^2)
+when multiple waiters expire and their table order differs from queue order.
+Interrupts remain masked throughout this work; account for this worst-case
+latency when choosing the task count and semaphore timeouts.
 
 User `prio` is 0-14 (`RTOS_PRIO_USER_LOWEST`). Idle is 15, created by
-`rtos_start()` on a 256 B internal stack, `wfi` in a loop. It does not
-count against `RTOS_TASK_MAX`. User create with priority 15 or worse
-halts.
+`rtos_start()` on a 128 B internal stack, executing `wfi` in a loop.
 
 `rtos_delay(0)` yields. `rtos_sem_take(..., 0)` tries once.
 `RTOS_WAIT_FOREVER` is `UINT32_MAX`. It is only legal for
-`rtos_sem_take`. Passing it to `rtos_delay` halts. `budget_ticks` of
-`0` means off. A budget of 1 can fire on the next tick.
+`rtos_sem_take`. Passing it to `rtos_delay` halts.
 
 ```mermaid
 flowchart LR
-  reset[isr_reset] --> main[main creates tasks]
+  reset[isr_reset] --> main[main initializes task table]
   main --> start[rtos_start]
   start --> idle[internal idle task]
   idle --> port[systick plus PendSV]
@@ -176,7 +190,7 @@ flowchart LR
 `rtos_port_start()` force-enables IRQs with `cpsie i` once SysTick and
 the first PendSV are armed.
 
-v1 is static. Create before `rtos_start()`, never after, never delete.
+The task set is static. Initialize once before `rtos_start()`; never delete.
 The task set is a compile-time fact, like mutex ceilings. A task that
 returns from its function lands in `rtos_task_exit()` and halts. There
 is no join.
@@ -193,11 +207,11 @@ Idle never yields. A user task at 15 could never preempt it anyway.
 
 ## Stacks and privilege
 
-Tasks use the process stack pointer (PSP). Kernel C, ISRs, PendSV, and
-crash-dump C use the main stack pointer (MSP) at `_estack`. Do not park
-a task stack at the top of RAM.
+Tasks and kernel APIs called by tasks use the process stack pointer (PSP).
+Exception handlers, including SysTick and PendSV, use the main stack pointer
+(MSP) at `_estack`. Do not park a task stack at the top of RAM.
 
-Create paints the stack with `0xA5A5A5A5`. Every switch checks that
+Initialization paints the stack with `0xA5A5A5A5`. Every switch checks that
 the saved PSP is at or above `stack_low` and that the bottom word is
 still the fill. Smash that word and the kernel halts at the next
 switch. Usable depth is `stack_bytes - 4`.
@@ -248,7 +262,7 @@ before the caller looks at the result.
 
 ## Task states
 
-A TCB is created `READY`, already on a FIFO. Only one task is
+A TCB is initialized `READY`, already on a FIFO. Only one task is
 `RUNNING`. Leaving the CPU without blocking puts it back `READY`.
 `DELAYED` is a sleep. `WAITING` is a semaphore.
 
@@ -258,7 +272,7 @@ to be `RUNNING`. A second blocking call without a switch also
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Ready: create
+  [*] --> Ready: initialize
   Ready --> Running: PendSV pops highest FIFO
   Running --> Ready: preempted to head or yield to tail
   Running --> Delayed: rtos_delay n
@@ -370,11 +384,13 @@ rtos_mutex_lock(&mutex);
 rtos_mutex_unlock(&mutex);
 ```
 
-Lock raises the holder's `run_prio` to the mutex ceiling, or keeps a
-more urgent nested ceiling. Unlock recomputes `run_prio` from the
-remaining held mutexes plus the task's base priority, so nested unlock
-order does not leave a stale boost. After dropping a ceiling, the
-scheduler pends a switch if someone ready is now more urgent.
+Lock saves the holder's current `run_prio`, then raises it to the ceiling
+if needed. Avoid holding multiple mutexes at once. If nesting is necessary,
+unlock them in reverse lock order (LIFO).
+Unlock pops the held mutex and restores its saved priority in O(1), without
+walking the owned-mutex list. An out-of-order unlock halts before changing
+ownership. After dropping a ceiling, the scheduler pends a switch if someone
+ready is now more urgent.
 
 A holder at ceiling 1 cannot be preempted by anything at prio 1 or
 less urgent. A prio-0 task still can. Interrupts can still preempt the
@@ -441,7 +457,7 @@ Reload must fit in SysTick's 24-bit counter.
 When a task calls `rtos_delay(1)`, it is still `g_rtos_current` until
 PendSV runs. If SysTick fires in that window and counts the delay down,
 the 1 ms sleep becomes a no-op. `rtos_sched_tick` skips that TCB for
-both delay and budget. Host test:
+the delay countdown. Host test:
 `test_tick_before_switch_does_not_complete_delay`.
 
 - **Periodic 1 ms tick (ships).** Stay at 12 MHz.
@@ -449,78 +465,111 @@ both delay and budget. Host test:
   program a one-shot wake for the next timeout. That needs a wake
   timer and more clock policy.
 
-## Deadline miss
+## Optional task watchdog
 
-`budget_ticks` on create is a per-job CPU cap sampled at SysTick. A
-job is a stretch of work between waits. Wall-clock slots are the
-calendar product.
+Configure with `-DRTOS_WDG=ON` and include `"rtos_wdg.h"`.
+The default is OFF: no watchdog code or runtime counter is compiled in.
+The public compile definition controls the TCB layout and is propagated by
+`barestm::rtos_preempt`; all translation units must agree. Each TCB, including
+idle, grows from 28 to 36 bytes (period and countdown); idle is not scanned.
+The static task table contains only task configuration and remains 24 bytes
+per descriptor on ARM in both configurations.
 
-`used_ticks` grows only while the task is still `RUNNING` when the tick
-fires. Time spent in higher-priority IRQs while that TCB is current is
-charged to it. A budget of 1 can fire on the next tick.
+This is a software watchdog per task, separate from the IWDG/WWDG drivers.
+It detects a task that stops making progress: once started, the task must
+call `rtos_wdg_feed()` at least once per period or the kernel reports it.
 
-A new job zeroes `used_ticks` on `rtos_delay(n)` with n > 0, and on
-`rtos_sem_take` that succeeds or waits. Yield, mutex lock/unlock, and
-preemption do not reset. The miss check is equality, so a hook that
-returns fires once per job.
+| Call | Context | Effect |
+| --- | --- | --- |
+| `rtos_wdg_start(&tcb, ticks)` | task or ISR, after `rtos_init()` | set period, reload countdown |
+| `rtos_wdg_feed()` | the monitored task | reload its own countdown to the period |
+| `rtos_wdg_stop(&tcb)` | task or ISR | disarm |
+| `rtos_wdg_expired(tcb)` | weak, called from SysTick | expiry handler; override to change policy |
 
-When the cap is crossed, SysTick drops the kernel lock and calls
-`rtos_on_deadline_miss`. IRQs are unmasked. Do not delay, take a mutex,
-or otherwise block in the hook. Device IRQs at reset priority 0 can
-still preempt it.
+Pass an initialized user task registered with `rtos_init()`; there is no
+registry search on these paths. The period is any nonzero `uint32_t`,
+including `UINT32_MAX`; there is no FOREVER sentinel. A zero period, a null
+or unregistered TCB, or the idle task halts. Starting an armed watchdog
+replaces its period and reloads it. Feeding or stopping an unarmed watchdog
+is a no-op, so a stopped task may keep its feed calls. Feeding from an ISR,
+or from a task that is not RUNNING, halts: only the task itself can prove it
+is alive. Tasks that never start a watchdog remain unmonitored.
 
-The weak default writes a `crash_dump_t` with `CRASH_FAULT_DEADLINE`
-(128 bytes, no stacked frame, so `frame_status` is invalid) and
-stores the missed TCB address in `aux`, then `system_halt()`s. Override
-the hook if the application must limp-home, then halt or reset. The
-default does not return. `system_reset()` is a helper the hook may
-call.
+Initialization leaves every watchdog stopped. A watchdog may be started from
+main after `rtos_init()`; counting begins when SysTick starts. The RTOS demo
+starts a 20-tick watchdog on the hard task, which feeds it after each job.
+The background task releases a job about every 5 ticks, so the watchdog
+fires only if the hard task stalls or stops being released for 20 ticks.
+The background task is unmonitored.
 
-The kernel does not know what "safe" means for a motor vs an LED.
+```c
+/* In main, after rtos_init(), with RTOS_WDG=ON: */
+rtos_wdg_start(&hard_tcb, HARD_WDG_TICKS);
 
-- **Detect in the kernel, react in the app (ships).** Weak default
-  halts.
-- **Abort and restart the task (rejected).** Can rewind a stack. Cannot
-  undo PWM, statics, or a half-written UART byte. A held mutex
-  deadlocks the next locker.
-- **Kernel drives a GPIO "safe state" (rejected).** Would guess pins.
-- **Kernel calls `system_reset()` on its own (rejected).** Fits an
-  unattended board. It is slow, and a plant may jerk. The hook may
-  call it.
-
-```mermaid
-flowchart TB
-  tick[SysTick] --> running{"current still RUNNING?"}
-  running -->|no| delays[count down DELAYED and WAITING]
-  running -->|yes| budget{"budget_ticks set?"}
-  budget -->|yes| charge[used_ticks plus 1]
-  charge --> miss{"used equals budget?"}
-  miss -->|yes| hook[rtos_on_deadline_miss]
-  hook --> def[default: crash dump plus halt]
-  miss -->|no| delays
-  budget -->|no| delays
+/* In that task, after each unit of work: */
+rtos_wdg_feed();
 ```
+
+An armed countdown runs through RUNNING, READY, DELAYED and WAITING states.
+Yield, preemption, semaphore wake and wait timeout do not feed it. A task
+that blocks waiting for input must therefore receive that input within the
+period, or stop its watchdog before an expected long wait. Checks occur in
+the existing task scan, before the current-task sleep exclusion and before
+that task's wait timeout.
+
+Expiry calls `rtos_wdg_expired(const rtos_tcb_t *tcb)` immediately from
+SysTick with normal interrupts masked. Its weak default captures
+`CRASH_FAULT_WDG`, stores the offending TCB address in the crash record's
+`aux`, and halts. It does not capture a register frame. An application
+override must not return, block or call task-only APIs; keep it bounded.
+The demo overrides it to store the TCB in `.noinit` and call
+`system_reset()`:
+
+```c
+static const rtos_tcb_t *volatile wdg_expired_tcb
+    __attribute__((section(".noinit"), used));
+
+void rtos_wdg_expired(const rtos_tcb_t *tcb)
+{
+    wdg_expired_tcb = tcb;
+    system_reset();
+}
+```
+
+The RTOS does not attempt to restart a single task that may own a mutex or
+have partially updated shared state. If the kernel itself can stall, keep
+the hardware IWDG as a backstop; its setup remains with the application.
+
+A period of N expires on the Nth serviced SysTick after the last start or
+feed. With a regular tick period T, that is between approximately (N-1)*T
+and N*T, depending on tick phase. At 1000 Hz, resolution is 1 ms, and a
+one-tick period can expire almost immediately. Higher-priority IRQ work or
+PRIMASK masking can delay checks; coalesced SysTicks are not reconstructed.
+This is tick-based detection, not a sub-tick timing guarantee.
+
 
 ## Headers
 
 | Header | What it is |
 | ------ | --- |
-| `"rtos_task.h"` | TCB, create, start, delay, yield |
+| `"rtos_task.h"` | TCB, static task configuration, init, start, delay, yield |
+| `"rtos_wdg.h"` | optional per-task software watchdog: start, feed, stop, expiry override |
 | `"rtos_sem.h"` | init, take, give, give from ISR |
 | `"rtos_mutex.h"` | init with ceiling, lock, unlock |
-| `"rtos_miss.h"` | miss hook |
 | `"rtos_crit.h"` | nest-safe PRIMASK save/restore |
 | `"rtos_port.h"` | CPU seam: switch, tick, idle. Application code should not include this. Implementation is in `rtos_port_*.c`. |
-| `"rtos_internal.h"` | Ready FIFOs, tick, registry. Application code should not include this. |
+| `"rtos_internal.h"` | Ready FIFOs, tick, task table. Application code should not include this. |
 
 ## When the kernel halts
 
 `system_halt()` is the reaction to a broken contract.
 
-Create with a null TCB, function, or stack. Stack smaller than 72 B,
-pointer not 8-byte aligned, or size not a multiple of 8. User priority
-15 or worse. A TCB that is already in the registry. Create after
-`rtos_start()`. A 17th user task. A task function that returns.
+Initialize with a null table, zero entries, or more than 255 entries.
+A null TCB, function, or stack; stack smaller than 72 B, not 8-byte aligned,
+or size not a multiple of 8. User priority 15 or worse. A non-inactive or
+duplicate TCB. Repeated initialization or initialization from an ISR.
+Start without initialization, from an ISR, or from an already running task.
+A task function that returns.
 
 `give_from_isr` from thread mode. `give` / `take` / `delay` / `lock`
 from an ISR or before start. `rtos_delay(RTOS_WAIT_FOREVER)`. Delay,
@@ -530,8 +579,13 @@ call without a switch.
 
 Lock a mutex you already own, one that already has an owner, or one
 whose ceiling is less urgent than your base priority. Unlock one you
-do not own. `rtos_mutex_init` with ceiling 15 or worse. A null mutex
+do not own, or unlock out of LIFO order. `rtos_mutex_init` with ceiling 15 or worse. A null mutex
 or semaphore pointer.
+
+With `RTOS_WDG=ON`: `rtos_wdg_start` with a zero period, or
+`rtos_wdg_start` / `rtos_wdg_stop` on a null, unregistered or idle TCB or
+before `rtos_init()`. `rtos_wdg_feed` from an ISR, before start, or from a
+task that is not RUNNING.
 
 Overflow the painted stack. Empty ready bitmap, which idle is meant to
 prevent.
@@ -545,7 +599,7 @@ Not started. Own CMake target, own headers, not linked with preempt.
 2. Call-and-return slots, one MSP stack.
 3. A table: cycle length, each slot start and budget, function pointer.
 4. Tick or another timer answers whose slot it is. Overrun goes to the
-   existing miss hook.
+   calendar-specific overrun policy.
 5. Demo `example/rtos_calendar/`. Keep `tests/stub_fw` kernel-free.
 6. Host tests for the timetable and overrun, stubbing the tick.
 
@@ -558,7 +612,7 @@ Scan list. Reasons live in the sections above.
 | malloc in the same image | rejected | [Opting in](#opting-in) |
 | Create and delete after start | rejected | [Start](#start) |
 | Message queues | rejected | [Semaphores](#semaphores) |
-| Wake-highest on a semaphore | later | [Semaphores](#semaphores) |
+| Wake-highest on a semaphore | ships | [Semaphores](#semaphores) |
 | Round-robin at the same priority | rejected | [Scheduling](#scheduling) |
 | Tickless idle | rejected | [Time](#time) |
 | Priority inheritance | rejected | [Mutexes](#mutexes) |

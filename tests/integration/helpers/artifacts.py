@@ -1,5 +1,6 @@
 """Shared assertions for repository firmware and standalone consumer artifacts."""
 
+import re
 import struct
 
 from intelhex import IntelHex
@@ -104,6 +105,24 @@ def linked_symbol_addrs(map_text: str, name: str) -> list[int]:
             if addr != 0:
                 addrs.append(addr)
     return addrs
+
+
+def input_section(map_text: str, name: str) -> tuple[int, int]:
+    """
+    Return the placed address and size of one input section, e.g. .bss.obj.
+
+    Unlike linked_symbol_addrs, this also finds static objects and gives sizes:
+    -fdata-sections puts each object in its own section, listed in the map as
+    "<section> <address> <size> <object file>".
+    """
+    # Long names wrap, putting address and size on the next line, \s+ spans it.
+    pattern = rf"^\s*{re.escape(name)}\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s"
+    matches = [(int(a, 16), int(b, 16))
+               for a, b in re.findall(pattern, map_text, re.MULTILINE)]
+    # Discarded sections appear in the map at zero; require exactly one placed copy.
+    live = [(address, size) for address, size in matches if address != 0]
+    assert len(live) == 1, (name, live)
+    return live[0]
 
 
 def assert_crash_dump_entry_linked(map_text: str) -> None:

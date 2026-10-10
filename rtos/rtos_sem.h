@@ -18,7 +18,6 @@
 typedef struct {
     uint32_t count;
     rtos_tcb_t *wait_head; /* prio order; same prio = FIFO */
-    rtos_tcb_t *wait_tail;
 } rtos_sem_t;
 
 void rtos_sem_init(rtos_sem_t *sem, uint32_t initial);

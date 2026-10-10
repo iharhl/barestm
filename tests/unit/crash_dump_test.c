@@ -174,11 +174,10 @@ void test_capture_stores_aux(void)
     volatile crash_dump_t *dump = dump_region();
     uint32_t *frame             = valid_frame_slot();
 
-    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_DEADLINE, 0x20000123U,
-                       0);
+    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_WDG, 0x20000123U, 0);
 
     TEST_ASSERT_EQUAL_INT(1, halt_count);
-    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_DEADLINE, dump->fault_type);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_WDG, dump->fault_type);
     TEST_ASSERT_EQUAL_UINT32(0x20000123U, dump->aux);
 }
 

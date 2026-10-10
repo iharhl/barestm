@@ -11,6 +11,9 @@ project(rtos_preempt_example C ASM)
 set(BARESTM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH
     "barestm source checkout")
 
+# The demo uses the RTOS watchdog.
+set(RTOS_WDG ON)
+
 # Alternative: FetchContent_Declare()/FetchContent_MakeAvailable() can add
 # barestm from a checkout or Git repository. See docs/consume.md.
 add_subdirectory("${BARESTM_SOURCE_DIR}" barestm)

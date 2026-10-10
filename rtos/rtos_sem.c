@@ -13,7 +13,6 @@ void rtos_sem_init(rtos_sem_t *sem, uint32_t initial)
     }
     sem->count     = initial;
     sem->wait_head = 0;
-    sem->wait_tail = 0;
 }
 
 /* Wake the oldest waiter, or bump the count if nobody is waiting. */
@@ -21,7 +20,7 @@ static void sem_wake_or_count(rtos_sem_t *sem)
 {
     rtos_tcb_t *waiter;
 
-    waiter = rtos_wait_dequeue(&sem->wait_head, &sem->wait_tail);
+    waiter = rtos_wait_dequeue(&sem->wait_head);
     if (waiter == 0) {
         if (sem->count != UINT32_MAX) {
             sem->count++;
@@ -44,7 +43,6 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     rtos_require_running_task();
     if (sem->count > 0U) {
         sem->count--;
-        rtos_budget_new_job();
         rtos_crit_exit(key);
         return 1;
     }
@@ -54,11 +52,10 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
         return 0;
     }
     rtos_require_can_block(key);
-    rtos_budget_new_job();
     g_rtos_current->wait_result = 0U;
     g_rtos_current->state       = RTOS_STATE_WAITING;
     g_rtos_current->delay_ticks = timeout_ticks;
-    rtos_wait_enqueue(&sem->wait_head, &sem->wait_tail, g_rtos_current);
+    rtos_wait_enqueue(&sem->wait_head, g_rtos_current);
     rtos_port_pend_switch();
     /* ISB: PendSV writes wait_result; read it only after the switch. */
     rtos_crit_exit_sync(key);
