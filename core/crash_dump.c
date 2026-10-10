@@ -1,29 +1,25 @@
 #include "crash_dump.h"
 
+#include "cpu.h"
 #include "device.h"
 #include "system.h"
 
 /* Firmware defaults; host tests override these before including this file. */
 
 #ifndef CRASH_DUMP_DMB
-/* Instruction to make the memory system observe all memory accesses issued before
-   this call. Does not stall - non-memory instructions can keep running. */
-#define CRASH_DUMP_DMB() __asm__ volatile("dmb" ::: "memory")
+#define CRASH_DUMP_DMB() cpu_dmb()
 #endif
 
 #ifndef CRASH_DUMP_DSB
-/* Instruction to complete all memory access instructions issued before this call.
-   Stalls execution until all pending memory transactions, cache operations, etc.
-   are fully finished. */
-#define CRASH_DUMP_DSB() __asm__ volatile("dsb" ::: "memory")
+#define CRASH_DUMP_DSB() cpu_dsb()
 #endif
 
 #ifndef CRASH_DUMP_READ_MSP
-#define CRASH_DUMP_READ_MSP(dst) __asm__ volatile("mrs %0, msp" : "=r"(dst))
+#define CRASH_DUMP_READ_MSP(dst) ((dst) = cpu_get_msp())
 #endif
 
 #ifndef CRASH_DUMP_READ_PSP
-#define CRASH_DUMP_READ_PSP(dst) __asm__ volatile("mrs %0, psp" : "=r"(dst))
+#define CRASH_DUMP_READ_PSP(dst) ((dst) = cpu_get_psp())
 #endif
 
 void crash_dump_capture_staged(uint32_t exc_return,

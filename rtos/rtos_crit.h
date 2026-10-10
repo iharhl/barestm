@@ -18,6 +18,7 @@
 
 #include <stdint.h>
 
+#include "cpu.h"
 #include "interrupts.h"
 
 __attribute__((always_inline)) static inline uint32_t rtos_crit_enter(void)
@@ -38,11 +39,8 @@ __attribute__((always_inline)) static inline void rtos_crit_exit(
 __attribute__((always_inline)) static inline void rtos_crit_exit_sync(
     uint32_t primask)
 {
-    __asm__ volatile("msr primask, %0\n"
-                     "isb"
-                     :
-                     : "r"(primask)
-                     : "memory");
+    cpu_set_primask(primask);
+    cpu_isb();
 }
 
 #endif /* RTOS_CRIT_H */

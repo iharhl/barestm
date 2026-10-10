@@ -1,3 +1,4 @@
+#include "cpu.h"
 #include "crash_dump.h"
 
 /* Set to 1 in the debugger while running to enter the UART update loop. */
@@ -10,7 +11,7 @@ int main(void)
     application_started = 1U;
 
     while (request_update == 0U) {
-        __asm__ volatile("nop");
+        cpu_nop();
     }
     crash_dump_request_iap();
 }

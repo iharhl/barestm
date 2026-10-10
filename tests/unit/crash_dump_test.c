@@ -7,7 +7,7 @@
  * Host tests for core/crash_dump.c.
  *
  * Host setup:
- *   - unit/stubs/system.h shadows the firmware header
+ *   - unit/stubs/{cpu,system}.h shadow the firmware headers
  *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> simulated SRAM
  *   - CRASH_DUMP_DMB / CRASH_DUMP_DSB / CRASH_DUMP_READ_MSP/PSP -> host stubs
  *   - SCB_ICSR stubbed to 0 after including device.h
@@ -48,6 +48,7 @@ void system_reset(void)
 #undef SCB_ICSR
 #define SCB_ICSR 0U
 
+#include "cpu.h"
 #include "system.h"
 #include "crash_dump.c"
 

@@ -3,6 +3,7 @@
  * ceiling mutex. Links barestm::firmware_direct + barestm::rtos_preempt.
  */
 
+#include "cpu.h"
 #include "crash_dump.h"
 #include "device.h"
 #include "rtos_mutex.h"
@@ -65,7 +66,8 @@ static void bg_task(void *arg)
            It can take the mutex only after we release it. ISB makes the
            pending interrupt reach the CPU before the unlock. */
         NVIC_ISPR[0] = (1U << EXTI0_1_IRQn);
-        __asm__ volatile("dsb\n\tisb" ::: "memory");
+        cpu_dsb();
+        cpu_isb();
         rtos_mutex_unlock(&shared_mutex);
         rtos_delay(5U);
     }

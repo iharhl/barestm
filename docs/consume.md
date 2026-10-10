@@ -218,6 +218,27 @@ Choose one logging backend per image: linking both `barestm::log_usart` and
 Do **not** set `HOST_TESTS=ON` in a parent project expecting package targets.
 That option is ignored unless this repo is the CMake root.
 
+## Core helpers
+
+Header-only CPU and system helpers from `core/`. They are on the include path
+of every `barestm::startup` consumer (`barestm::firmware`,
+`barestm::firmware_direct`), so no extra target is needed.
+
+| Header | API | Purpose |
+| ------ | --- | ------- |
+| [`cpu.h`](../core/cpu.h) | `cpu_nop`, `cpu_wfi`, `cpu_wfe`, `cpu_sev` | Hint instructions: idle/sleep and event wake-up |
+| | `cpu_dmb`, `cpu_dsb`, `cpu_isb` | Memory and instruction barriers |
+| | `cpu_bkpt` | Software breakpoint |
+| | `cpu_get/set_primask`, `cpu_get/set_control`, `cpu_get_ipsr` | Interrupt mask, stack/privilege mode, active exception |
+| | `cpu_get/set_msp`, `cpu_get/set_psp` | Main and process stack pointers |
+| [`interrupts.h`](../core/interrupts.h) | `irq_save`, `irq_restore` | Nest-safe critical sections (PRIMASK) |
+| | `irq_disable`, `irq_enable` | Explicit global mask/unmask |
+| [`system.h`](../core/system.h) | `system_halt`, `system_reset` | Stop with IRQs masked; request a system reset |
+| [`compiler.h`](../core/compiler.h) | `NORETURN`, `ASM_STRINGIFY` | Toolchain attributes and asm string helpers |
+
+Each `cpu_*` helper inlines to a single instruction. Usage notes for each helper
+are in the header comments.
+
 ## Drivers
 
 Link `barestm::drivers` and include the corresponding header below.

@@ -7,6 +7,7 @@
 /*
  * Mask IRQs and wfi forever.
  *
+ * TODO:
  * ARMv6-M cannot read DHCSR from the CPU (DAP-only), and bkpt without
  * a debugger hard faults. Check CPU arch and add bkpt in the future.
  */

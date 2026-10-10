@@ -28,7 +28,7 @@ flowchart TB
 
 | Directory | Role |
 | --------- | ---- |
-| `core/` | `isr_reset`, `.data`/`.bss` init, crash dump, malloc, shared `sections.ld` |
+| `core/` | `isr_reset`, `.data`/`.bss` init, crash dump, malloc, shared `sections.ld`, CPU/IRQ helpers ([consume.md](consume.md#core-helpers)) |
 | `rtos/` | Optional preemptive kernel (`barestm::rtos_preempt`). Not linked by default |
 | `device/<part>/` | Register map, `layout.h`, IRQ table, MEMORY maps, CPU flags, J-Link name |
 | `drivers/` | C0 LL (USART, RCC, FLASH, CRC). Not a portable HAL |

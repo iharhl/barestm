@@ -1,7 +1,9 @@
 #include "rtos_port.h"
 
 #include "compiler.h"
+#include "cpu.h"
 #include "device.h"
+#include "interrupts.h"
 #include "rtos_internal.h"
 
 #ifndef RTOS_TICK_HZ
@@ -60,16 +62,13 @@ void rtos_port_pend_switch(void)
 
 void rtos_port_idle(void)
 {
-    __asm__ volatile("wfi" ::: "memory");
+    cpu_wfi();
 }
 
 uint32_t rtos_port_in_isr(void)
 {
-    uint32_t ipsr;
-
     /* Non-zero IPSR means handler mode. give_from_isr uses this. */
-    __asm__ volatile("mrs %0, ipsr" : "=r"(ipsr));
-    return ipsr;
+    return cpu_get_ipsr();
 }
 
 static void exception_priority_init(void)
@@ -98,9 +97,9 @@ void rtos_port_start(void)
      * rtos_start() entered a crit and never exits. Arm the tick and first
      * PendSV first, then unmask so that PendSV can run.
      */
-    __asm__ volatile("cpsie i" ::: "memory");
+    irq_enable();
     for (;;) {
-        __asm__ volatile("wfi");
+        cpu_wfi();
     }
 }
 

@@ -1,5 +1,6 @@
 #include "system.h"
 
+#include "cpu.h"
 #include "device.h"
 
 void system_halt(void)
@@ -7,7 +8,7 @@ void system_halt(void)
     irq_disable();
 
     for (;;) {
-        __asm__ volatile("wfi");
+        cpu_wfi();
     }
 }
 
@@ -15,11 +16,11 @@ void system_reset(void)
 {
     irq_disable();
 
-    __asm__ volatile("dsb" ::: "memory");
+    cpu_dsb();
     SCB_AIRCR = SCB_AIRCR_VECTKEY | SCB_AIRCR_SYSRESETREQ;
-    __asm__ volatile("dsb" ::: "memory");
+    cpu_dsb();
 
     for (;;) {
-        __asm__ volatile("wfi");
+        cpu_wfi();
     }
 }
