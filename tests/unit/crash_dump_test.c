@@ -9,7 +9,6 @@
  * Host setup:
  *   - unit/stubs/{cpu,system}.h shadow the firmware headers
  *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> simulated SRAM
- *   - CRASH_DUMP_DMB / CRASH_DUMP_DSB / CRASH_DUMP_READ_MSP/PSP -> host stubs
  *   - SCB_ICSR stubbed to 0 after including device.h
  *   - HOST_TESTS strips NORETURN so capture/request_iap
  *     can return
@@ -28,11 +27,6 @@ static volatile int halt_count;
 #undef CRASH_DUMP_RAM_END
 #define CRASH_DUMP_BASE    ((uintptr_t)(void *)host_sram)
 #define CRASH_DUMP_RAM_END (CRASH_DUMP_BASE + SRAM_SIZE)
-
-#define CRASH_DUMP_DMB()
-#define CRASH_DUMP_DSB()
-#define CRASH_DUMP_READ_MSP(dst) ((dst) = 0U)
-#define CRASH_DUMP_READ_PSP(dst) ((dst) = 0U)
 
 void system_halt(void)
 {
@@ -63,6 +57,13 @@ static uint32_t *valid_frame_slot(void)
     return (uint32_t *)(void *)(host_sram + CRASH_DUMP_SIZE);
 }
 
+static uint32_t capture_frame_status(uintptr_t frame_address)
+{
+    crash_dump_capture((const uint32_t *)frame_address, 0xFFFFFFF9U,
+                       CRASH_FAULT_HARDFAULT, 0U, 0);
+    return dump_region()->frame_status;
+}
+
 void setUp(void)
 {
     memset(host_sram, 0xA5, sizeof(host_sram));
@@ -76,11 +77,16 @@ void test_frame_address_boundaries(void)
     const uintptr_t first = CRASH_DUMP_END;
     const uintptr_t last  = CRASH_DUMP_RAM_END - CRASH_DUMP_FRAME_SIZE;
 
-    TEST_ASSERT_TRUE(crash_dump_frame_address_valid(first));
-    TEST_ASSERT_TRUE(crash_dump_frame_address_valid(last));
-    TEST_ASSERT_FALSE(crash_dump_frame_address_valid(first - 8U));
-    TEST_ASSERT_FALSE(crash_dump_frame_address_valid(last + 8U));
-    TEST_ASSERT_FALSE(crash_dump_frame_address_valid(UINTPTR_MAX));
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_VALID,
+                             capture_frame_status(first));
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_VALID,
+                             capture_frame_status(last));
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_INVALID,
+                             capture_frame_status(first - 8U));
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_INVALID,
+                             capture_frame_status(last + 8U));
+    TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_FRAME_INVALID,
+                             capture_frame_status(UINTPTR_MAX));
 }
 
 void test_present_requires_magic(void)

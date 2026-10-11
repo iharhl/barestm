@@ -24,10 +24,10 @@
 #define CRASH_DUMP_OFFSET_MSP          112
 #define CRASH_DUMP_OFFSET_PSP          116
 
-/* 0x31504D44 = ASCII "DMP1" as a little-endian 32-bit value. */
+/* 0x31504D44 = ASCII "DMP1" as a little-endian. */
 #define CRASH_DUMP_MAGIC               0x31504D44U
 
-/* 0x31504149 = ASCII "IAP1" - sticky IAP request. */
+/* 0x31504149 = ASCII "IAP1" as a little-endian (sticky IAP request). */
 #define IAP_REQUEST_MAGIC              0x31504149U
 
 /*
@@ -92,9 +92,11 @@ _Static_assert(offsetof(crash_dump_t, psp) == CRASH_DUMP_OFFSET_PSP,
                "psp offset must match crash entry assembly");
 
 /*
- * Copy the stacked frame and CPU regs into the dump, then write SCB/magic
- * and halt. RTOS watchdog expiry and host tests call this.
- * cpu is CRASH_DUMP_CPU_WORDS (r4-r11, msp, psp), or 0 if none.
+ * Record a crash from ordinary code and halt.
+ * Use for software-detected failures (e.g. RTOS watchdog expiry, failed
+ * invariants) where the caller still runs on a healthy stack.
+ * frame and cpu are optional (0 if not available).
+ * Not suitable from a real fault handler, use the fault-entry path instead.
  */
 void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
@@ -103,10 +105,10 @@ void crash_dump_capture(const uint32_t *frame,
                         const uint32_t *cpu) NORETURN;
 
 /*
- * Write SCB, magic, optional UART, then halt. Caller must already have
- * copied the stacked frame into dump->frame. HardFault does that copy
- * first: the frame sits just under _estack, so MSP is switched there
- * only after the copy.
+ * Internal: final commit step shared by crash_dump_capture() and the
+ * HardFault/NMI entry path. Not for application use.
+ * Assumes the frame and register fields of the dump are already filled in.
+ * Otherwise stale data from a previous dump would be committed as valid.
  */
 void crash_dump_capture_staged(uint32_t exc_return,
                                uint32_t fault_type,
@@ -121,21 +123,24 @@ int crash_dump_present(void);
  */
 void crash_dump_clear(void);
 
+/*
+ * Bootloader check: the application asked for IAP before resetting.
+ * Independent of crash dump validity.
+ */
 int crash_dump_iap_requested(void);
+
+/*
+ * Bootloader consumes the request once acted on, so the next reset
+ * boots normally instead of re-entering IAP.
+ */
 void crash_dump_clear_iap_request(void);
 
 /* Reqeust IAP and reset the system. */
 void crash_dump_request_iap(void) NORETURN;
 
 #ifdef CRASH_DUMP_UART_ENABLED
-/* Transmit one complete record. */
+/* Transmit one complete record over UART. */
 int crash_dump_uart_report(const volatile crash_dump_t *dump);
 #endif
-
-static inline int crash_dump_frame_address_valid(uintptr_t frame_address)
-{
-    return frame_address >= CRASH_DUMP_END &&
-           frame_address <= CRASH_DUMP_RAM_END - CRASH_DUMP_FRAME_SIZE;
-}
 
 #endif /* CRASH_DUMP_H */

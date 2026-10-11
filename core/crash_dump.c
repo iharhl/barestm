@@ -4,23 +4,12 @@
 #include "device.h"
 #include "system.h"
 
-/* Firmware defaults; host tests override these before including this file. */
-
-#ifndef CRASH_DUMP_DMB
-#define CRASH_DUMP_DMB() cpu_dmb()
-#endif
-
-#ifndef CRASH_DUMP_DSB
-#define CRASH_DUMP_DSB() cpu_dsb()
-#endif
-
-#ifndef CRASH_DUMP_READ_MSP
-#define CRASH_DUMP_READ_MSP(dst) ((dst) = cpu_get_msp())
-#endif
-
-#ifndef CRASH_DUMP_READ_PSP
-#define CRASH_DUMP_READ_PSP(dst) ((dst) = cpu_get_psp())
-#endif
+/* Frame must lie in application SRAM, clear of the dump region. */
+static inline int crash_dump_frame_address_valid(uintptr_t frame_address)
+{
+    return frame_address >= CRASH_DUMP_END &&
+           frame_address <= CRASH_DUMP_RAM_END - CRASH_DUMP_FRAME_SIZE;
+}
 
 void crash_dump_capture_staged(uint32_t exc_return,
                                uint32_t fault_type,
@@ -31,7 +20,7 @@ void crash_dump_capture_staged(uint32_t exc_return,
     /* Invalidate first; the old payload is not trusted during a recapture. */
     dump->magic = 0U;
 
-/* CFSR..BFAR exist on Mainline cores; the same addresses are reserved on M0+. */
+/* CFSR..BFAR exist on Mainline cores but reserved on M0+. */
 #if defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7EM__) || \
     defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8_1M_MAIN__)
     dump->cfsr  = SCB_CFSR;
@@ -46,7 +35,6 @@ void crash_dump_capture_staged(uint32_t exc_return,
 #endif
 
     dump->icsr = SCB_ICSR;
-
     dump->reserved    = 0U;
     dump->timestamp   = 0U; /* TODO: no time source is configured yet */
     dump->fault_type  = fault_type;
@@ -55,9 +43,9 @@ void crash_dump_capture_staged(uint32_t exc_return,
     dump->aux         = aux;
 
     /* Publish the complete payload before exposing the magic. */
-    CRASH_DUMP_DMB(); /* Order payload writes before magic. */
+    cpu_dmb(); /* Order payload writes before magic. */
     dump->magic = CRASH_DUMP_MAGIC;
-    CRASH_DUMP_DSB(); /* Ensure magic reaches SRAM before halt. */
+    cpu_dsb(); /* Ensure magic reaches SRAM before halt. */
 
 #ifdef CRASH_DUMP_UART_ENABLED
     if (crash_dump_uart_report(dump)) {
@@ -112,8 +100,8 @@ void crash_dump_capture(const uint32_t *frame,
         uint32_t psp;
 
         /* RTOS watchdog expiry still has a real SP. */
-        CRASH_DUMP_READ_MSP(msp);
-        CRASH_DUMP_READ_PSP(psp);
+        msp = cpu_get_msp();
+        psp = cpu_get_psp();
         dump->msp = msp;
         dump->psp = psp;
     }
@@ -135,7 +123,7 @@ void crash_dump_clear(void)
 
     /* Invalidate but leave the captured payload available to a debugger. */
     *magic = 0U;
-    CRASH_DUMP_DSB();
+    cpu_dsb();
 }
 
 int crash_dump_iap_requested(void)
@@ -151,7 +139,7 @@ void crash_dump_clear_iap_request(void)
     volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
 
     dump->iap_request = 0U;
-    CRASH_DUMP_DSB();
+    cpu_dsb();
 }
 
 void crash_dump_request_iap(void)
@@ -159,6 +147,6 @@ void crash_dump_request_iap(void)
     volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
 
     dump->iap_request = IAP_REQUEST_MAGIC;
-    CRASH_DUMP_DSB();
+    cpu_dsb();
     system_reset();
 }
