@@ -55,7 +55,7 @@ volatile uint32_t selftest_status    = UINT32_MAX;
 
 /* Set to 1 in the debugger watch window before run to force an
    undefined-instruction fault, exercising the crash dump at 0x20000000. */
-__attribute__((section(".noinit"))) volatile uint32_t selftest_crash;
+ATTR_SECTION(".noinit") volatile uint32_t selftest_crash;
 
 int main(void)
 {

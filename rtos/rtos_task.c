@@ -11,7 +11,7 @@
 
 static rtos_tcb_t s_idle_tcb;
 /* 128 B: idle call frames + 64 B saved context + guard/alignment headroom. */
-static uint32_t s_idle_stack[32] __attribute__((aligned(8)));
+static uint32_t s_idle_stack[32] ATTR_ALIGNED(8);
 
 /* Task functions must not return. The initial PSP frame's LR points here. */
 void rtos_task_exit(void)
@@ -150,10 +150,6 @@ void rtos_delay(uint32_t ticks)
     /* Delay FOREVER: task has no wake path. */
     if (ticks == RTOS_WAIT_FOREVER) {
         system_halt();
-#if defined(RTOS_HOST_TEST)
-        rtos_crit_exit(key);
-        return;
-#endif
     }
     rtos_require_can_block(key);
     if (ticks == 0U) {

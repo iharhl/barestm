@@ -10,9 +10,8 @@
  *   - unit/stubs/{cpu,system}.h shadow the firmware headers
  *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> simulated SRAM
  *   - SCB_ICSR stubbed to 0 after including device.h
- *   - HOST_TESTS strips NORETURN so capture/request_iap
- *     can return
- *   - system_halt() records a call and returns
+ *   - system_halt() / system_reset() longjmp out via helpers/halt_trap.h,
+ *     so capture/request_iap stay ATTR_NORETURN as on target
  *
  * ARM fault entry (naked handlers) lives in crash_dump_entry.c and is
  * not part of this host binary.
@@ -21,28 +20,18 @@
 #include "layout.h"
 
 static uint8_t host_sram[SRAM_SIZE] __attribute__((aligned(8)));
-static volatile int halt_count;
 
 #undef CRASH_DUMP_BASE
 #undef CRASH_DUMP_RAM_END
 #define CRASH_DUMP_BASE    ((uintptr_t)(void *)host_sram)
 #define CRASH_DUMP_RAM_END (CRASH_DUMP_BASE + SRAM_SIZE)
 
-void system_halt(void)
-{
-    halt_count++;
-}
-
-void system_reset(void)
-{
-    halt_count++;
-}
-
 #include "device.h"
 #undef SCB_ICSR
 #define SCB_ICSR 0U
 
 #include "cpu.h"
+#include "helpers/halt_trap.h"
 #include "system.h"
 #include "crash_dump.c"
 
@@ -59,15 +48,14 @@ static uint32_t *valid_frame_slot(void)
 
 static uint32_t capture_frame_status(uintptr_t frame_address)
 {
-    crash_dump_capture((const uint32_t *)frame_address, 0xFFFFFFF9U,
-                       CRASH_FAULT_HARDFAULT, 0U, 0);
+    EXPECT_HALT(crash_dump_capture((const uint32_t *)frame_address, 0xFFFFFFF9U,
+                                   CRASH_FAULT_HARDFAULT, 0U, 0));
     return dump_region()->frame_status;
 }
 
 void setUp(void)
 {
     memset(host_sram, 0xA5, sizeof(host_sram));
-    halt_count = 0;
 }
 
 void tearDown(void) {}
@@ -128,9 +116,9 @@ void test_capture_valid_frame(void)
     /* Stale magic must be cleared before republish. */
     dump->magic = CRASH_DUMP_MAGIC;
 
-    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U, 0);
+    EXPECT_HALT(
+        crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U, 0));
 
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_TRUE(crash_dump_present());
     TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_MAGIC, dump->magic);
     TEST_ASSERT_EQUAL_UINT32(0U, dump->timestamp);
@@ -164,9 +152,8 @@ void test_capture_invalid_frame_zeros_payload(void)
 
     dump->frame[0] = 0xDEADBEEFU;
 
-    crash_dump_capture(bogus, 0xFFFFFFFDU, CRASH_FAULT_NMI, 0U, 0);
+    EXPECT_HALT(crash_dump_capture(bogus, 0xFFFFFFFDU, CRASH_FAULT_NMI, 0U, 0));
 
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_TRUE(crash_dump_present());
     TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_NMI, dump->fault_type);
     TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFDU, dump->exc_return);
@@ -181,9 +168,9 @@ void test_capture_stores_aux(void)
     volatile crash_dump_t *dump = dump_region();
     uint32_t *frame             = valid_frame_slot();
 
-    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_WDG, 0x20000123U, 0);
+    EXPECT_HALT(crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_WDG,
+                                   0x20000123U, 0));
 
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_WDG, dump->fault_type);
     TEST_ASSERT_EQUAL_UINT32(0x20000123U, dump->aux);
 }
@@ -198,9 +185,9 @@ void test_capture_copies_cpu_snapshot(void)
         cpu[i] = 0x200U + i;
     }
 
-    crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U, cpu);
+    EXPECT_HALT(
+        crash_dump_capture(frame, 0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U, cpu));
 
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
     for (unsigned i = 0U; i < 8U; i++) {
         TEST_ASSERT_EQUAL_UINT32(0x200U + i, dump->callee[i]);
     }
@@ -219,9 +206,9 @@ void test_capture_staged_finalizes_preloaded_payload(void)
     dump->msp          = 0x200017F0U;
     dump->psp          = 0x20001000U;
 
-    crash_dump_capture_staged(0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U);
+    EXPECT_HALT(
+        crash_dump_capture_staged(0xFFFFFFF9U, CRASH_FAULT_HARDFAULT, 0U));
 
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_TRUE(crash_dump_present());
     TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_MAGIC, dump->magic);
     TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_HARDFAULT, dump->fault_type);
@@ -238,9 +225,8 @@ void test_iap_request_sets_magic_without_dump(void)
 {
     volatile crash_dump_t *dump = dump_region();
 
-    crash_dump_request_iap();
+    EXPECT_HALT(crash_dump_request_iap());
 
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
     TEST_ASSERT_FALSE(crash_dump_present());
     TEST_ASSERT_TRUE(crash_dump_iap_requested());
     TEST_ASSERT_EQUAL_UINT32(IAP_REQUEST_MAGIC, dump->iap_request);

@@ -120,7 +120,7 @@ void isr_systick(void)
  * - Pick the next TCB, restore its r4-r11 + exception frame, set PSP.
  * - Return with EXC_RETURN in RTOS_EXC_RETURN_PSP (privileged Thread, PSP).
  */
-__attribute__((naked)) void isr_pendsv(void)
+ATTR_NAKED void isr_pendsv(void)
 {
     __asm__ volatile(".syntax unified           \n"
                      "cpsid i                   \n"

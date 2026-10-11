@@ -389,10 +389,6 @@ void *malloc(uint32_t size)
     while (cur != NULL) {
         if (!MALLOC_BLOCK_MAGIC_OK(cur)) {
             system_halt();
-#if defined(MALLOC_HOST_TEST)
-            irq_restore(primask);
-            return NULL;
-#endif
         }
 
         if (MALLOC_BLOCK_SIZE(cur) >= needed) {
@@ -482,10 +478,6 @@ void free(void *ptr)
     if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) ||
         MALLOC_BLOCK_FREE(b)) {
         system_halt();
-#if defined(MALLOC_HOST_TEST)
-        irq_restore(primask);
-        return;
-#endif
     }
 
     /* Clear the used flag (bit 0). Magic and size bits stay intact. */
@@ -525,10 +517,6 @@ void *realloc(void *ptr, uint32_t size)
     if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) ||
         MALLOC_BLOCK_FREE(b)) {
         system_halt();
-#if defined(MALLOC_HOST_TEST)
-        irq_restore(primask);
-        return NULL;
-#endif
     }
 
     uint32_t aligned   = align_up(size);

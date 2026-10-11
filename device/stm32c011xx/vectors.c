@@ -11,7 +11,7 @@
 
 extern uint32_t _estack;
 
-void __attribute__((weak)) isr_default(void)
+ATTR_WEAK void isr_default(void)
 {
     system_halt();
 }
@@ -25,29 +25,29 @@ void isr_pendsv(void);
 void isr_systick(void);
 
 /* Device-specific IRQs (STM32C011F6). */
-void __attribute__((weak, alias("isr_default"))) isr_wwdg(void);
-void __attribute__((weak, alias("isr_default"))) isr_rtc(void);
-void __attribute__((weak, alias("isr_default"))) isr_flash(void);
-void __attribute__((weak, alias("isr_default"))) isr_rcc(void);
-void __attribute__((weak, alias("isr_default"))) isr_exti0_1(void);
-void __attribute__((weak, alias("isr_default"))) isr_exti2_3(void);
-void __attribute__((weak, alias("isr_default"))) isr_exti4_15(void);
-void __attribute__((weak, alias("isr_default"))) isr_dma1_ch1(void);
-void __attribute__((weak, alias("isr_default"))) isr_dma1_ch2_3(void);
-void __attribute__((weak, alias("isr_default"))) isr_dmamux(void);
-void __attribute__((weak, alias("isr_default"))) isr_adc(void);
-void __attribute__((weak, alias("isr_default"))) isr_tim1_brk_up_trg_com(void);
-void __attribute__((weak, alias("isr_default"))) isr_tim1_cc(void);
-void __attribute__((weak, alias("isr_default"))) isr_tim3(void);
-void __attribute__((weak, alias("isr_default"))) isr_tim14(void);
-void __attribute__((weak, alias("isr_default"))) isr_tim16(void);
-void __attribute__((weak, alias("isr_default"))) isr_tim17(void);
-void __attribute__((weak, alias("isr_default"))) isr_usart1(void);
-void __attribute__((weak, alias("isr_default"))) isr_usart2(void);
-void __attribute__((weak, alias("isr_default"))) isr_i2c1(void);
-void __attribute__((weak, alias("isr_default"))) isr_spi1(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_wwdg(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_rtc(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_flash(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_rcc(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_exti0_1(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_exti2_3(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_exti4_15(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_dma1_ch1(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_dma1_ch2_3(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_dmamux(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_adc(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_tim1_brk_up_trg_com(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_tim1_cc(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_tim3(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_tim14(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_tim16(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_tim17(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_usart1(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_usart2(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_i2c1(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_spi1(void);
 
-__attribute__((used, section(".isr_vector")))
+ATTR_USED ATTR_SECTION(".isr_vector")
 const ivt_entry_t __isr_vector[STM32_VECTOR_COUNT] = {
     { .stack_pointer = (uint32_t)(uintptr_t)&_estack },
     { .handler = isr_reset },

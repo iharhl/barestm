@@ -60,10 +60,6 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
      */
     if (g_rtos_current->prio < mutex->ceiling || mutex->owner != 0) {
         system_halt();
-#if defined(RTOS_HOST_TEST)
-        rtos_crit_exit(key);
-        return;
-#endif
     }
     mutex_take(mutex, g_rtos_current);
     rtos_crit_exit(key);
@@ -81,10 +77,6 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
     rtos_require_running_task();
     if (mutex->owner != g_rtos_current || g_rtos_current->held != mutex) {
         system_halt();
-#if defined(RTOS_HOST_TEST)
-        rtos_crit_exit(key);
-        return;
-#endif
     }
     mutex_drop(mutex, g_rtos_current);
     /* run_prio may have dropped; a ready task can now be more urgent. */

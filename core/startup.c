@@ -32,16 +32,16 @@ extern uint32_t _sidata;
 extern uint32_t _sbss;
 extern uint32_t _ebss;
 
-void __attribute__((weak)) isr_default(void)
+ATTR_WEAK void isr_default(void)
 {
     system_halt();
 }
 
 /* Core exceptions. NMI and HardFault are weak crash dump handlers
    in crash_dump_entry.c */
-void __attribute__((weak, alias("isr_default"))) isr_svcall(void);
-void __attribute__((weak, alias("isr_default"))) isr_pendsv(void);
-void __attribute__((weak, alias("isr_default"))) isr_systick(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_svcall(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_pendsv(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_systick(void);
 
 void runtime_init(void)
 {

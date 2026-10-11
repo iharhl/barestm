@@ -1,0 +1,50 @@
+#ifndef HALT_TRAP_H
+#define HALT_TRAP_H
+
+#include <setjmp.h>
+
+#include "system.h"
+#include "unity.h"
+
+/*
+ * Host system_halt() / system_reset() that never return, like firmware.
+ *
+ * EXPECT_HALT(stmt) runs stmt and longjmps back out of it on halt, so
+ * nothing after the halt executes and the test sees the exact state at
+ * the halt (critical sections still held, IRQs still masked). A halt
+ * outside EXPECT_HALT fails the test, and so does stmt returning.
+ */
+
+static jmp_buf halt_jmp;
+static volatile int halt_armed;
+
+ATTR_NORETURN static void halt_trap(const char *msg)
+{
+    if (!halt_armed) {
+        TEST_FAIL_MESSAGE(msg);
+    }
+    halt_armed = 0;
+    longjmp(halt_jmp, 1);
+}
+
+void system_halt(void)
+{
+    halt_trap("unexpected system_halt");
+}
+
+void system_reset(void)
+{
+    halt_trap("unexpected system_reset");
+}
+
+#define EXPECT_HALT(...)                                       \
+    do {                                                       \
+        halt_armed = 1;                                        \
+        if (setjmp(halt_jmp) == 0) {                           \
+            __VA_ARGS__;                                       \
+            halt_armed = 0;                                    \
+            TEST_FAIL_MESSAGE("expected halt: " #__VA_ARGS__); \
+        }                                                      \
+    } while (0)
+
+#endif /* HALT_TRAP_H */

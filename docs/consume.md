@@ -234,7 +234,7 @@ of every `barestm::startup` consumer (`barestm::firmware`,
 | [`interrupts.h`](../core/interrupts.h) | `irq_save`, `irq_restore` | Nest-safe critical sections (PRIMASK) |
 | | `irq_disable`, `irq_enable` | Explicit global mask/unmask |
 | [`system.h`](../core/system.h) | `system_halt`, `system_reset` | Stop with IRQs masked; request a system reset |
-| [`compiler.h`](../core/compiler.h) | `NORETURN`, `ASM_STRINGIFY` | Toolchain attributes and asm string helpers |
+| [`compiler.h`](../core/compiler.h) | `ATTR_*` attributes, `ASM_STRINGIFY` | Toolchain attributes and asm string helpers |
 
 Each `cpu_*` helper inlines to a single instruction. Usage notes for each helper
 are in the header comments.

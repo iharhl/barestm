@@ -25,7 +25,7 @@ void rtos_wdg_stop(rtos_tcb_t *tcb);
 /* Weak default captures the crash dump and halts. Can be overwritten
  * by the user. Called from SysTick with normal interrupts masked.
  */
-void rtos_wdg_expired(const rtos_tcb_t *tcb) NORETURN;
+void rtos_wdg_expired(const rtos_tcb_t *tcb) ATTR_NORETURN;
 #endif
 
 #endif /* RTOS_WDG_H */

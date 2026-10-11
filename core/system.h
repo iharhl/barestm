@@ -11,9 +11,9 @@
  * ARMv6-M cannot read DHCSR from the CPU (DAP-only), and bkpt without
  * a debugger hard faults. Check CPU arch and add bkpt in the future.
  */
-void system_halt(void) NORETURN __attribute__((noinline));
+void system_halt(void) ATTR_NORETURN ATTR_NOINLINE;
 
 /* Request a system reset. */
-void system_reset(void) NORETURN __attribute__((noinline));
+void system_reset(void) ATTR_NORETURN ATTR_NOINLINE;
 
 #endif /* SYSTEM_H */

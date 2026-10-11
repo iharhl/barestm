@@ -8,10 +8,11 @@
 extern uint32_t _estack;
 
 /* clang-format off */
-__attribute__((naked, noinline)) NORETURN void crash_dump_save(
-    const uint32_t *frame __attribute__((unused)),
-    uint32_t exc_return __attribute__((unused)),
-    uint32_t fault_type __attribute__((unused)))
+ATTR_NAKED ATTR_NOINLINE ATTR_NORETURN
+void crash_dump_save(
+    const uint32_t *frame ATTR_UNUSED,
+    uint32_t exc_return ATTR_UNUSED,
+    uint32_t fault_type ATTR_UNUSED)
 {
     __asm__ __volatile__(
         ".syntax unified                         \n"
@@ -90,7 +91,7 @@ __attribute__((naked, noinline)) NORETURN void crash_dump_save(
 }
 
 #define CRASH_FAULT_HANDLER(name, fault_code)                                            \
-    __attribute__((weak, naked)) void name(void)                                         \
+    ATTR_WEAK ATTR_NAKED void name(void)                                                 \
     {                                                                                    \
         __asm__ __volatile__(                                                            \
             "mov   r1, lr              \n" /* Copy EXC_RETURN before reusing lr. */      \

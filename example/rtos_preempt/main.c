@@ -16,8 +16,8 @@
 
 static rtos_tcb_t hard_tcb;
 static rtos_tcb_t bg_tcb;
-static uint32_t hard_stack[96] __attribute__((aligned(8)));
-static uint32_t bg_stack[96] __attribute__((aligned(8)));
+static uint32_t hard_stack[96] ATTR_ALIGNED(8);
+static uint32_t bg_stack[96] ATTR_ALIGNED(8);
 
 static rtos_sem_t irq_sem;
 static rtos_mutex_t shared_mutex;

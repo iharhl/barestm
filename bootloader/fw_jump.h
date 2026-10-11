@@ -13,6 +13,6 @@
  *
  * Called with a handoff produced by fw_verify().
  */
-void fw_jump(const fw_handoff_t *handoff) NORETURN;
+void fw_jump(const fw_handoff_t *handoff) ATTR_NORETURN;
 
 #endif /* FW_JUMP_H */

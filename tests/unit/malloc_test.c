@@ -9,7 +9,7 @@
  * Host setup (mirrors crash_dump_test):
  *   - unit/stubs/{interrupts,system}.h shadow the firmware headers
  *   - MALLOC_HEAP_START / MALLOC_HEAP_END redirect onto host_ram[]
- *   - system_halt() records a call and returns
+ *   - system_halt() longjmps out via helpers/halt_trap.h
  *   - malloc_host_reset() clears allocator statics between cases
  *   - malloc.c renames malloc/free/realloc/calloc so this binary does
  *     not replace host libc / ASan (ELF global namespace on Linux CI)
@@ -23,13 +23,6 @@
 #define MALLOC_HOST_RAM_SIZE    (MALLOC_HOST_HEAP_USABLE + STACK_MARGIN)
 
 static uint8_t host_ram[MALLOC_HOST_RAM_SIZE] __attribute__((aligned(8)));
-static volatile int halt_count;
-
-void system_halt(void)
-{
-    halt_count++;
-}
-
 void malloc_host_reset(void);
 
 #define MALLOC_HEAP_START (host_ram)
@@ -40,13 +33,13 @@ void malloc_host_reset(void);
 #undef memcpy
 #undef memset
 
+#include "helpers/halt_trap.h"
 #include "interrupts.h"
 #include "system.h"
 #include "malloc.c"
 
 void setUp(void)
 {
-    halt_count = 0;
     malloc_host_reset();
     memset(host_ram, 0xA5, sizeof(host_ram));
 }
@@ -56,13 +49,11 @@ void tearDown(void) {}
 void test_malloc_zero_returns_null(void)
 {
     TEST_ASSERT_NULL(malloc(0));
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
 void test_free_null_is_safe(void)
 {
     free(NULL);
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
 void test_malloc_free_roundtrip(void)
@@ -73,7 +64,6 @@ void test_malloc_free_roundtrip(void)
     p[0]  = 0x11U;
     p[15] = 0x22U;
     free(p);
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
 void test_split_allows_multiple_small_allocs(void)
@@ -136,7 +126,6 @@ void test_free_outside_heap_is_silent(void)
 
     (void)malloc(8); /* ensure heap_ready */
     free(&outsider);
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
 void test_realloc_outside_heap_returns_null(void)
@@ -145,7 +134,6 @@ void test_realloc_outside_heap_returns_null(void)
 
     (void)malloc(8);
     TEST_ASSERT_NULL(realloc(&outsider, 16));
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
 void test_realloc_corrupted_magic_halts(void)
@@ -157,8 +145,7 @@ void test_realloc_corrupted_magic_halts(void)
     b      = block_from_data(p);
     b->hdr = (b->hdr & ~MALLOC_MAGIC_MASK) | 0xDEAD0000U;
 
-    TEST_ASSERT_NULL(realloc(p, 64));
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    EXPECT_HALT((void)realloc(p, 64));
 }
 
 void test_calloc_zeros_memory(void)
@@ -176,7 +163,6 @@ void test_calloc_zeros_memory(void)
 void test_calloc_overflow_returns_null(void)
 {
     TEST_ASSERT_NULL(calloc((UINT32_MAX / 2U) + 1U, 4U));
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
 void test_realloc_null_acts_like_malloc(void)
@@ -230,7 +216,6 @@ void test_malloc_overflow_returns_null(void)
     TEST_ASSERT_NULL(malloc(UINT32_MAX));
     TEST_ASSERT_NULL(malloc(UINT32_MAX - 1U));
     TEST_ASSERT_NULL(malloc(UINT32_MAX - 3U));
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
 void test_realloc_overflow_returns_null_not_old_ptr(void)
@@ -243,7 +228,6 @@ void test_realloc_overflow_returns_null_not_old_ptr(void)
     TEST_ASSERT_NULL(q);
     /* Original block must remain valid for the caller to free. */
     free(p);
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
 }
 
 void test_oom_returns_null(void)
@@ -274,9 +258,7 @@ void test_double_free_halts(void)
 
     TEST_ASSERT_NOT_NULL(p);
     free(p);
-    TEST_ASSERT_EQUAL_INT(0, halt_count);
-    free(p);
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    EXPECT_HALT(free(p));
 }
 
 void test_realloc_already_freed_halts(void)
@@ -285,8 +267,7 @@ void test_realloc_already_freed_halts(void)
 
     TEST_ASSERT_NOT_NULL(p);
     free(p);
-    TEST_ASSERT_NULL(realloc(p, 32));
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    EXPECT_HALT((void)realloc(p, 32));
 }
 
 void test_corrupted_magic_halts(void)
@@ -298,8 +279,7 @@ void test_corrupted_magic_halts(void)
     b      = block_from_data(p);
     b->hdr = (b->hdr & ~MALLOC_MAGIC_MASK) | 0xDEAD0000U;
 
-    free(p);
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    EXPECT_HALT(free(p));
 }
 
 void test_corrupted_size_halts(void)
@@ -312,8 +292,7 @@ void test_corrupted_size_halts(void)
     /* Zero the size field; keep magic and used bit so magic check passes. */
     b->hdr = (b->hdr & ~MALLOC_SIZE_MASK) | MALLOC_USED_FLAG;
 
-    free(p);
-    TEST_ASSERT_EQUAL_INT(1, halt_count);
+    EXPECT_HALT(free(p));
 }
 
 int main(void)

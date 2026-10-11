@@ -66,7 +66,7 @@ typedef struct {
  */
 void rtos_init(const rtos_task_config_t *tasks, size_t count);
 
-void rtos_start(void) NORETURN;
+void rtos_start(void) ATTR_NORETURN;
 
 void rtos_delay(uint32_t ticks);
 void rtos_yield(void);

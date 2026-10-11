@@ -21,13 +21,12 @@
 #include "cpu.h"
 #include "interrupts.h"
 
-__attribute__((always_inline)) static inline uint32_t rtos_crit_enter(void)
+static ATTR_INLINE uint32_t rtos_crit_enter(void)
 {
     return irq_save();
 }
 
-__attribute__((always_inline)) static inline void rtos_crit_exit(
-    uint32_t primask)
+static ATTR_INLINE void rtos_crit_exit(uint32_t primask)
 {
     irq_restore(primask);
 }
@@ -36,8 +35,7 @@ __attribute__((always_inline)) static inline void rtos_crit_exit(
  * Restore PRIMASK and flush the pipeline so a pended PendSV is taken
  * before the caller reads switch-dependent state (sem wait_result).
  */
-__attribute__((always_inline)) static inline void rtos_crit_exit_sync(
-    uint32_t primask)
+static ATTR_INLINE void rtos_crit_exit_sync(uint32_t primask)
 {
     cpu_set_primask(primask);
     cpu_isb();

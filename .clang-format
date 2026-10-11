@@ -38,6 +38,19 @@ AllowShortFunctionsOnASingleLine: Inline
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 
+# Parse attribute shorthands like __attribute__.
+AttributeMacros:
+  - ATTR_NORETURN
+  - ATTR_INLINE
+  - ATTR_NOINLINE
+  - ATTR_NAKED
+  - ATTR_WEAK
+  - ATTR_ALIAS
+  - ATTR_USED
+  - ATTR_UNUSED
+  - ATTR_ALIGNED
+  - ATTR_SECTION
+
 AlwaysBreakAfterDefinitionReturnType: None
 AlwaysBreakBeforeMultilineStrings: false
 BreakAfterAttributes: Always

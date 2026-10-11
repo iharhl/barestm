@@ -218,9 +218,6 @@ void rtos_sched_tick(void)
          * states. Check before the current-task sleep exclusion below. */
         if (tcb->wdg_remaining != 0U && --tcb->wdg_remaining == 0U) {
             rtos_wdg_expired(tcb);
-            /* The host crash stub returns; production handlers must not. */
-            rtos_crit_exit(key);
-            return;
         }
 #endif
 

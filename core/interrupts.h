@@ -14,17 +14,17 @@
  * could re-enable interrupts inside an enclosing critical section.
  */
 
-__attribute__((always_inline)) static inline void irq_disable(void)
+static ATTR_INLINE void irq_disable(void)
 {
     __asm__ volatile("cpsid i" ::: "memory");
 }
 
-__attribute__((always_inline)) static inline void irq_enable(void)
+static ATTR_INLINE void irq_enable(void)
 {
     __asm__ volatile("cpsie i" ::: "memory");
 }
 
-__attribute__((always_inline)) static inline uint32_t irq_save(void)
+static ATTR_INLINE uint32_t irq_save(void)
 {
     uint32_t primask = cpu_get_primask();
 
@@ -32,7 +32,7 @@ __attribute__((always_inline)) static inline uint32_t irq_save(void)
     return primask;
 }
 
-__attribute__((always_inline)) static inline void irq_restore(uint32_t primask)
+static ATTR_INLINE void irq_restore(uint32_t primask)
 {
     cpu_set_primask(primask);
 }

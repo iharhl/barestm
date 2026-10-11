@@ -34,7 +34,7 @@ void crash_dump_capture_staged(uint32_t exc_return,
     dump->bfar  = 0U;
 #endif
 
-    dump->icsr = SCB_ICSR;
+    dump->icsr        = SCB_ICSR;
     dump->reserved    = 0U;
     dump->timestamp   = 0U; /* TODO: no time source is configured yet */
     dump->fault_type  = fault_type;
@@ -100,8 +100,8 @@ void crash_dump_capture(const uint32_t *frame,
         uint32_t psp;
 
         /* RTOS watchdog expiry still has a real SP. */
-        msp = cpu_get_msp();
-        psp = cpu_get_psp();
+        msp       = cpu_get_msp();
+        psp       = cpu_get_psp();
         dump->msp = msp;
         dump->psp = psp;
     }

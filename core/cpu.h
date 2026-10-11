@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "compiler.h"
+
 /*
  * Thin wrappers over single Cortex-M instructions.
  *
@@ -15,7 +17,7 @@
 /*
  * One cycle of no-op.
  */
-__attribute__((always_inline)) static inline void cpu_nop(void)
+static ATTR_INLINE void cpu_nop(void)
 {
     __asm__ volatile("nop");
 }
@@ -27,7 +29,7 @@ __attribute__((always_inline)) static inline void cpu_nop(void)
  * execution continues after wfi without entering the handler.
  * Also returns on debug events.
  */
-__attribute__((always_inline)) static inline void cpu_wfi(void)
+static ATTR_INLINE void cpu_wfi(void)
 {
     __asm__ volatile("wfi" ::: "memory");
 }
@@ -37,7 +39,7 @@ __attribute__((always_inline)) static inline void cpu_wfi(void)
  * immediately; otherwise sleep until an event arrives (cpu_sev, an
  * interrupt, or a pending IRQ when SCR.SEVONPEND is set).
  */
-__attribute__((always_inline)) static inline void cpu_wfe(void)
+static ATTR_INLINE void cpu_wfe(void)
 {
     __asm__ volatile("wfe" ::: "memory");
 }
@@ -46,7 +48,7 @@ __attribute__((always_inline)) static inline void cpu_wfe(void)
  * Send Event: set the event latch. On a single core it makes the
  * next cpu_wfe return immediately.
  */
-__attribute__((always_inline)) static inline void cpu_sev(void)
+static ATTR_INLINE void cpu_sev(void)
 {
     __asm__ volatile("sev" ::: "memory");
 }
@@ -55,7 +57,7 @@ __attribute__((always_inline)) static inline void cpu_sev(void)
  * Data Memory Barrier: observe every explicit memory access before the dmb.
  * Does not wait for completion and does not stall non-memory instructions.
  */
-__attribute__((always_inline)) static inline void cpu_dmb(void)
+static ATTR_INLINE void cpu_dmb(void)
 {
     __asm__ volatile("dmb" ::: "memory");
 }
@@ -64,7 +66,7 @@ __attribute__((always_inline)) static inline void cpu_dmb(void)
  * Data Synchronization Barrier: stall until every memory access before the
  * dsb has completed (including buffered writes to peripherals).
  */
-__attribute__((always_inline)) static inline void cpu_dsb(void)
+static ATTR_INLINE void cpu_dsb(void)
 {
     __asm__ volatile("dsb" ::: "memory");
 }
@@ -73,7 +75,7 @@ __attribute__((always_inline)) static inline void cpu_dsb(void)
  * Instruction Synchronization Barrier: flush the pipeline so instructions
  * after the isb are fetched and executed in the new context.
  */
-__attribute__((always_inline)) static inline void cpu_isb(void)
+static ATTR_INLINE void cpu_isb(void)
 {
     __asm__ volatile("isb" ::: "memory");
 }
@@ -84,7 +86,7 @@ __attribute__((always_inline)) static inline void cpu_isb(void)
  * Without a debugger on ARMv6-M this escalates to HardFault. The CPU
  * cannot read DHCSR to check for a debugger.
  */
-__attribute__((always_inline)) static inline void cpu_bkpt(void)
+static ATTR_INLINE void cpu_bkpt(void)
 {
     __asm__ volatile("bkpt #0" ::: "memory");
 }
@@ -96,7 +98,7 @@ __attribute__((always_inline)) static inline void cpu_bkpt(void)
  *
  * Returns 1 when interrupts are masked, 0 when enabled.
  */
-__attribute__((always_inline)) static inline uint32_t cpu_get_primask(void)
+static ATTR_INLINE uint32_t cpu_get_primask(void)
 {
     uint32_t primask;
 
@@ -110,8 +112,7 @@ __attribute__((always_inline)) static inline uint32_t cpu_get_primask(void)
  * Primarily used to restored the saved interrupt status after
  * exiting a critical section.
  */
-__attribute__((always_inline)) static inline void cpu_set_primask(
-    uint32_t primask)
+static ATTR_INLINE void cpu_set_primask(uint32_t primask)
 {
     __asm__ volatile("msr primask, %0" ::"r"(primask) : "memory");
 }
@@ -121,7 +122,7 @@ __attribute__((always_inline)) static inline void cpu_set_primask(
  *
  * Return 0 when in Thread mode (no active exception/interrupt).
  */
-__attribute__((always_inline)) static inline uint32_t cpu_get_ipsr(void)
+static ATTR_INLINE uint32_t cpu_get_ipsr(void)
 {
     uint32_t ipsr;
 
@@ -136,7 +137,7 @@ __attribute__((always_inline)) static inline uint32_t cpu_get_ipsr(void)
  *   bit 1 SPSEL - 1 = Thread mode uses PSP, 0 = MSP. Handler mode always
  *                 uses MSP regardless of this bit.
  */
-__attribute__((always_inline)) static inline uint32_t cpu_get_control(void)
+static ATTR_INLINE uint32_t cpu_get_control(void)
 {
     uint32_t control;
 
@@ -151,8 +152,7 @@ __attribute__((always_inline)) static inline uint32_t cpu_get_control(void)
  * Switching SPSEL changes which stack the current function is on; only do
  * it when the new stack pointer is already valid for the code that follows.
  */
-__attribute__((always_inline)) static inline void cpu_set_control(
-    uint32_t control)
+static ATTR_INLINE void cpu_set_control(uint32_t control)
 {
     __asm__ volatile("msr control, %0\n\t"
                      "isb" ::"r"(control)
@@ -163,7 +163,7 @@ __attribute__((always_inline)) static inline void cpu_set_control(
  * Main Stack Pointer: used in Handler mode and in Thread mode when
  * CONTROL.SPSEL is 0 (the default after reset).
  */
-__attribute__((always_inline)) static inline uint32_t cpu_get_msp(void)
+static ATTR_INLINE uint32_t cpu_get_msp(void)
 {
     uint32_t msp;
 
@@ -175,7 +175,7 @@ __attribute__((always_inline)) static inline uint32_t cpu_get_msp(void)
  * Only safe when the caller is not running on MSP (or never returns and
  * touches no stack afterwards).
  */
-__attribute__((always_inline)) static inline void cpu_set_msp(uint32_t msp)
+static ATTR_INLINE void cpu_set_msp(uint32_t msp)
 {
     __asm__ volatile("msr msp, %0" ::"r"(msp) : "memory");
 }
@@ -185,7 +185,7 @@ __attribute__((always_inline)) static inline void cpu_set_msp(uint32_t msp)
  * (RTOS tasks). Reading it from a handler gives the interrupted task's
  * stack, which is where its exception frame was stacked.
  */
-__attribute__((always_inline)) static inline uint32_t cpu_get_psp(void)
+static ATTR_INLINE uint32_t cpu_get_psp(void)
 {
     uint32_t psp;
 
@@ -197,7 +197,7 @@ __attribute__((always_inline)) static inline uint32_t cpu_get_psp(void)
  * Set PSP, e.g. to a task's initial stack before switching Thread mode to
  * it. Same caveat as cpu_set_msp when Thread mode is already on PSP.
  */
-__attribute__((always_inline)) static inline void cpu_set_psp(uint32_t psp)
+static ATTR_INLINE void cpu_set_psp(uint32_t psp)
 {
     __asm__ volatile("msr psp, %0" ::"r"(psp) : "memory");
 }

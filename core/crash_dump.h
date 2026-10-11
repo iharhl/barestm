@@ -102,7 +102,7 @@ void crash_dump_capture(const uint32_t *frame,
                         uint32_t exc_return,
                         uint32_t fault_type,
                         uint32_t aux,
-                        const uint32_t *cpu) NORETURN;
+                        const uint32_t *cpu) ATTR_NORETURN;
 
 /*
  * Internal: final commit step shared by crash_dump_capture() and the
@@ -112,7 +112,7 @@ void crash_dump_capture(const uint32_t *frame,
  */
 void crash_dump_capture_staged(uint32_t exc_return,
                                uint32_t fault_type,
-                               uint32_t aux) NORETURN;
+                               uint32_t aux) ATTR_NORETURN;
 
 /* Committed dump is present at CRASH_DUMP_BASE. */
 int crash_dump_present(void);
@@ -136,7 +136,7 @@ int crash_dump_iap_requested(void);
 void crash_dump_clear_iap_request(void);
 
 /* Reqeust IAP and reset the system. */
-void crash_dump_request_iap(void) NORETURN;
+void crash_dump_request_iap(void) ATTR_NORETURN;
 
 #ifdef CRASH_DUMP_UART_ENABLED
 /* Transmit one complete record over UART. */
