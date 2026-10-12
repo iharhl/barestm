@@ -5,7 +5,7 @@
 
 /* Poll one SysTick period without enabling its interrupt. This demo owns
  * SysTick; cycles must be in 2..STK_RVR_MAX + 1. Restart on each wait so an
- * old COUNTFLAG cannot shorten the next watchdog refresh interval. */
+ * old COUNTFLAG cannot shorten the next watchdog feed interval. */
 static inline void wait_cycles(uint32_t cycles)
 {
     STK_CSR = 0U;

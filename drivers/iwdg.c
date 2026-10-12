@@ -29,7 +29,7 @@ int iwdg_start(iwdg_prescaler_t prescaler, uint32_t reload)
     IWDG_KR = IWDG_KR_UNLOCK;
 
 #ifdef IWDG_WINR
-    /* The maximum window value allows refresh at any counter value.
+    /* The maximum window value allows feeding at any counter value.
      * Writing WINR also reloads the counter. */
     IWDG_WINR = IWDG_RELOAD_MAX;
 #endif
@@ -40,15 +40,15 @@ int iwdg_start(iwdg_prescaler_t prescaler, uint32_t reload)
 
     IWDG_PR  = (uint32_t)prescaler;
     IWDG_RLR = reload;
-    /* Apply both settings before refreshing with the new reload value. */
+    /* Apply both settings before feeding with the new reload value. */
     if (!iwdg_wait_update()) {
         return 0;
     }
-    iwdg_refresh();
+    iwdg_feed();
     return 1;
 }
 
-void iwdg_refresh(void)
+void iwdg_feed(void)
 {
     IWDG_KR = IWDG_KR_REFRESH;
 }

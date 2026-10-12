@@ -23,6 +23,6 @@ int main(void)
             system_halt();
         }
         completed_work++; /* Replace with application work. */
-        iwdg_refresh();
+        iwdg_feed();
     }
 }

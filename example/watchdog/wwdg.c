@@ -1,4 +1,4 @@
-/* WWDG: finish a periodic job inside the refresh window, then refresh. */
+/* WWDG: finish a periodic job inside the feed window, then feed. */
 #include "wwdg.h"
 #include "rcc.h"
 #include "system.h"
@@ -14,8 +14,8 @@ int main(void)
     reset_flags = rcc_reset_flags();
     rcc_clear_reset_flags();
     /* At 12 MHz PCLK, divider 8 gives 2.73 ms per counter tick.
-     * Reload 0x7F and window 0x60 allow refresh after about 85 ms;
-     * without a refresh, the watchdog resets after about 175 ms. */
+     * Reload 0x7F and window 0x60 allow feeding after about 85 ms;
+     * without a feed, the watchdog resets after about 175 ms. */
     if (!wwdg_start(WWDG_DIV_8, 0x7FU, 0x60U, 0)) {
         system_halt();
     }
@@ -28,6 +28,6 @@ int main(void)
             system_halt();
         }
         completed_work++; /* Replace with application work. */
-        (void)wwdg_refresh(0x7FU);
+        (void)wwdg_feed(0x7FU);
     }
 }

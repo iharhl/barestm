@@ -27,7 +27,7 @@ int wwdg_start(wwdg_prescaler_t prescaler,
     return 1;
 }
 
-int wwdg_refresh(uint32_t reload)
+int wwdg_feed(uint32_t reload)
 {
     if (reload < WWDG_COUNTER_MIN || reload > WWDG_COUNTER_MAX) {
         return 0;

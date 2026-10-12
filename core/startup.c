@@ -5,17 +5,6 @@
  * targets) and only need to define main() plus any IRQ handlers they
  * want to override. The device vector table lives in the selected
  * device pack (device/<part>/vectors.c).
- *
- * isr_reset sequence:
- *   1. Mask configurable interrupts (safe after bootloader handoff).
- *   2. If STARTUP_USART_EARLY_INIT: usart_console_init() before C runtime
- *      (IAP, diag log, or UART crash dump).
- *   3. Copy .data and clear .bss.
- *   4. Unmask configurable interrupts.
- *   5. Call main(); halt if it returns.
- *
- * VTOR is owned by the entry path: hardware reset defaults to 0 (bootloader
- * or direct-reset image at 0x08000000); fw_jump() remaps it before handoff.
  */
 
 #include "startup.h"
@@ -43,7 +32,13 @@ ATTR_WEAK ATTR_ALIAS(isr_default) void isr_svcall(void);
 ATTR_WEAK ATTR_ALIAS(isr_default) void isr_pendsv(void);
 ATTR_WEAK ATTR_ALIAS(isr_default) void isr_systick(void);
 
-void runtime_init(void)
+/*
+ * Set up the C runtime's memory after reset before main() runs:
+ *   - .data: copy the initial values from flash (_sidata) into RAM
+ *     (_sdata.._edata). Globals with initializers depend on this.
+ *   - .bss: zero the uninitialized globals (_sbss.._ebss).
+ */
+static void runtime_init(void)
 {
     const uint32_t *src = &_sidata;
     uint32_t *dst       = &_sdata;

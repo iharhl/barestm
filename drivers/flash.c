@@ -117,7 +117,7 @@ int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
         return 0;
     }
 
-    /* Assemble the 64-bit word; no alignment assumptions on buf. */
+    /* Assemble the 64-bit word. */
     uint32_t lo = (uint32_t)buf[0] | (uint32_t)buf[1] << 8 |
                   (uint32_t)buf[2] << 16 | (uint32_t)buf[3] << 24;
     uint32_t hi = (uint32_t)buf[4] | (uint32_t)buf[5] << 8 |

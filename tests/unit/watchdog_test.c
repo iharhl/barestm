@@ -11,7 +11,7 @@ static uint32_t initial_busy_mask;
 static int configured_while_initial_update_busy;
 static int reload_stuck;
 static uint32_t key_accesses;
-static uint32_t sr_reads_at_refresh;
+static uint32_t sr_reads_at_feed;
 static uint32_t previous_key[3];
 
 /* Observe consecutive writes without adding test hooks to the driver. */
@@ -21,7 +21,7 @@ static volatile uint32_t *iwdg_key(void)
         previous_key[key_accesses] = fake_kr;
     }
     if (fake_kr == IWDG_KR_UNLOCK) {
-        sr_reads_at_refresh = sr_reads;
+        sr_reads_at_feed = sr_reads;
     }
     key_accesses++;
     return &fake_kr;
@@ -83,7 +83,7 @@ void setUp(void)
     configured_while_initial_update_busy = 0;
     reload_stuck                         = 0;
     key_accesses                         = 0U;
-    sr_reads_at_refresh                  = 0U;
+    sr_reads_at_feed                     = 0U;
     for (uint32_t i = 0U; i < 3U; i++) {
         previous_key[i] = 0U;
     }
@@ -104,12 +104,12 @@ static void test_iwdg_invalid_input_does_not_start(void)
     TEST_ASSERT_EQUAL_UINT32(0U, key_accesses);
 }
 
-static void test_iwdg_waits_then_refreshes(void)
+static void test_iwdg_waits_then_feeds(void)
 {
     initial_busy_reads = 3U;
     TEST_ASSERT_TRUE(iwdg_start(IWDG_DIV_16, 999U));
     TEST_ASSERT_EQUAL_UINT32(5U, sr_reads); /* WINR wait + PR/RLR wait */
-    TEST_ASSERT_EQUAL_UINT32(sr_reads, sr_reads_at_refresh);
+    TEST_ASSERT_EQUAL_UINT32(sr_reads, sr_reads_at_feed);
     TEST_ASSERT_FALSE(configured_while_initial_update_busy);
     TEST_ASSERT_EQUAL_UINT32(3U, key_accesses);
     TEST_ASSERT_EQUAL_HEX32(0xCCCCU, previous_key[1]);
@@ -158,7 +158,7 @@ static void test_iwdg_waits_for_window_update_before_configuring_and_feeding(
     TEST_ASSERT_TRUE(iwdg_start(IWDG_DIV_16, 999U));
     TEST_ASSERT_FALSE(configured_while_initial_update_busy);
     TEST_ASSERT_EQUAL_UINT32(5U, sr_reads);
-    TEST_ASSERT_EQUAL_UINT32(sr_reads, sr_reads_at_refresh);
+    TEST_ASSERT_EQUAL_UINT32(sr_reads, sr_reads_at_feed);
     TEST_ASSERT_EQUAL_HEX32(0xAAAAU, fake_kr);
 }
 
@@ -175,11 +175,11 @@ static void test_iwdg_window_timeout_does_not_configure_or_feed(void)
     TEST_ASSERT_EQUAL_UINT32(2U, key_accesses);
 }
 
-static void test_iwdg_refresh_preserves_configuration(void)
+static void test_iwdg_feed_preserves_configuration(void)
 {
     fake_pr  = 4U;
     fake_rlr = 100U;
-    iwdg_refresh();
+    iwdg_feed();
     TEST_ASSERT_EQUAL_HEX32(0xAAAAU, fake_kr);
     TEST_ASSERT_EQUAL_UINT32(4U, fake_pr);
     TEST_ASSERT_EQUAL_UINT32(100U, fake_rlr);
@@ -234,15 +234,15 @@ static void test_wwdg_rejects_reconfiguration_while_running(void)
     TEST_ASSERT_EQUAL_HEX32(1U, fake_wwdg_sr);
 }
 
-static void test_wwdg_refresh_validates_reload_but_does_not_hide_early_calls(
+static void test_wwdg_feed_validates_reload_but_does_not_hide_early_calls(
     void)
 {
     fake_cr  = 0xFFU; /* counter still above window: hardware should fault */
     fake_cfr = 0x60U;
-    TEST_ASSERT_FALSE(wwdg_refresh(0x3FU));
-    TEST_ASSERT_FALSE(wwdg_refresh(0x80U));
+    TEST_ASSERT_FALSE(wwdg_feed(0x3FU));
+    TEST_ASSERT_FALSE(wwdg_feed(0x80U));
     TEST_ASSERT_EQUAL_HEX32(0xFFU, fake_cr);
-    TEST_ASSERT_TRUE(wwdg_refresh(0x70U));
+    TEST_ASSERT_TRUE(wwdg_feed(0x70U));
     TEST_ASSERT_EQUAL_HEX32(0xF0U, fake_cr);
     TEST_ASSERT_EQUAL_HEX32(0x60U, fake_cfr);
 }
@@ -286,18 +286,18 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_iwdg_invalid_input_does_not_start);
-    RUN_TEST(test_iwdg_waits_then_refreshes);
+    RUN_TEST(test_iwdg_waits_then_feeds);
     RUN_TEST(test_iwdg_range_endpoints);
     RUN_TEST(test_iwdg_update_timeout_does_not_feed);
     RUN_TEST(test_iwdg_reload_timeout_does_not_feed);
     RUN_TEST(test_iwdg_waits_for_window_update_before_configuring_and_feeding);
     RUN_TEST(test_iwdg_window_timeout_does_not_configure_or_feed);
-    RUN_TEST(test_iwdg_refresh_preserves_configuration);
+    RUN_TEST(test_iwdg_feed_preserves_configuration);
     RUN_TEST(test_wwdg_invalid_input_writes_nothing);
     RUN_TEST(test_wwdg_c0_prescalers_and_early_warning);
     RUN_TEST(test_wwdg_start_without_early_warning_and_range_endpoints);
     RUN_TEST(test_wwdg_rejects_reconfiguration_while_running);
-    RUN_TEST(test_wwdg_refresh_validates_reload_but_does_not_hide_early_calls);
+    RUN_TEST(test_wwdg_feed_validates_reload_but_does_not_hide_early_calls);
     RUN_TEST(test_wwdg_acknowledges_without_feeding);
     RUN_TEST(test_debug_freeze_preserves_other_peripherals);
     RUN_TEST(test_reset_flags_read_and_clear_command);

@@ -19,11 +19,27 @@ typedef enum {
 
 /*
  * Start the window watchdog using the APB peripheral clock (PCLK).
- * prescaler: a WWDG_DIV_* supported by the device; reload/window: 0x40..0x7F.
- * reload sets the counter; window sets the highest value allowing refresh.
- * early_warning: 0 disables, 1 enables an interrupt at counter 0x40.
- * Configure the interrupt handler and NVIC separately.
- * Counter tick [sec] = 4096 * divider / PCLK_Hz.
+ *
+ * The WWDG is a 7-bit down-counter that decrements once per tick and resets
+ * the MCU when it drops below 0x40. A feed is accepted only while
+ * the counter is at or below window; feeding earlier also resets the MCU:
+ *
+ *   reload ... window+1 | window ... 0x40 | 0x3F
+ *   feed -> reset       | feed OK         | reset
+ *
+ * prescaler: a WWDG_DIV_* supported by the device.
+ * reload: 0x40..0x7F, counter start value (also written by each feed).
+ * window: 0x40..0x7F, highest counter value at which feeding is allowed.
+ *         window >= reload disables the "too early" limit.
+ * early_warning: 0 disables, 1 enables an interrupt at counter 0x40, one tick
+ *         before reset. Configure the interrupt handler and NVIC separately.
+ *
+ * Counter tick [sec] = 4096 * divider / PCLK_Hz. Measured from start/feed:
+ *   earliest feed = (reload - window) ticks (0 if window >= reload),
+ *   latest feed   = (reload - 0x40) ticks,
+ *   reset            = (reload - 0x3F) ticks.
+ * Example: reload 0x7F, window 0x60 -> feed between 31 and 63 ticks.
+ *
  * Returns 1 on success, 0 for invalid input or an already running watchdog.
  */
 int wwdg_start(wwdg_prescaler_t prescaler,
@@ -33,11 +49,11 @@ int wwdg_start(wwdg_prescaler_t prescaler,
 
 /*
  * Reload the running watchdog counter. reload must be 0x40..0x7F.
- * Refresh when the current counter is between 0x40 and window (inclusive).
- * Refreshing above window or letting the counter fall below 0x40 resets the MCU.
+ * Feed when the current counter is between 0x40 and window (inclusive).
+ * Feeding above window or letting the counter fall below 0x40 resets the MCU.
  * Returns 1 after writing, 0 for invalid reload without writing.
  */
-int wwdg_refresh(uint32_t reload);
+int wwdg_feed(uint32_t reload);
 
 /* Return 1 if the early-warning flag (raised at counter 0x40) is set, else 0. */
 int wwdg_early_warning_pending(void);

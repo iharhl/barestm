@@ -32,7 +32,4 @@ extern const ivt_entry_t __isr_vector[STM32_VECTOR_COUNT];
 #define STARTUP_USART_EARLY_INIT
 #endif
 
-/* Initialize the C data after reset. */
-void runtime_init(void);
-
 #endif /* STARTUP_H */

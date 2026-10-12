@@ -57,7 +57,7 @@ def test_example_retains_features(
     # The watchdog directory has two targets, each using a different driver prefix.
     if example_name == "watchdog":
         prefix = target_name.removesuffix("_fw")
-        symbols = (f"{prefix}_start", f"{prefix}_refresh", "rcc_reset_flags")
+        symbols = (f"{prefix}_start", f"{prefix}_feed", "rcc_reset_flags")
     else:
         symbols = REQUIRED_SYMBOLS[example_name]
     # Check linked symbol addresses rather than names in discarded map sections.

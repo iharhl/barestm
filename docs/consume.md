@@ -250,8 +250,8 @@ Include `device.h` for the selected MCU's register map.
 | RCC | [`rcc.h`](../drivers/rcc.h) | Peripheral clock gates and reset-cause flags |
 | FLASH | [`flash.h`](../drivers/flash.h) | Flash unlock, page erase, programming, and lock |
 | CRC | [`crc.h`](../drivers/crc.h) | Hardware CRC-32/MPEG2 calculation |
-| IWDG | [`iwdg.h`](../drivers/iwdg.h) | Independent LSI watchdog; reset when refreshes stop |
-| WWDG | [`wwdg.h`](../drivers/wwdg.h) | PCLK watchdog; reset on early or late refreshes |
+| IWDG | [`iwdg.h`](../drivers/iwdg.h) | Independent LSI watchdog; reset when feeds stop |
+| WWDG | [`wwdg.h`](../drivers/wwdg.h) | PCLK watchdog; reset on early or late feeds |
 
 ### USART
 

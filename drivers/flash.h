@@ -21,7 +21,8 @@ void flash_lock(void);
 
 /*
  * Erase one FLASH_PAGE_SIZE flash page. page is a silicon page index
- * (0 .. FLASH_PAGE_COUNT-1). Returns 1 on success.
+ * (0 .. FLASH_PAGE_COUNT-1).
+ * Returns 1 on success.
  */
 int flash_erase_page(uint32_t page);
 

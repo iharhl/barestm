@@ -5,7 +5,7 @@
 #include "interrupts.h"
 
 /*
- * Mask IRQs and wfi forever.
+ * Mask IRQs and WFI forever.
  *
  * TODO:
  * ARMv6-M cannot read DHCSR from the CPU (DAP-only), and bkpt without
