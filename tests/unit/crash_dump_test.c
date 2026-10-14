@@ -10,6 +10,7 @@
  *   - unit/stubs/{cpu,system}.h shadow the firmware headers
  *   - CRASH_DUMP_BASE / CRASH_DUMP_RAM_END -> simulated SRAM
  *   - SCB_ICSR stubbed to 0 after including device.h
+ *   - RESET_FLAGS_REG -> fake_reset_flags
  *   - system_halt() / system_reset() longjmp out via helpers/halt_trap.h,
  *     so capture/request_iap stay ATTR_NORETURN as on target
  *
@@ -29,6 +30,10 @@ static uint8_t host_sram[SRAM_SIZE] __attribute__((aligned(8)));
 #include "device.h"
 #undef SCB_ICSR
 #define SCB_ICSR 0U
+
+static uint32_t fake_reset_flags;
+#undef RESET_FLAGS_REG
+#define RESET_FLAGS_REG fake_reset_flags
 
 #include "cpu.h"
 #include "helpers/halt_trap.h"
@@ -56,6 +61,7 @@ static uint32_t capture_frame_status(uintptr_t frame_address)
 void setUp(void)
 {
     memset(host_sram, 0xA5, sizeof(host_sram));
+    fake_reset_flags = 0U;
 }
 
 void tearDown(void) {}
@@ -138,7 +144,8 @@ void test_capture_valid_frame(void)
     TEST_ASSERT_EQUAL_UINT32(0U, dump->msp);
     TEST_ASSERT_EQUAL_UINT32(0U, dump->psp);
     TEST_ASSERT_EQUAL_UINT32(0U, dump->icsr);
-    TEST_ASSERT_EQUAL_UINT32(0U, dump->reserved);
+    /* Boot information survives a capture. */
+    TEST_ASSERT_EQUAL_HEX32(0xA5A5A5A5U, dump->reset_cause);
     for (unsigned i = 0U; i < 8U; i++) {
         TEST_ASSERT_EQUAL_UINT32(0U, dump->callee[i]);
     }
@@ -236,6 +243,82 @@ void test_iap_request_sets_magic_without_dump(void)
     TEST_ASSERT_EQUAL_UINT32(0U, dump->iap_request);
 }
 
+void test_capture_ends_with_crash_policy(void)
+{
+    /* Built twice: halts by default, resets with RESET_ON_CRASH. */
+    EXPECT_HALT(crash_dump_capture(0, 0U, CRASH_FAULT_WDG, 0U, 0));
+    TEST_ASSERT_TRUE(crash_dump_present());
+#ifdef RESET_ON_CRASH
+    TEST_ASSERT_TRUE(reset_called);
+#else
+    TEST_ASSERT_FALSE(reset_called);
+#endif
+}
+
+void test_record_reset_cause_maps_and_clears_flags(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+
+    dump->magic       = CRASH_DUMP_MAGIC;
+    dump->iap_request = IAP_REQUEST_MAGIC;
+    /* WWDG reset also drives NRST; LSI ON/RDY bits must be ignored. */
+    fake_reset_flags = RCC_CSR2_WWDGRSTF | RCC_CSR2_PINRSTF | 0x3U;
+
+    crash_dump_record_reset_cause();
+
+    TEST_ASSERT_EQUAL_HEX32(RESET_CAUSE_WWDG | RESET_CAUSE_PIN,
+                            crash_dump_reset_cause());
+    TEST_ASSERT_BITS_HIGH(RCC_CSR2_RMVF, fake_reset_flags);
+    /* Not a power loss: the dump and IAP request stay valid. */
+    TEST_ASSERT_TRUE(crash_dump_present());
+    TEST_ASSERT_TRUE(crash_dump_iap_requested());
+}
+
+void test_record_reset_cause_maps_every_flag(void)
+{
+    fake_reset_flags = RCC_CSR2_RESET_FLAGS;
+
+    crash_dump_record_reset_cause();
+
+    /* C011 has no separate BOR flag. */
+    TEST_ASSERT_EQUAL_HEX32(RESET_CAUSE_POR | RESET_CAUSE_PIN | RESET_CAUSE_SW |
+                                RESET_CAUSE_IWDG | RESET_CAUSE_WWDG |
+                                RESET_CAUSE_LPWR | RESET_CAUSE_OBL,
+                            crash_dump_reset_cause());
+}
+
+void test_record_reset_cause_keeps_value_without_flags(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+
+    /* Firmware after bootloader handoff: flags already cleared. */
+    dump->reset_cause = RESET_CAUSE_SW | RESET_CAUSE_PIN;
+    fake_reset_flags  = 0x3U;
+
+    crash_dump_record_reset_cause();
+
+    TEST_ASSERT_EQUAL_HEX32(RESET_CAUSE_SW | RESET_CAUSE_PIN,
+                            crash_dump_reset_cause());
+    TEST_ASSERT_EQUAL_HEX32(0x3U, fake_reset_flags); /* no RMVF write */
+}
+
+void test_record_reset_cause_power_on_drops_stale_markers(void)
+{
+    volatile crash_dump_t *dump = dump_region();
+
+    /* SRAM is random after power-on and may mimic the magic values. */
+    dump->magic       = CRASH_DUMP_MAGIC;
+    dump->iap_request = IAP_REQUEST_MAGIC;
+    fake_reset_flags  = RCC_CSR2_PWRRSTF | RCC_CSR2_PINRSTF;
+
+    crash_dump_record_reset_cause();
+
+    TEST_ASSERT_EQUAL_HEX32(RESET_CAUSE_POR | RESET_CAUSE_PIN,
+                            crash_dump_reset_cause());
+    TEST_ASSERT_FALSE(crash_dump_present());
+    TEST_ASSERT_FALSE(crash_dump_iap_requested());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -248,5 +331,10 @@ int main(void)
     RUN_TEST(test_capture_copies_cpu_snapshot);
     RUN_TEST(test_capture_staged_finalizes_preloaded_payload);
     RUN_TEST(test_iap_request_sets_magic_without_dump);
+    RUN_TEST(test_capture_ends_with_crash_policy);
+    RUN_TEST(test_record_reset_cause_maps_and_clears_flags);
+    RUN_TEST(test_record_reset_cause_maps_every_flag);
+    RUN_TEST(test_record_reset_cause_keeps_value_without_flags);
+    RUN_TEST(test_record_reset_cause_power_on_drops_stale_markers);
     return UNITY_END();
 }

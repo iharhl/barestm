@@ -48,7 +48,7 @@ void rtos_wdg_stop(rtos_tcb_t *tcb)
     rtos_crit_exit(key);
 }
 
-ATTR_WEAK void rtos_wdg_expired(const rtos_tcb_t *tcb)
+ATTR_WEAK void rtos_wdg_expired_cb(const rtos_tcb_t *tcb)
 {
     /* A software watchdog report has no captured register frame. */
     crash_dump_capture(0, 0U, CRASH_FAULT_WDG, (uint32_t)(uintptr_t)tcb, 0);

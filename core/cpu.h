@@ -202,4 +202,29 @@ static ATTR_INLINE void cpu_set_psp(uint32_t psp)
     __asm__ volatile("msr psp, %0" ::"r"(psp) : "memory");
 }
 
+/*
+ * Start of a naked exception handler. Sets r0 to the address of the
+ * registers the CPU saved on exception entry and r1 to EXC_RETURN.
+ * Bit 2 of EXC_RETURN tells which stack they are on (MSP or PSP).
+ * Overwrites r3.
+ *
+ * Place it first in the handler: lr must still hold EXC_RETURN and the
+ * stack pointer must not have moved.
+ *
+ * This is a macro because calling a function would replace lr, and in a
+ * fault handler the stack may be broken, so nothing should be pushed.
+ */
+/* clang-format off */
+#define CPU_ASM_EXC_FRAME                                                 \
+    "mov   r1, lr            \n" /* Copy EXC_RETURN before reusing lr. */ \
+    "movs  r3, #4            \n" /* Build the EXC_RETURN bit-2 mask. */   \
+    "tst   r3, r1            \n" /* Test whether PSP was active. */       \
+    "bne   1f                \n" /* Skip MSP when PSP was active. */      \
+    "mrs   r0, msp           \n" /* Select the stacked frame on MSP. */   \
+    "b     2f                \n" /* Skip the alternate PSP selection. */  \
+    "1:                      \n" /* PSP-active path. */                   \
+    "mrs   r0, psp           \n" /* Select the stacked frame on PSP. */   \
+    "2:                      \n" /* Common path. */
+/* clang-format on */
+
 #endif /* CPU_H */

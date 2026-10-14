@@ -27,9 +27,9 @@ static volatile uint32_t bg_count;
 static volatile uint32_t shared_count;
 static volatile uint32_t irq_count;
 
-/* Replaces the weak default that triggers when watchdog timeouts.
+/* Replaces the weak default called when a task watchdog expires.
     Default just does crash dump capture and halts. */
-void rtos_wdg_expired(const rtos_tcb_t *tcb)
+void rtos_wdg_expired_cb(const rtos_tcb_t *tcb)
 {
     /* do something... */
 

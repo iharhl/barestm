@@ -1,22 +1,28 @@
 /* WWDG: finish a periodic job inside the feed window, then feed. */
+#include "crash_dump.h"
 #include "wwdg.h"
-#include "rcc.h"
 #include "system.h"
 #include "wait.h"
 
-/* Inspect these in the debugger; set stall_work to 1 to simulate a stuck job. */
-static volatile uint32_t reset_flags;
+/* Inspect these in the debugger; set stall_work to 1 to simulate a stuck job.
+ * The EWI then captures the stuck PC and halts, and the WWDG resets the MCU:
+ * after reboot crashed is 1, the dump's fault_type is CRASH_FAULT_WWDG_EWI,
+ * and reset_cause has RESET_CAUSE_WWDG set (RESET_CAUSE_SW with
+ * RESET_ON_CRASH). */
+static volatile uint32_t reset_cause;
+static volatile uint32_t crashed;
 static volatile uint32_t completed_work;
 static volatile uint32_t stall_work;
 
 int main(void)
 {
-    reset_flags = rcc_reset_flags();
-    rcc_clear_reset_flags();
+    reset_cause = crash_dump_reset_cause();
+    crashed     = (uint32_t)crash_dump_present();
+    crash_dump_clear();
     /* At 12 MHz PCLK, divider 8 gives 2.73 ms per counter tick.
      * Reload 0x7F and window 0x60 allow feeding after about 85 ms;
-     * without a feed, the watchdog resets after about 175 ms. */
-    if (!wwdg_start(WWDG_DIV_8, 0x7FU, 0x60U, 0)) {
+     * without a feed, EWI fires after about 172 ms. */
+    if (!wwdg_start(WWDG_DIV_8, 0x7FU, 0x60U, 1)) {
         system_halt();
     }
 
@@ -24,8 +30,8 @@ int main(void)
         /* PCLK equals the core clock at reset. Wait 44 watchdog ticks
          * (about 120 ms), leaving counter near 0x53 inside the window. */
         wait_cycles(4096U * 8U * 44U);
-        if (stall_work != 0U) {
-            system_halt();
+        while (stall_work != 0U) {
+            /* Spin with IRQs enabled so EWI can capture this PC. */
         }
         completed_work++; /* Replace with application work. */
         (void)wwdg_feed(0x7FU);

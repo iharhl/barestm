@@ -94,6 +94,7 @@ add_executable(watchdog_test
     unit/watchdog_test.c
 )
 target_include_directories(watchdog_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${PROJECT_ROOT}/drivers
     ${CORE_DIR}
     ${DEVICE_DIR}
@@ -144,6 +145,22 @@ target_link_options(crash_dump_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(crash_dump_test PRIVATE unity)
 
 add_test(NAME crash_dump COMMAND crash_dump_test)
+
+# Same tests with the reset-after-capture policy.
+add_executable(crash_dump_reset_test
+    unit/crash_dump_test.c
+)
+target_include_directories(crash_dump_reset_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
+    ${CORE_DIR}
+    ${DEVICE_DIR}
+)
+target_compile_definitions(crash_dump_reset_test PRIVATE RESET_ON_CRASH)
+target_compile_options(crash_dump_reset_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(crash_dump_reset_test PRIVATE ${TEST_SANITIZERS})
+target_link_libraries(crash_dump_reset_test PRIVATE unity)
+
+add_test(NAME crash_dump_reset COMMAND crash_dump_reset_test)
 
 # ------------------------------------------------------------------------------
 # Crash-dump via UART tests.

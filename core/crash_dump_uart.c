@@ -38,6 +38,7 @@ static const struct {
     { "msp=", CRASH_DUMP_WORD(msp) },
     { "psp=", CRASH_DUMP_WORD(psp) },
     { "icsr=", CRASH_DUMP_WORD(icsr) },
+    { "reset=", CRASH_DUMP_WORD(reset_cause) },
 };
 
 int crash_dump_uart_report(const volatile crash_dump_t *dump)

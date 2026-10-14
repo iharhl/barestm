@@ -53,13 +53,3 @@ void rcc_enable_debug_clock(void)
 {
     rcc_enable(&RCC_APBENR1, RCC_APBENR1_DBGEN);
 }
-
-uint32_t rcc_reset_flags(void)
-{
-    return RCC_CSR2 & RCC_CSR2_RESET_FLAGS;
-}
-
-void rcc_clear_reset_flags(void)
-{
-    RCC_CSR2 |= RCC_CSR2_RMVF;
-}

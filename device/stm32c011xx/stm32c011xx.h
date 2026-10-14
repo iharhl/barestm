@@ -84,6 +84,20 @@
 #define RCC_CSR2_LPWRRSTF      (1U << 31)
 #define RCC_CSR2_RESET_FLAGS   (0x7FU << 25)
 
+/* Portable reset cause flags for crash dump. */
+#define RESET_FLAGS_REG        RCC_CSR2
+#define RESET_FLAGS_RMVF       RCC_CSR2_RMVF
+/* C011 has one flag, PWRRSTF, for power-on, power-down and brownout, so a
+ * brownout reports as POR. 0U marks a cause this part cannot report. */
+#define RESET_FLAG_POR         RCC_CSR2_PWRRSTF
+#define RESET_FLAG_BOR         0U
+#define RESET_FLAG_PIN         RCC_CSR2_PINRSTF
+#define RESET_FLAG_SW          RCC_CSR2_SFTRSTF
+#define RESET_FLAG_IWDG        RCC_CSR2_IWDGRSTF
+#define RESET_FLAG_WWDG        RCC_CSR2_WWDGRSTF
+#define RESET_FLAG_LPWR        RCC_CSR2_LPWRRSTF
+#define RESET_FLAG_OBL         RCC_CSR2_OBLRSTF
+
 /* ------------------------------------------------------------------ */
 /*  Watchdogs and debug freeze                                        */
 /* ------------------------------------------------------------------ */

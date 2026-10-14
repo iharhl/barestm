@@ -40,9 +40,27 @@ typedef enum {
     CRASH_FAULT_NONE      = 0,
     CRASH_FAULT_NMI       = 2,
     CRASH_FAULT_HARDFAULT = 3,
+    CRASH_FAULT_WWDG_EWI  = 16,
     CRASH_FAULT_SW_BASE   = 0x100,
     CRASH_FAULT_WDG       = CRASH_FAULT_SW_BASE,
 } crash_fault_t;
+
+/*
+ * Portable reset-cause bits, recorded once per hardware reset.
+ * Several bits can be set together.
+ * NRST is bidirectional on STM32: internal resets (SW, IWDG, WWDG, LPWR)
+ * also pulse the pin, which sets PIN as well. Only PIN with no other cause
+ * means an external reset (button or debugger). Exception: with the
+ * NRST_MODE option byte set to input-only or GPIO, no pulse is driven.
+ */
+#define RESET_CAUSE_POR  (1U << 0) /* power-on / power-down (SRAM lost) */
+#define RESET_CAUSE_BOR  (1U << 1) /* brownout */
+#define RESET_CAUSE_PIN  (1U << 2) /* NRST pin */
+#define RESET_CAUSE_SW   (1U << 3) /* system_reset() / SYSRESETREQ */
+#define RESET_CAUSE_IWDG (1U << 4) /* independent watchdog timeout */
+#define RESET_CAUSE_WWDG (1U << 5) /* window watchdog timeout or early feed */
+#define RESET_CAUSE_LPWR (1U << 6) /* illegal low-power mode entry */
+#define RESET_CAUSE_OBL  (1U << 7) /* option-byte loader */
 
 /* Values in the spare frame-status word. */
 #define CRASH_DUMP_FRAME_INVALID 0U
@@ -66,7 +84,7 @@ typedef struct {
     uint32_t msp;          /* MSP before safe-stack switch      */
     uint32_t psp;          /* PSP at fault entry                */
     uint32_t icsr;         /* SCB ICSR                          */
-    uint32_t reserved;     /* padding to CRASH_DUMP_SIZE        */
+    uint32_t reset_cause;  /* RESET_CAUSE_* of the last reset   */
 } crash_dump_t;
 
 _Static_assert(sizeof(crash_dump_t) == CRASH_DUMP_SIZE,
@@ -92,7 +110,7 @@ _Static_assert(offsetof(crash_dump_t, psp) == CRASH_DUMP_OFFSET_PSP,
                "psp offset must match crash entry assembly");
 
 /*
- * Record a crash from ordinary code and halt.
+ * Record a crash from ordinary code, then halt/reset.
  * Use for software-detected failures (e.g. RTOS watchdog expiry, failed
  * invariants) where the caller still runs on a healthy stack.
  * frame and cpu are optional (0 if not available).
@@ -137,6 +155,16 @@ void crash_dump_clear_iap_request(void);
 
 /* Reqeust IAP and reset the system. */
 void crash_dump_request_iap(void) ATTR_NORETURN;
+
+/*
+ * Call before the C runtime. If the device reports reset flags, store
+ * them in crash dump region and clear them. Also invalidates the dump
+ * and IAP request after power-on reset as SRAM is undefined.
+ */
+void crash_dump_record_reset_cause(void);
+
+/* RESET_CAUSE_* bits of the last hardware reset. */
+uint32_t crash_dump_reset_cause(void);
 
 #ifdef CRASH_DUMP_UART_ENABLED
 /* Transmit one complete record over UART. */

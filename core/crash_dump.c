@@ -35,7 +35,6 @@ void crash_dump_capture_staged(uint32_t exc_return,
 #endif
 
     dump->icsr        = SCB_ICSR;
-    dump->reserved    = 0U;
     dump->timestamp   = 0U; /* TODO: no time source is configured yet */
     dump->fault_type  = fault_type;
     dump->exc_return  = exc_return;
@@ -54,7 +53,11 @@ void crash_dump_capture_staged(uint32_t exc_return,
     }
 #endif
 
+#ifdef RESET_ON_CRASH
+    system_reset();
+#else
     system_halt();
+#endif
 }
 
 void crash_dump_capture(const uint32_t *frame,
@@ -149,4 +152,43 @@ void crash_dump_request_iap(void)
     dump->iap_request = IAP_REQUEST_MAGIC;
     cpu_dsb();
     system_reset();
+}
+
+void crash_dump_record_reset_cause(void)
+{
+    volatile crash_dump_t *dump = (volatile crash_dump_t *)CRASH_DUMP_BASE;
+    const uint32_t flags        = RESET_FLAGS_REG;
+    uint32_t cause              = 0U;
+
+    cause |= (flags & RESET_FLAG_POR) != 0U ? RESET_CAUSE_POR : 0U;
+    cause |= (flags & RESET_FLAG_BOR) != 0U ? RESET_CAUSE_BOR : 0U;
+    cause |= (flags & RESET_FLAG_PIN) != 0U ? RESET_CAUSE_PIN : 0U;
+    cause |= (flags & RESET_FLAG_SW) != 0U ? RESET_CAUSE_SW : 0U;
+    cause |= (flags & RESET_FLAG_IWDG) != 0U ? RESET_CAUSE_IWDG : 0U;
+    cause |= (flags & RESET_FLAG_WWDG) != 0U ? RESET_CAUSE_WWDG : 0U;
+    cause |= (flags & RESET_FLAG_LPWR) != 0U ? RESET_CAUSE_LPWR : 0U;
+    cause |= (flags & RESET_FLAG_OBL) != 0U ? RESET_CAUSE_OBL : 0U;
+
+    /* Flags are cleared below, so none set means no reset since the
+     * last record. */
+    if (cause == 0U) {
+        return;
+    }
+
+    /* SRAM content is undefined after power loss: drop stale markers. */
+    if ((cause & (RESET_CAUSE_POR | RESET_CAUSE_BOR)) != 0U) {
+        dump->magic       = 0U;
+        dump->iap_request = 0U;
+    }
+    dump->reset_cause = cause;
+    RESET_FLAGS_REG |= RESET_FLAGS_RMVF;
+    cpu_dsb();
+}
+
+uint32_t crash_dump_reset_cause(void)
+{
+    const volatile crash_dump_t *dump =
+        (const volatile crash_dump_t *)CRASH_DUMP_BASE;
+
+    return dump->reset_cause;
 }

@@ -1,10 +1,12 @@
 #include "unity.h"
 #include "device.h"
+#include "crash_dump.h"
+#include "helpers/halt_trap.h"
 
 /* Include the production drivers against register fakes. */
 static volatile uint32_t fake_kr, fake_pr, fake_rlr, fake_sr, fake_winr;
 static volatile uint32_t fake_cr, fake_cfr, fake_wwdg_sr, fake_dbg;
-static volatile uint32_t fake_apb1, fake_apb2, fake_ahb, fake_iop, fake_csr2;
+static volatile uint32_t fake_apb1, fake_apb2, fake_ahb, fake_iop;
 static uint32_t sr_reads;
 static uint32_t initial_busy_reads;
 static uint32_t initial_busy_mask;
@@ -13,6 +15,32 @@ static int reload_stuck;
 static uint32_t key_accesses;
 static uint32_t sr_reads_at_feed;
 static uint32_t previous_key[3];
+static uint32_t nvic_enabled;
+static const uint32_t *captured_frame;
+static uint32_t captured_exc_return;
+static uint32_t captured_fault;
+static uint32_t cr_at_capture;
+
+/* Record the default EWI callback's capture instead of writing SRAM. */
+void crash_dump_capture(const uint32_t *frame,
+                        uint32_t exc_return,
+                        uint32_t fault_type,
+                        uint32_t aux,
+                        const uint32_t *cpu)
+{
+    TEST_ASSERT_EQUAL_UINT32(0U, aux);
+    TEST_ASSERT_NULL(cpu);
+    captured_frame      = frame;
+    captured_exc_return = exc_return;
+    captured_fault      = fault_type;
+    cr_at_capture       = fake_cr; /* feed must precede capture */
+    system_reset();
+}
+
+static void fake_nvic_enable_irq(uint32_t irqn)
+{
+    nvic_enabled |= 1U << irqn;
+}
 
 /* Observe consecutive writes without adding test hooks to the driver. */
 static volatile uint32_t *iwdg_key(void)
@@ -53,7 +81,6 @@ static volatile uint32_t *iwdg_status(void)
 #undef RCC_APBENR2
 #undef RCC_AHBENR
 #undef RCC_IOPENR
-#undef RCC_CSR2
 #define IWDG_KR     (*iwdg_key())
 #define IWDG_PR     fake_pr
 #define IWDG_RLR    fake_rlr
@@ -67,7 +94,7 @@ static volatile uint32_t *iwdg_status(void)
 #define RCC_APBENR2 fake_apb2
 #define RCC_AHBENR  fake_ahb
 #define RCC_IOPENR  fake_iop
-#define RCC_CSR2    fake_csr2
+#define nvic_enable_irq(irqn) fake_nvic_enable_irq(irqn)
 
 #include "rcc.c"
 #include "iwdg.c"
@@ -77,13 +104,18 @@ void setUp(void)
 {
     fake_kr = fake_pr = fake_rlr = fake_sr = fake_winr = 0U;
     fake_cr = fake_cfr = fake_wwdg_sr = fake_dbg = 0U;
-    fake_apb1 = fake_apb2 = fake_ahb = fake_iop = fake_csr2 = 0U;
+    fake_apb1 = fake_apb2 = fake_ahb = fake_iop = 0U;
     sr_reads = initial_busy_reads        = 0U;
     initial_busy_mask                    = IWDG_SR_PVU | IWDG_SR_RVU;
     configured_while_initial_update_busy = 0;
     reload_stuck                         = 0;
     key_accesses                         = 0U;
     sr_reads_at_feed                     = 0U;
+    nvic_enabled                         = 0U;
+    captured_frame                       = 0;
+    captured_exc_return                  = 0U;
+    captured_fault                       = 0U;
+    cr_at_capture                        = 0U;
     for (uint32_t i = 0U; i < 3U; i++) {
         previous_key[i] = 0U;
     }
@@ -199,7 +231,7 @@ static void test_wwdg_invalid_input_writes_nothing(void)
     TEST_ASSERT_EQUAL_HEX32(0U, fake_cfr);
 }
 
-static void test_wwdg_c0_prescalers_and_early_warning(void)
+static void test_wwdg_c0_prescalers_and_ewi(void)
 {
     for (uint32_t p = 0U; p < 8U; p++) {
         setUp();
@@ -210,14 +242,16 @@ static void test_wwdg_c0_prescalers_and_early_warning(void)
         TEST_ASSERT_EQUAL_HEX32((p << 11) | 0x200U | 96U, fake_cfr);
         TEST_ASSERT_EQUAL_HEX32(0xFFU, fake_cr);
         TEST_ASSERT_EQUAL_HEX32(0U, fake_wwdg_sr);
+        TEST_ASSERT_EQUAL_HEX32(1U << WWDG_IRQn, nvic_enabled);
     }
 }
 
-static void test_wwdg_start_without_early_warning_and_range_endpoints(void)
+static void test_wwdg_start_without_ewi_and_range_endpoints(void)
 {
     TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_1, 0x40U, 0x40U, 0));
     TEST_ASSERT_EQUAL_HEX32(0x40U, fake_cfr);
     TEST_ASSERT_EQUAL_HEX32(0xC0U, fake_cr);
+    TEST_ASSERT_EQUAL_HEX32(0U, nvic_enabled);
     setUp();
     TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_128, 0x7FU, 0x7FU, 0));
     TEST_ASSERT_EQUAL_HEX32(0x387FU, fake_cfr);
@@ -250,11 +284,11 @@ static void test_wwdg_feed_validates_reload_but_does_not_hide_early_calls(
 static void test_wwdg_acknowledges_without_feeding(void)
 {
     fake_cr = 0xC0U;
-    TEST_ASSERT_FALSE(wwdg_early_warning_pending());
+    TEST_ASSERT_FALSE(wwdg_ewi_pending());
     fake_wwdg_sr = 1U;
-    TEST_ASSERT_TRUE(wwdg_early_warning_pending());
-    wwdg_clear_early_warning();
-    TEST_ASSERT_FALSE(wwdg_early_warning_pending());
+    TEST_ASSERT_TRUE(wwdg_ewi_pending());
+    wwdg_clear_ewi();
+    TEST_ASSERT_FALSE(wwdg_ewi_pending());
     TEST_ASSERT_EQUAL_HEX32(0xC0U, fake_cr);
 }
 
@@ -272,14 +306,16 @@ static void test_debug_freeze_preserves_other_peripherals(void)
     TEST_ASSERT_EQUAL_HEX32(2U, fake_dbg);
 }
 
-static void test_reset_flags_read_and_clear_command(void)
+static void test_wwdg_default_ewi_cb_feeds_then_captures(void)
 {
-    fake_csr2 = 0x60000003U; /* both watchdog flags plus LSI ON/RDY */
-    TEST_ASSERT_EQUAL_HEX32(0x60000000U, rcc_reset_flags());
-    TEST_ASSERT_EQUAL_HEX32(0x60000003U, fake_csr2); /* read does not clear */
-    rcc_clear_reset_flags();
-    /* Fake memory retains flags; the MCU clears them on this RMVF write. */
-    TEST_ASSERT_EQUAL_HEX32(0x60800003U, fake_csr2);
+    const uint32_t frame[8] = { 0U };
+
+    fake_cr = WWDG_CR_WDGA | 0x40U; /* counter at the EWI point */
+    EXPECT_HALT(wwdg_ewi_cb(frame, 0xFFFFFFFDU));
+    TEST_ASSERT_EQUAL_HEX32(WWDG_CR_WDGA | WWDG_COUNTER_MAX, cr_at_capture);
+    TEST_ASSERT_EQUAL_PTR(frame, captured_frame);
+    TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFDU, captured_exc_return);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_WWDG_EWI, captured_fault);
 }
 
 int main(void)
@@ -294,12 +330,12 @@ int main(void)
     RUN_TEST(test_iwdg_window_timeout_does_not_configure_or_feed);
     RUN_TEST(test_iwdg_feed_preserves_configuration);
     RUN_TEST(test_wwdg_invalid_input_writes_nothing);
-    RUN_TEST(test_wwdg_c0_prescalers_and_early_warning);
-    RUN_TEST(test_wwdg_start_without_early_warning_and_range_endpoints);
+    RUN_TEST(test_wwdg_c0_prescalers_and_ewi);
+    RUN_TEST(test_wwdg_start_without_ewi_and_range_endpoints);
     RUN_TEST(test_wwdg_rejects_reconfiguration_while_running);
     RUN_TEST(test_wwdg_feed_validates_reload_but_does_not_hide_early_calls);
     RUN_TEST(test_wwdg_acknowledges_without_feeding);
     RUN_TEST(test_debug_freeze_preserves_other_peripherals);
-    RUN_TEST(test_reset_flags_read_and_clear_command);
+    RUN_TEST(test_wwdg_default_ewi_cb_feeds_then_captures);
     return UNITY_END();
 }

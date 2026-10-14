@@ -25,7 +25,10 @@ files with an F4/G0 pack unless the reference manual matches.
     - `layout.h` - flash/RAM/bootloader/footer/crash-dump constants,
       `FW_MAGIC`, `FW_MAGIC_SIZE`, `FW_FOOTER_BASE`, `FW_START_PAGE`,
       `FLASH_PAGE_SIZE`, `FLASH_PROGRAM_SIZE`, `FLASH_ERASED_BYTE`
-    - register map (whatever the drivers need)
+    - register map (whatever the drivers need), plus the reset-cause
+      mapping read by `crash_dump_record_reset_cause()`:
+      `RESET_FLAGS_REG`, `RESET_FLAGS_RMVF` and one `RESET_FLAG_<cause>`
+      per `RESET_CAUSE_*` bit (`0U` when the part cannot report it)
 5. `vectors.c` - weak IRQ aliases and the `.isr_vector` table. Unused
    slots that the RM marks as reserved should be hard-zero.
 6. Linker:

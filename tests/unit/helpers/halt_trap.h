@@ -17,6 +17,7 @@
 
 static jmp_buf halt_jmp;
 static volatile int halt_armed;
+static volatile int reset_called;
 
 ATTR_NORETURN static void halt_trap(const char *msg)
 {
@@ -29,11 +30,13 @@ ATTR_NORETURN static void halt_trap(const char *msg)
 
 void system_halt(void)
 {
+    reset_called = 0;
     halt_trap("unexpected system_halt");
 }
 
 void system_reset(void)
 {
+    reset_called = 1;
     halt_trap("unexpected system_reset");
 }
 

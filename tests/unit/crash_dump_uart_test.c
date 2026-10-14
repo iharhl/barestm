@@ -35,7 +35,7 @@ void test_complete_dump_is_labeled_hex(void)
     dump.callee[0] = 0x00000044U;
     dump.msp       = 0x200017F0U;
     dump.icsr      = 0x00000003U;
-    dump.reserved  = 0xDEADBEEFU;
+    dump.reset_cause = RESET_CAUSE_SW | RESET_CAUSE_PIN;
 
     TEST_ASSERT_TRUE(
         crash_dump_uart_report((const volatile crash_dump_t *)&dump));
@@ -55,6 +55,7 @@ void test_complete_dump_is_labeled_hex(void)
     TEST_ASSERT_NOT_NULL(strstr(out, "r4=0x00000044\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "msp=0x200017F0\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "icsr=0x00000003\r\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "reset=0x0000000C\r\n"));
     TEST_ASSERT_NULL(strstr(out, "magic="));
     TEST_ASSERT_NULL(strstr(out, "timestamp="));
     TEST_ASSERT_NULL(strstr(out, "reserved="));

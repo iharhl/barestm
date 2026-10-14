@@ -8,6 +8,7 @@
  */
 
 #include "startup.h"
+#include "crash_dump.h"
 #include "system.h"
 
 #ifdef STARTUP_USART_EARLY_INIT
@@ -56,6 +57,8 @@ static void runtime_init(void)
 void isr_reset(void)
 {
     irq_disable();
+    /* Uses only the reserved dump region, so it runs before the C runtime. */
+    crash_dump_record_reset_cause();
 
 #ifdef STARTUP_USART_EARLY_INIT
     (void)usart_console_init(STARTUP_USART_BRR);

@@ -484,7 +484,7 @@ call `rtos_wdg_feed()` at least once per period or the kernel reports it.
 | `rtos_wdg_start(&tcb, ticks)` | task or ISR, after `rtos_init()` | set period, reload countdown |
 | `rtos_wdg_feed()` | the monitored task | reload its own countdown to the period |
 | `rtos_wdg_stop(&tcb)` | task or ISR | disarm |
-| `rtos_wdg_expired(tcb)` | weak, called from SysTick | expiry handler; override to change policy |
+| `rtos_wdg_expired_cb(tcb)` | weak, called from SysTick | expiry handler; override to change policy |
 
 Pass an initialized user task registered with `rtos_init()`; there is no
 registry search on these paths. The period is any nonzero `uint32_t`,
@@ -517,19 +517,19 @@ period, or stop its watchdog before an expected long wait. Checks occur in
 the existing task scan, before the current-task sleep exclusion and before
 that task's wait timeout.
 
-Expiry calls `rtos_wdg_expired(const rtos_tcb_t *tcb)` immediately from
+Expiry calls `rtos_wdg_expired_cb(const rtos_tcb_t *tcb)` immediately from
 SysTick with normal interrupts masked. Its weak default captures
 `CRASH_FAULT_WDG`, stores the offending TCB address in the crash record's
-`aux`, and halts. It does not capture a register frame. An application
-override must not return, block or call task-only APIs; keep it bounded.
-The demo overrides it to store the TCB in `.noinit` and call
-`system_reset()`:
+`aux`, and halts/resets. It does not capture a
+register frame. An application override must not return, block or call
+task-only APIs; keep it bounded. For example, an override can store the
+TCB in `.noinit` and call `system_reset()`:
 
 ```c
 static const rtos_tcb_t *volatile wdg_expired_tcb
     __attribute__((section(".noinit"), used));
 
-void rtos_wdg_expired(const rtos_tcb_t *tcb)
+void rtos_wdg_expired_cb(const rtos_tcb_t *tcb)
 {
     wdg_expired_tcb = tcb;
     system_reset();

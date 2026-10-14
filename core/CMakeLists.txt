@@ -15,6 +15,7 @@
 # Optional UART crash-dump diagnostics (set before FetchContent /
 # add_subdirectory of this package):
 #   CRASH_DUMP_UART_ENABLED
+#   RESET_ON_CRASH (reset instead of halt after a capture)
 #   STARTUP_USART_BAUD_RATE / SYSTEM_CORE_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
 # ------------------------------------------------------------------------------
 
@@ -29,6 +30,8 @@ set(STACK_MARGIN 256 CACHE STRING
 # C runtime.
 option(CRASH_DUMP_UART_ENABLED
        "Transmit crash dumps immediately over USART1" OFF)
+option(RESET_ON_CRASH
+       "Reset after a crash capture instead of halting" OFF)
 
 set(STARTUP_USART_BAUD_RATE 115200 CACHE STRING
     "USART1 baud rate for the default reset clock")
@@ -84,6 +87,7 @@ target_include_directories(barestm_startup INTERFACE
 target_link_libraries(barestm_startup INTERFACE barestm::compile_options)
 target_compile_definitions(barestm_startup INTERFACE
     $<$<BOOL:${CRASH_DUMP_UART_ENABLED}>:CRASH_DUMP_UART_ENABLED>
+    $<$<BOOL:${RESET_ON_CRASH}>:RESET_ON_CRASH>
     STARTUP_USART_BRR=${STARTUP_USART_BRR}U
     STARTUP_USART_POLL_LIMIT=${STARTUP_USART_POLL_LIMIT}U
 )

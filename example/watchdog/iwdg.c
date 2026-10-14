@@ -1,17 +1,17 @@
+#include "crash_dump.h"
 #include "iwdg.h"
-#include "rcc.h"
 #include "system.h"
 #include "wait.h"
 
-/* Inspect these in the debugger; set stall_work to 1 to simulate a stuck job. */
-static volatile uint32_t reset_flags;
+/* Inspect these in the debugger; set stall_work to 1 to simulate a stuck job.
+ * After the IWDG reset, reset_cause has RESET_CAUSE_IWDG set. */
+static volatile uint32_t reset_cause;
 static volatile uint32_t completed_work;
 static volatile uint32_t stall_work;
 
 int main(void)
 {
-    reset_flags = rcc_reset_flags();
-    rcc_clear_reset_flags();
+    reset_cause = crash_dump_reset_cause();
     /* (999 + 1) * 16 / 32000 = 0.5 seconds. */
     if (!iwdg_start(IWDG_DIV_16, 999U)) {
         system_halt();

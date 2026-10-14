@@ -1,4 +1,5 @@
 #include "crash_dump.h"
+#include "cpu.h"
 
 /*
  * Copy the stacked frame, r4-r11, MSP, and PSP into the dump, then
@@ -90,23 +91,15 @@ void crash_dump_save(
     );
 }
 
-#define CRASH_FAULT_HANDLER(name, fault_code)                                            \
-    ATTR_WEAK ATTR_NAKED void name(void)                                                 \
-    {                                                                                    \
-        __asm__ __volatile__(                                                            \
-            "mov   r1, lr              \n" /* Copy EXC_RETURN before reusing lr. */      \
-            "movs  r3, #4              \n" /* Build the EXC_RETURN bit-2 mask. */        \
-            "tst   r3, r1              \n" /* Test whether PSP was active. */            \
-            "bne   1f                  \n" /* Skip MSP selection when PSP was active. */ \
-            "mrs   r0, msp             \n" /* Select the stacked frame on MSP. */        \
-            "b     2f                  \n" /* Skip the alternate PSP selection. */       \
-            "1:                        \n" /* PSP-active path. */                        \
-            "mrs   r0, psp             \n" /* Select the stacked frame on PSP. */        \
-            "2:                        \n" /* Common call path. */                       \
-            "movs  r2, %0              \n" /* Pass CRASH_FAULT_* code. */                \
-            "b     crash_dump_save     \n" /* Enter the safe-stack C bridge. */          \
-            : /* no outputs */                                                           \
-            : "I"(fault_code));                                                          \
+#define CRASH_FAULT_HANDLER(name, fault_code)                                       \
+    ATTR_WEAK ATTR_NAKED void name(void)                                            \
+    {                                                                               \
+        __asm__ __volatile__(                                                       \
+            CPU_ASM_EXC_FRAME              /* r0 = frame, r1 = EXC_RETURN.   */     \
+            "movs  r2, %0              \n" /* Pass CRASH_FAULT_* code.       */     \
+            "b     crash_dump_save     \n" /* Enter the safe-stack C bridge. */     \
+            : /* no outputs */                                                      \
+            : "I"(fault_code));                                                     \
     }
 /* clang-format on */
 

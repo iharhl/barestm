@@ -57,7 +57,13 @@ def test_example_retains_features(
     # The watchdog directory has two targets, each using a different driver prefix.
     if example_name == "watchdog":
         prefix = target_name.removesuffix("_fw")
-        symbols = (f"{prefix}_start", f"{prefix}_feed", "rcc_reset_flags")
+        symbols = (f"{prefix}_start", f"{prefix}_feed", "crash_dump_reset_cause")
+        # EWI default: strong WWDG handler plus the weak capture callback.
+        if prefix == "wwdg":
+            symbols += ("wwdg_ewi_cb",)
+            defaults = set(artifacts.linked_symbol_addrs(linkmap, "isr_default"))
+            isr = artifacts.linked_symbol_addrs(linkmap, "isr_wwdg")
+            assert isr and isr[0] not in defaults
     else:
         symbols = REQUIRED_SYMBOLS[example_name]
     # Check linked symbol addresses rather than names in discarded map sections.
@@ -107,7 +113,7 @@ def test_rtos_static_footprint(
         assert entry[5] == priority
 
     # The demo starts, feeds and overrides the watchdog handler, so these must be in.
-    for symbol in ("rtos_wdg_start", "rtos_wdg_feed", "rtos_wdg_expired"):
+    for symbol in ("rtos_wdg_start", "rtos_wdg_feed", "rtos_wdg_expired_cb"):
         assert artifacts.linked_symbol_addrs(linkmap, symbol)
 
 

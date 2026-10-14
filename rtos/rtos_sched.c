@@ -217,7 +217,7 @@ void rtos_sched_tick(void)
         /* Time since start or feed includes RUNNING, READY and blocked
          * states. Check before the current-task sleep exclusion below. */
         if (tcb->wdg_remaining != 0U && --tcb->wdg_remaining == 0U) {
-            rtos_wdg_expired(tcb);
+            rtos_wdg_expired_cb(tcb);
         }
 #endif
 

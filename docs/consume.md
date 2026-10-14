@@ -186,6 +186,26 @@ C011 IRQ names live in [device/stm32c011xx/vectors.c](../device/stm32c011xx/vect
 `isr_hardfault` and `isr_nmi` from the crash-dump entry are **weak**; a
 consumer strong `isr_hardfault` replaces the dump capture.
 
+## Reset cause
+
+`isr_reset` records why the chip reset before the C runtime starts:
+`crash_dump_record_reset_cause()` maps the device flags to portable
+`RESET_CAUSE_*` bits, stores them in the crash record and clears the
+flags. With a bootloader, the bootloader records them and the firmware
+keeps that value. Read it with `crash_dump_reset_cause()`.
+
+| Dump present | Cause | Meaning |
+| --- | --- | --- |
+| yes | `IWDG` / `WWDG` | Crash captured and halted, then reset by the hardware watchdog |
+| yes | `PIN` only | Crash captured and halted, then reset by NRST or a debugger |
+| yes | `SW` | Crash captured, then reset by the capture (`RESET_ON_CRASH`) |
+| no | `WWDG` | WWDG timeout without capture: EWI off, IRQs masked, or a higher-priority handler stuck |
+| no | `IWDG` | Hang caught by the IWDG (no early interrupt on C011) |
+| no | `SW` | Deliberate `system_reset()`, e.g. `crash_dump_request_iap()` |
+| - | `POR` | Power-on: the dump and IAP request are invalidated |
+
+Internal resets also drive NRST, so `PIN` usually accompanies the others.
+
 ## Cache options
 
 Supply options as `-DNAME=VALUE` when configuring, or through `cacheVariables`
@@ -201,6 +221,7 @@ Use separate build directories to retain multiple configurations.
 | `STM32_DEVICE` | `stm32c011xx` | Device pack under `device/` |
 | `BARESTM_BUILD_BOOTLOADER` | OFF (consumers) | Build `bootloader`; ignored when this repo is CMake root |
 | `CRASH_DUMP_UART_ENABLED` | OFF | UART crash dump; pulls `barestm::drivers` into startup |
+| `RESET_ON_CRASH` | OFF | Reset after a crash capture instead of halting |
 | `STARTUP_USART_BAUD_RATE` | 115200 | With `SYSTEM_CORE_CLOCK_HZ`, precomputes BRR |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `STARTUP_USART_POLL_LIMIT` | 100000 | UART poll budget |
@@ -251,7 +272,7 @@ Include `device.h` for the selected MCU's register map.
 | FLASH | [`flash.h`](../drivers/flash.h) | Flash unlock, page erase, programming, and lock |
 | CRC | [`crc.h`](../drivers/crc.h) | Hardware CRC-32/MPEG2 calculation |
 | IWDG | [`iwdg.h`](../drivers/iwdg.h) | Independent LSI watchdog; reset when feeds stop |
-| WWDG | [`wwdg.h`](../drivers/wwdg.h) | PCLK watchdog; reset on early or late feeds |
+| WWDG | [`wwdg.h`](../drivers/wwdg.h) | PCLK watchdog; reset on early or late feeds; optional EWI crash capture |
 
 ### USART
 
