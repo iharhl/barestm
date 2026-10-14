@@ -74,6 +74,8 @@ ATTR_WEAK void wwdg_ewi_cb(const uint32_t *frame, uint32_t exc_return)
     crash_dump_capture(frame, exc_return, CRASH_FAULT_WWDG_EWI, 0U, 0);
 }
 
+/* Do not built for host tests. */
+#ifndef HOST_TESTS
 /* clang-format off */
 
 /*
@@ -92,3 +94,4 @@ ATTR_NAKED void isr_wwdg(void)
     );
 }
 /* clang-format on */
+#endif /* HOST_TESTS */
