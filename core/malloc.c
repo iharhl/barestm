@@ -12,18 +12,10 @@
 #include "mem.h"
 #include "system.h"
 
-#ifdef RTOS_ENABLED
-#error "barestm::malloc cannot be linked with barestm::rtos_preempt"
-#endif
-
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
 #pragma GCC diagnostic ignored "-Wanalyzer-use-after-free"
-#endif
-
-#ifndef STACK_MARGIN
-#define STACK_MARGIN 256U
 #endif
 
 /* Heap bounds. Firmware uses linker symbols; host tests may override
@@ -33,8 +25,8 @@ extern uint8_t _sheap[];
 #define MALLOC_HEAP_START _sheap
 #endif
 #ifndef MALLOC_HEAP_END
-extern uint8_t _estack[];
-#define MALLOC_HEAP_END _estack
+extern uint8_t _eheap[];
+#define MALLOC_HEAP_END _eheap
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -321,8 +313,8 @@ static void coalesce(block_t *b)
 
 /*
  * One-time init. On the first call to malloc() / free() / realloc(),
- * carves a single free block spanning the entire heap region (stack
- * margin excluded). Subsequent calls are no-ops.
+ * carves a single free block spanning the entire heap region.
+ * Subsequent calls are no-ops.
  */
 static void heap_init(void)
 {
@@ -330,15 +322,8 @@ static void heap_init(void)
         return;
     }
 
-    uintptr_t start = (uintptr_t)MALLOC_HEAP_START;
-    uintptr_t end   = (uintptr_t)MALLOC_HEAP_END;
-
-    /* Reserve stack headroom at the top of RAM. */
-    if (end > start + STACK_MARGIN) {
-        end -= STACK_MARGIN;
-    } else {
-        end = start; /* RAM too small. */
-    }
+    const uintptr_t start = (uintptr_t)MALLOC_HEAP_START;
+    const uintptr_t end   = (uintptr_t)MALLOC_HEAP_END;
 
     heap_start_ptr = (uint8_t *)start;
     heap_end_ptr   = (uint8_t *)end;

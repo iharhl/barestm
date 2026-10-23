@@ -1,8 +1,8 @@
 # ------------------------------------------------------------------------------
-# barestm_target_image() / barestm_add_bootloader()
+# barestm_target_image()
 #
-# Including this file only DEFINES the functions. Nothing runs until a
-# CMakeLists.txt calls them.
+# Including this file only DEFINES the function. Nothing runs until a
+# CMakeLists.txt calls it.
 #
 #   barestm_target_image(<target>
 #       [LINKER_SCRIPT <path.ld>]  # optional if a package INTERFACE already -T
@@ -14,8 +14,6 @@
 #       [SIZE_REPORT <flash_partition_bytes>]  # cmake/size_report.sh after link
 #   )
 #
-#   barestm_add_bootloader(<name>)
-#
 # Sets linker options and a POST_BUILD step for .hex/.bin (and optional
 # packaging to _packaged.bin / _packaged.hex).
 # PAD_TO and FOOTER are mutually exclusive packaging modes.
@@ -26,12 +24,6 @@ set(BARESTM_PACKAGE_ROOT "${BARESTM_PACKAGE_ROOT}" CACHE INTERNAL
     "Root of the barestm source package")
 set(BARESTM_CORE_LINKER_DIR "${BARESTM_PACKAGE_ROOT}/core/linker" CACHE INTERNAL
     "Path to core/linker (sections.ld)")
-
-set(BL_DEBUG_LOG "none" CACHE STRING
-    "Bootloader debug log: none|usart|rtt")
-set_property(CACHE BL_DEBUG_LOG PROPERTY STRINGS none usart rtt)
-option(BL_IAP_ENABLED
-       "Enable UART in-application firmware update" OFF)
 
 function(barestm_target_image target)
     set(options DISASM FOOTER)
@@ -53,16 +45,9 @@ function(barestm_target_image target)
             "barestm_target_image(${target}): PAD_TO and FOOTER are mutually exclusive")
     endif()
 
-    # Refuse handoff firmware with no footer.
-    get_target_property(_link_libs ${target} LINK_LIBRARIES)
-    if(NOT ARG_FOOTER AND _link_libs)
-        foreach(_lib ${_link_libs})
-            if(_lib STREQUAL "barestm::firmware" OR _lib STREQUAL "barestm_firmware")
-                message(FATAL_ERROR
-                    "barestm_target_image(${target}): handoff images require FOOTER")
-            endif()
-        endforeach()
-    endif()
+    # barestm::firmware requires GEN_FW_FOOTER=ON (COMPATIBLE_INTERFACE_BOOL),
+    # so CMake rejects a handoff image without FOOTER at generate time.
+    set_property(TARGET ${target} PROPERTY GEN_FW_FOOTER ${ARG_FOOTER})
 
     set_target_properties(${target} PROPERTIES
         SUFFIX ".elf"
@@ -160,50 +145,5 @@ function(barestm_target_image target)
         ${_post_cmds}
         COMMENT "Post-build artifacts for ${target}"
         VERBATIM
-    )
-endfunction()
-
-function(barestm_add_bootloader name)
-    # Only supports Cortex-M0+ for now
-    if(NOT STM32_CPU STREQUAL "cortex-m0plus")
-        message(FATAL_ERROR
-            "barestm_add_bootloader has no FPU/BASEPRI/MPU handoff for "
-            "STM32_CPU=${STM32_CPU}.")
-    endif()
-
-    set(_bl_dir ${BARESTM_PACKAGE_ROOT}/bootloader)
-    set(_srcs
-        ${_bl_dir}/main.c
-        ${_bl_dir}/fw_verify.c
-        ${_bl_dir}/fw_jump.c
-        ${STM32_ARCH_DIR}/enter_image.S
-    )
-    if(BL_IAP_ENABLED)
-        list(APPEND _srcs ${_bl_dir}/fw_iap.c)
-    endif()
-
-    add_executable(${name} ${_srcs})
-    target_link_libraries(${name} PRIVATE
-        barestm::startup
-        barestm::drivers
-    )
-    if(BL_DEBUG_LOG STREQUAL "usart")
-        target_link_libraries(${name} PRIVATE barestm::log_usart)
-    elseif(BL_DEBUG_LOG STREQUAL "rtt")
-        target_link_libraries(${name} PRIVATE barestm::log_rtt)
-    elseif(NOT BL_DEBUG_LOG STREQUAL "none")
-        message(FATAL_ERROR
-            "BL_DEBUG_LOG must be one of none|usart|rtt "
-            "(got: ${BL_DEBUG_LOG}).")
-    endif()
-    target_include_directories(${name} PRIVATE ${_bl_dir})
-    target_compile_definitions(${name} PRIVATE
-        $<$<BOOL:${BL_IAP_ENABLED}>:BL_IAP_ENABLED>
-    )
-    barestm_target_image(${name}
-        LINKER_SCRIPT ${STM32_DEVICE_LINKER_DIR}/bootloader.ld
-        PAD_TO ${STM32_BL_SIZE}
-        DISASM
-        SIZE_REPORT ${STM32_BL_SIZE}
     )
 endfunction()

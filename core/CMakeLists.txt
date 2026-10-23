@@ -154,10 +154,7 @@ target_include_directories(barestm_malloc INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_link_libraries(barestm_malloc INTERFACE barestm::device)
-target_compile_definitions(barestm_malloc INTERFACE
-    MALLOC_ENABLED
-    STACK_MARGIN=${STACK_MARGIN}U
-)
+target_compile_definitions(barestm_malloc INTERFACE MALLOC_ENABLED)
 
 # ------------------------------------------------------------------------------
 # barestm::firmware - handoff layout (after the bootloader)
@@ -165,6 +162,11 @@ target_compile_definitions(barestm_malloc INTERFACE
 add_library(barestm_firmware INTERFACE)
 add_library(barestm::firmware ALIAS barestm_firmware)
 target_link_libraries(barestm_firmware INTERFACE barestm_startup)
+# Handoff images need the CRC footer; see barestm_target_image(FOOTER).
+set_target_properties(barestm_firmware PROPERTIES
+    INTERFACE_GEN_FW_FOOTER ON
+    COMPATIBLE_INTERFACE_BOOL GEN_FW_FOOTER
+)
 target_link_options(barestm_firmware INTERFACE
     -T ${STM32_DEVICE_LINKER_DIR}/handoff.ld
     -L${BARESTM_CORE_LINKER_DIR}

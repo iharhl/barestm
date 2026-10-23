@@ -5,10 +5,6 @@
 #include "rtos_port.h"
 #include "system.h"
 
-#ifdef MALLOC_ENABLED
-#error "barestm::rtos_preempt cannot be linked with barestm::malloc"
-#endif
-
 static rtos_tcb_t s_idle_tcb;
 /* 128 B: idle call frames + 64 B saved context + guard/alignment headroom. */
 static uint32_t s_idle_stack[32] ATTR_ALIGNED(8);

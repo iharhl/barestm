@@ -38,7 +38,7 @@ if(NOT STM32_DEVICE IN_LIST _STM32_KNOWN_DEVICES)
 endif()
 include(${CMAKE_CURRENT_SOURCE_DIR}/device/${STM32_DEVICE}/device.cmake)
 
-# Defines barestm_target_image() and barestm_add_bootloader()
+# Defines barestm_target_image()
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/target.cmake)
 
 add_subdirectory(drivers)
@@ -142,7 +142,6 @@ add_test(NAME integration_artifacts
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
 
-
-# Optional host targets (flash_all / erase / size) not part of the
+# Optional host targets (flash_all / erase / size / rtt) not part of the
 # compile/link/test graph.
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/jlink.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/dev_targets.cmake)

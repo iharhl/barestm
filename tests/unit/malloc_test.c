@@ -20,13 +20,12 @@
  */
 
 #define MALLOC_HOST_HEAP_USABLE 1024U
-#define MALLOC_HOST_RAM_SIZE    (MALLOC_HOST_HEAP_USABLE + STACK_MARGIN)
 
-static uint8_t host_ram[MALLOC_HOST_RAM_SIZE] __attribute__((aligned(8)));
+static uint8_t host_ram[MALLOC_HOST_HEAP_USABLE] __attribute__((aligned(8)));
 void malloc_host_reset(void);
 
 #define MALLOC_HEAP_START (host_ram)
-#define MALLOC_HEAP_END   (host_ram + MALLOC_HOST_RAM_SIZE)
+#define MALLOC_HEAP_END   (host_ram + MALLOC_HOST_HEAP_USABLE)
 
 /* Darwin string.h turns memcpy/memset into macros; drop them so mem.h
    (pulled in by malloc.c) can declare the libc symbols. */

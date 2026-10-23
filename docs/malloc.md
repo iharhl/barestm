@@ -26,16 +26,13 @@ RAM layout (simplified):
                                          _sheap              _estack
 ```
 
-- `_sheap` is defined in [`sections.ld`](../core/linker/sections.ld)
-  after `.noinit`.
 - `_estack` is the top of RAM (initial MSP).
-- The allocator treats the usable heap as
-  `[_sheap, _estack - STACK_MARGIN)`.
-- Default margin is **256 bytes** (`STACK_MARGIN`, shared with linker `_stack_margin`).
-- At link time, [`sections.ld`](../core/linker/sections.ld) asserts
-  `_sheap + _stack_margin <= _estack`, rejecting static RAM usage that leaves
-  less than the reserved stack margin. This does not check actual stack usage
-  or guarantee any usable heap space.
+- The heap is `[_sheap, _eheap)`. [`sections.ld`](../core/linker/sections.ld)
+  places `_sheap` after `.noinit` and sets `_eheap = _estack - _stack_margin`
+  (`STACK_MARGIN`, default **256 bytes**).
+- At link time, `sections.ld` asserts `_sheap <= _eheap`, rejecting static RAM
+  usage that leaves less than the reserved stack margin. This does not check
+  actual stack usage or guarantee any usable heap space.
 - There is **no** hardware stack/heap collision check at runtime. If the
   stack outgrows the reserved margin, it can corrupt the heap undetected.
 

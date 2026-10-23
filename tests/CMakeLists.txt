@@ -218,10 +218,7 @@ target_include_directories(malloc_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${CORE_DIR}
 )
-target_compile_definitions(malloc_test PRIVATE
-    MALLOC_HOST_TEST
-    STACK_MARGIN=64U
-)
+target_compile_definitions(malloc_test PRIVATE MALLOC_HOST_TEST)
 target_compile_options(malloc_test PRIVATE
     ${TEST_WARNINGS}
     ${TEST_SANITIZERS}

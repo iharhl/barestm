@@ -122,7 +122,7 @@ when using padding or a CRC footer.
 
 Handoff images (`barestm::firmware`) **require** `FOOTER`. Without the CRC
 footer the bootloader will not jump. `barestm_target_image` fails configure
-if that target is linked without `FOOTER`. Direct-reset
+if that target is linked, directly or through another target, without `FOOTER`. Direct-reset
 (`barestm::firmware_direct`) does not use a footer.
 
 Footer packaging uses the package's uv environment, including when fetched.
@@ -153,7 +153,7 @@ FetchContent / `add_subdirectory` does **not** build the bootloader unless:
 set(BARESTM_BUILD_BOOTLOADER ON CACHE BOOL "")
 ```
 
-That creates the `bootloader` executable (via `barestm_add_bootloader()`).
+That creates the `bootloader` executable ([`bootloader/CMakeLists.txt`](../bootloader/CMakeLists.txt)).
 Handoff firmware at `0x08001000` is only useful with **this** 4 KB image at
 `0x08000000`.
 
@@ -229,7 +229,7 @@ Use separate build directories to retain multiple configurations.
 | `CONSOLE_BAUD_RATE` | 115200 | USART1 console baud rate (crash dump, `log_usart`, IAP); BRR is precomputed from `SYSTEM_CORE_CLOCK_HZ` |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `CRASH_DUMP_UART_POLL_LIMIT` | 100000 | Per-wait UART poll budget for crash-dump output |
-| `STACK_MARGIN` | 256 | Bytes below `_estack` for MSP (linker `_stack_margin`); heap ends at the same gap ([malloc.md](malloc.md), [rtos.md](rtos.md)) |
+| `STACK_MARGIN` | 256 | Bytes below `_estack` reserved for MSP; the heap ends there (`_eheap`, [malloc.md](malloc.md)) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `RTOS_WDG_ENABLED` | OFF | Optional per-task software watchdog |
 | `BL_IAP_ENABLED` | OFF | UART firmware update |
