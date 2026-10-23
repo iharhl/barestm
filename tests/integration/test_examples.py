@@ -30,9 +30,9 @@ def test_example_image(
     assert hexmap.addresses()
     assert all(base <= address < base + len(raw) for address in hexmap.addresses())
     assert not artifacts.mismatches(hexmap, raw, base)
-    # Then validate reset/IRQ entries and the reserved crash-dump RAM and handlers.
+    # Then validate reset/IRQ entries, the reserved boot-data RAM, and handlers.
     artifacts.assert_complete_vector_table(hexmap, base, base + len(raw), target_name)
-    artifacts.assert_dump_reserved(linkmap)
+    artifacts.assert_bootdata_reserved(linkmap)
     artifacts.assert_crash_dump_entry_linked(linkmap)
     assert artifacts.mem_region(linkmap, "FLASH") == (base, length)
 
@@ -41,10 +41,10 @@ def test_example_image(
 REQUIRED_SYMBOLS = {
     "direct_fw": ("application_started",),
     "malloc": ("malloc", "calloc", "realloc", "free"),
-    "custom_fw": ("usart_write_str", "usart_write_hex32"),
+    "custom_fw": ("usart_console_init", "usart_write_str", "usart_write_hex32"),
     "rtos_preempt": ("rtos_init", "rtos_start", "isr_pendsv", "isr_systick", "isr_exti0_1"),
     "log_rtt": ("_SEGGER_RTT", "rtt_write_str", "__aeabi_uidiv"),
-    "handoff": ("application_started",),
+    "handoff": ("application_started", "usart_console_init"),
     "crc": ("crc_calculate", "rcc_enable_crc_clock", "crc_status"),
 }
 
@@ -57,8 +57,8 @@ def test_example_retains_features(
     # The watchdog directory has two targets, each using a different driver prefix.
     if example_name == "watchdog":
         prefix = target_name.removesuffix("_fw")
-        symbols = (f"{prefix}_start", f"{prefix}_feed", "crash_dump_reset_cause")
-        # EWI default: strong WWDG handler plus the weak capture callback.
+        symbols = (f"{prefix}_start", f"{prefix}_feed", "bootdata_reset_cause")
+        # EWI: strong WWDG handler that feeds, calls the hook, then captures.
         if prefix == "wwdg":
             symbols += ("wwdg_ewi_cb",)
             defaults = set(artifacts.linked_symbol_addrs(linkmap, "isr_default"))
@@ -155,11 +155,11 @@ def test_handoff_packaging(
         bl_hex, FLASH_BASE, FLASH_BASE + len(bootloader), "bootloader"
     )
     bl_map = (bl_dir / "bootloader.map").read_text()
-    artifacts.assert_dump_reserved(bl_map)
+    artifacts.assert_bootdata_reserved(bl_map)
     artifacts.assert_crash_dump_entry_linked(bl_map)
     # IAP requires both the firmware trigger and bootloader update listener.
     if request.config.getoption("--expect-iap"):
         fw_map = (example_build_dir / f"{target_name}.map").read_text()
-        assert artifacts.linked_symbol_addrs(fw_map, "crash_dump_request_iap")
+        assert artifacts.linked_symbol_addrs(fw_map, "bootdata_iap_enter")
         assert artifacts.linked_symbol_addrs(fw_map, "request_update")
         assert artifacts.linked_symbol_addrs(bl_map, "iap_listen")

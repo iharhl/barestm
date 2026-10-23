@@ -38,10 +38,10 @@ static const struct {
     { "msp=", CRASH_DUMP_WORD(msp) },
     { "psp=", CRASH_DUMP_WORD(psp) },
     { "icsr=", CRASH_DUMP_WORD(icsr) },
-    { "reset=", CRASH_DUMP_WORD(reset_cause) },
 };
 
-int crash_dump_uart_report(const volatile crash_dump_t *dump)
+int crash_dump_uart_report(const volatile crash_dump_t *dump,
+                           uint32_t reset_cause)
 {
     /* Treat the struct as an array of words for indexed access. */
     const volatile uint32_t *words = (const volatile uint32_t *)dump;
@@ -50,20 +50,27 @@ int crash_dump_uart_report(const volatile crash_dump_t *dump)
         return 0;
     }
 
-    if (!usart_write_str("CRASH\r\n", STARTUP_USART_POLL_LIMIT)) {
+    if (!usart_write_str("CRASH\r\n", CRASH_DUMP_UART_POLL_LIMIT)) {
         return 0;
     }
 
     for (unsigned i = 0U; i < sizeof(crash_fields) / sizeof(crash_fields[0]);
          i++) {
-        if (!usart_write_str(crash_fields[i].label, STARTUP_USART_POLL_LIMIT) ||
+        if (!usart_write_str(crash_fields[i].label,
+                             CRASH_DUMP_UART_POLL_LIMIT) ||
             !usart_write_hex32(words[crash_fields[i].word],
-                               STARTUP_USART_POLL_LIMIT) ||
-            !usart_write_str("\r\n", STARTUP_USART_POLL_LIMIT)) {
+                               CRASH_DUMP_UART_POLL_LIMIT) ||
+            !usart_write_str("\r\n", CRASH_DUMP_UART_POLL_LIMIT)) {
             return 0; /* Abort if any UART transfer times out. */
         }
     }
 
+    if (!usart_write_str("reset=", CRASH_DUMP_UART_POLL_LIMIT) ||
+        !usart_write_hex32(reset_cause, CRASH_DUMP_UART_POLL_LIMIT) ||
+        !usart_write_str("\r\n", CRASH_DUMP_UART_POLL_LIMIT)) {
+        return 0;
+    }
+
     /* Ensure final UART bytes clear the HW transmission buffer. */
-    return usart_flush(STARTUP_USART_POLL_LIMIT);
+    return usart_flush(CRASH_DUMP_UART_POLL_LIMIT);
 }

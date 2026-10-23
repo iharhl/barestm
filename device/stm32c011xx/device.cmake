@@ -2,7 +2,8 @@
 # STM32C011xx device pack
 #
 # Included from the package root after STM32_DEVICE is validated.
-# Sets CPU flags, memory sizes, J-Link identity, and barestm::compile_options.
+# Sets CPU flags, memory sizes, J-Link identity, barestm::compile_options, and
+# barestm::device (this pack's headers plus its CPU-core layer).
 # ------------------------------------------------------------------------------
 
 set(STM32_DEVICE_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL
@@ -18,7 +19,7 @@ set(STM32_FW_BASE "0x08001000" CACHE INTERNAL "Handoff firmware ORIGIN")
 set(STM32_FLASH_SIZE 32768 CACHE INTERNAL "Flash size in bytes")
 set(STM32_RAM_SIZE 6144 CACHE INTERNAL "SRAM size in bytes")
 set(STM32_BL_SIZE 4096 CACHE INTERNAL "Bootloader size bytes")
-set(STM32_DUMP_RESERVE 128 CACHE INTERNAL "SRAM crash-dump size in bytes")
+set(STM32_BOOTDATA_SIZE 128 CACHE INTERNAL "SRAM boot-data region size in bytes")
 
 # Reset HSISYS (HSI48 / HSIDIV=4 -> 12 MHz). Override via cache before
 # FetchContent / add_subdirectory. USART BRR, IAP SysTick, and any
@@ -56,3 +57,14 @@ target_link_libraries(barestm_compile_options INTERFACE
     -mthumb
     gcc
 )
+
+# CPU-core layer for this part.
+include(${CMAKE_CURRENT_LIST_DIR}/../arch/armv6m/arch.cmake)
+
+add_library(barestm_device INTERFACE)
+add_library(barestm::device ALIAS barestm_device)
+target_include_directories(barestm_device INTERFACE
+    ${STM32_DEVICE_DIR}
+    ${STM32_ARCH_DIR}
+)
+target_link_libraries(barestm_device INTERFACE barestm::compile_options)

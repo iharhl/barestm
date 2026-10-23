@@ -33,6 +33,7 @@ add_executable(handoff_fw main.c)
 
 target_link_libraries(handoff_fw PRIVATE
     barestm::firmware
+    barestm::drivers
 )
 
 barestm_target_image(handoff_fw FOOTER)

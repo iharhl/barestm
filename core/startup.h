@@ -22,14 +22,4 @@ typedef union {
  */
 extern const ivt_entry_t __isr_vector[STM32_VECTOR_COUNT];
 
-/*
- * isr_reset brings USART1 up before the C runtime when something needs it that
- * early: fault-time crash dumps (any startup consumer, including a fault during
- * runtime_init), debug logs, or the bootloader's UART update path.
- */
-#if defined(CRASH_DUMP_UART_ENABLED) || defined(LOG_USART_ENABLED) || \
-    defined(BL_IAP_ENABLED)
-#define STARTUP_USART_EARLY_INIT
-#endif
-
 #endif /* STARTUP_H */

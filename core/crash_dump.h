@@ -1,70 +1,62 @@
 #ifndef CRASH_DUMP_H
 #define CRASH_DUMP_H
 
-#include <stddef.h>
-#include <stdint.h>
-
-#include "compiler.h"
-#include "layout.h"
-
 /*
- * Crash-capture record: one fixed 128-byte record at the bottom of SRAM.
+ * Crash-capture record. It lives in the retained boot-data region at the
+ * bottom of SRAM (bootdata.h), so it survives the reset that follows.
+ *
+ * The constants below are shared with the entry asm (device/arch/<arch>/exc_entry.S);
+ * everything C-only is behind __ASSEMBLER__.
  */
 
-#define CRASH_DUMP_FRAME_SIZE          32U
-#define CRASH_DUMP_CPU_WORDS           10U /* r4-r11, msp, psp */
+/* Basic exception frame stacked by the CPU: r0-r3, r12, lr, pc, xpsr. */
+#define CRASH_DUMP_FRAME_SIZE    32U
+
+/*
+ * Dedicated stack for the naked entry path. The capture runs here instead
+ * of on the faulting stack, so it can never overwrite the frame it copies.
+ * Covers the capture, the optional UART report and the halt.
+ */
+#define CRASH_STACK_SIZE         256U
 
 /* Integer offsets for the naked entry path. */
-#define CRASH_DUMP_OFFSET_FAULT_TYPE   8
-#define CRASH_DUMP_OFFSET_EXC_RETURN   12
-#define CRASH_DUMP_OFFSET_FAULT_SP     16
-#define CRASH_DUMP_OFFSET_FRAME        20
-#define CRASH_DUMP_OFFSET_FRAME_STATUS 52
-#define CRASH_DUMP_OFFSET_CALLEE       80
-#define CRASH_DUMP_OFFSET_MSP          112
-#define CRASH_DUMP_OFFSET_PSP          116
+#define CRASH_DUMP_OFFSET_CALLEE 76
+#define CRASH_DUMP_OFFSET_MSP    108
+#define CRASH_DUMP_OFFSET_PSP    112
 
 /* 0x31504D44 = ASCII "DMP1" as a little-endian. */
-#define CRASH_DUMP_MAGIC               0x31504D44U
-
-/* 0x31504149 = ASCII "IAP1" as a little-endian (sticky IAP request). */
-#define IAP_REQUEST_MAGIC              0x31504149U
+#define CRASH_DUMP_MAGIC         0x31504D44U
 
 /*
  * fault_type values written by the capture entry points.
- * Exception-sourced faults carry the CPU exception number.
- * Software-detected crashes start at CRASH_FAULT_SW_BASE.
- * 0 = none.
+ *
+ * Below (<) CRASH_FAULT_SW_BASE: the CPU exception number (IPSR, 9 bits).
+ * isr_default and checked ISRs (exc_isr.h) record IPSR, so an IRQ crash
+ * is CRASH_FAULT_IRQ_BASE + IRQn.
+ * From CRASH_FAULT_SW_BASE: software-detected crashes.
  */
-typedef enum {
-    CRASH_FAULT_NONE      = 0,
-    CRASH_FAULT_NMI       = 2,
-    CRASH_FAULT_HARDFAULT = 3,
-    CRASH_FAULT_WWDG_EWI  = 16,
-    CRASH_FAULT_SW_BASE   = 0x100,
-    CRASH_FAULT_WDG       = CRASH_FAULT_SW_BASE,
-} crash_fault_t;
-
-/*
- * Portable reset-cause bits, recorded once per hardware reset.
- * Several bits can be set together.
- * NRST is bidirectional on STM32: internal resets (SW, IWDG, WWDG, LPWR)
- * also pulse the pin, which sets PIN as well. Only PIN with no other cause
- * means an external reset (button or debugger). Exception: with the
- * NRST_MODE option byte set to input-only or GPIO, no pulse is driven.
- */
-#define RESET_CAUSE_POR  (1U << 0) /* power-on / power-down (SRAM lost) */
-#define RESET_CAUSE_BOR  (1U << 1) /* brownout */
-#define RESET_CAUSE_PIN  (1U << 2) /* NRST pin */
-#define RESET_CAUSE_SW   (1U << 3) /* system_reset() / SYSRESETREQ */
-#define RESET_CAUSE_IWDG (1U << 4) /* independent watchdog timeout */
-#define RESET_CAUSE_WWDG (1U << 5) /* window watchdog timeout or early feed */
-#define RESET_CAUSE_LPWR (1U << 6) /* illegal low-power mode entry */
-#define RESET_CAUSE_OBL  (1U << 7) /* option-byte loader */
+#define CRASH_FAULT_NONE         0U
+#define CRASH_FAULT_NMI          2U
+#define CRASH_FAULT_HARDFAULT    3U
+/* Exception number of IRQ 0 on ARMv6-M/v7-M/v8-M. */
+#define CRASH_FAULT_IRQ_BASE     16U
+/* Fault number for custom software faults. */
+#define CRASH_FAULT_SW_BASE      0x200U
+/* aux = task TCB */
+#define CRASH_FAULT_RTOS_WDG     (CRASH_FAULT_SW_BASE + 0U)
+/* aux = caller PC */
+#define CRASH_FAULT_PANIC        (CRASH_FAULT_SW_BASE + 1U)
 
 /* Values in the spare frame-status word. */
 #define CRASH_DUMP_FRAME_INVALID 0U
 #define CRASH_DUMP_FRAME_VALID   1U
+
+#ifndef __ASSEMBLER__
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "compiler.h"
 
 typedef struct {
     uint32_t magic;        /* validity/commit marker            */
@@ -74,65 +66,69 @@ typedef struct {
     uint32_t fault_sp;     /* stacked frame base                */
     uint32_t frame[8];     /* r0,r1,r2,r3,r12,lr,pc,xpsr        */
     uint32_t frame_status; /* CRASH_DUMP_FRAME_*                */
-    uint32_t iap_request;  /* IAP_REQUEST_MAGIC or 0            */
-    uint32_t aux;          /* 0, or TCB on RTOS watchdog expiry */
+    uint32_t aux;          /* additional context, else 0        */
     uint32_t cfsr;         /* v7-M/v8-M Mainline CFSR; else 0   */
     uint32_t hfsr;         /* v7-M/v8-M Mainline HFSR; else 0   */
-    uint32_t mmfar;        /* v7-M/v8-M Mainline MMFAR; else 0  */
-    uint32_t bfar;         /* v7-M/v8-M Mainline BFAR; else 0   */
+    uint32_t mmfar;        /* Mainline MMFAR, if MMARVALID      */
+    uint32_t bfar;         /* Mainline BFAR, if BFARVALID       */
     uint32_t callee[8];    /* r4-r11 at fault entry             */
     uint32_t msp;          /* MSP before safe-stack switch      */
     uint32_t psp;          /* PSP at fault entry                */
     uint32_t icsr;         /* SCB ICSR                          */
-    uint32_t reset_cause;  /* RESET_CAUSE_* of the last reset   */
 } crash_dump_t;
 
-_Static_assert(sizeof(crash_dump_t) == CRASH_DUMP_SIZE,
-               "crash_dump_t must occupy the complete reserved region");
-_Static_assert(offsetof(crash_dump_t, fault_type) ==
-                   CRASH_DUMP_OFFSET_FAULT_TYPE,
-               "fault_type offset must match crash entry assembly");
-_Static_assert(offsetof(crash_dump_t, exc_return) ==
-                   CRASH_DUMP_OFFSET_EXC_RETURN,
-               "exc_return offset must match crash entry assembly");
-_Static_assert(offsetof(crash_dump_t, fault_sp) == CRASH_DUMP_OFFSET_FAULT_SP,
-               "fault_sp offset must match crash entry assembly");
-_Static_assert(offsetof(crash_dump_t, frame) == CRASH_DUMP_OFFSET_FRAME,
-               "frame offset must match crash entry assembly");
-_Static_assert(offsetof(crash_dump_t, frame_status) ==
-                   CRASH_DUMP_OFFSET_FRAME_STATUS,
-               "frame_status offset must match crash entry assembly");
+_Static_assert(sizeof(crash_dump_t) == 30U * sizeof(uint32_t),
+               "crash_dump_t must be 30 words");
 _Static_assert(offsetof(crash_dump_t, callee) == CRASH_DUMP_OFFSET_CALLEE,
                "callee offset must match crash entry assembly");
 _Static_assert(offsetof(crash_dump_t, msp) == CRASH_DUMP_OFFSET_MSP,
                "msp offset must match crash entry assembly");
 _Static_assert(offsetof(crash_dump_t, psp) == CRASH_DUMP_OFFSET_PSP,
                "psp offset must match crash entry assembly");
+_Static_assert((CRASH_STACK_SIZE % 8U) == 0U,
+               "crash stack must keep 8-byte alignment");
 
 /*
- * Record a crash from ordinary code, then halt/reset.
- * Use for software-detected failures (e.g. RTOS watchdog expiry, failed
- * invariants) where the caller still runs on a healthy stack.
- * frame and cpu are optional (0 if not available).
- * Not suitable from a real fault handler, use the fault-entry path instead.
+ * Naked capture entry (exc_entry.S) shared by the fault handlers,
+ * isr_default, checked ISRs (exc_isr.h), system_panic() and
+ * crash_dump_capture().
+ *
+ * Stores r4-r11, MSP and PSP as they are on entry, switches to
+ * crash_dump_stack, then continues in crash_dump_finish().
+ *
+ * frame: stacked exception frame (0 if not available).
  */
-void crash_dump_capture(const uint32_t *frame,
-                        uint32_t exc_return,
-                        uint32_t fault_type,
-                        uint32_t aux,
-                        const uint32_t *cpu) ATTR_NORETURN;
+void crash_dump_save(const uint32_t *frame,
+                     uint32_t exc_return,
+                     uint32_t fault_type,
+                     uint32_t aux) ATTR_NORETURN;
 
 /*
- * Internal: final commit step shared by crash_dump_capture() and the
- * HardFault/NMI entry path. Not for application use.
- * Assumes the frame and register fields of the dump are already filled in.
- * Otherwise stale data from a previous dump would be committed as valid.
+ * Record a software-detected crash, then halt.
+ * For failures found by code (e.g. RTOS watchdog expiry), from thread or
+ * handler mode. Records the caller's r4-r11, MSP and PSP; no stacked frame.
  */
-void crash_dump_capture_staged(uint32_t exc_return,
-                               uint32_t fault_type,
-                               uint32_t aux) ATTR_NORETURN;
+static ATTR_INLINE ATTR_NORETURN void crash_dump_capture(uint32_t fault_type,
+                                                         uint32_t aux)
+{
+    crash_dump_save(0, 0U, fault_type, aux);
+}
 
-/* Committed dump is present at CRASH_DUMP_BASE. */
+/*
+ * Internal: C half of crash_dump_save(), running on crash_dump_stack with
+ * r4-r11, MSP and PSP already in the record. Validates and copies the
+ * stacked frame, reads the SCB fault state, commits the record, then
+ * reports over UART (optional) and halts.
+ */
+void crash_dump_finish(const uint32_t *frame,
+                       uint32_t exc_return,
+                       uint32_t fault_type,
+                       uint32_t aux) ATTR_NORETURN;
+
+/* Internal: the stack crash_dump_save() switches to. */
+extern uint64_t crash_dump_stack[CRASH_STACK_SIZE / sizeof(uint64_t)];
+
+/* A committed crash record is present. */
 int crash_dump_present(void);
 
 /*
@@ -141,34 +137,16 @@ int crash_dump_present(void);
  */
 void crash_dump_clear(void);
 
-/*
- * Bootloader check: the application asked for IAP before resetting.
- * Independent of crash dump validity.
- */
-int crash_dump_iap_requested(void);
-
-/*
- * Bootloader consumes the request once acted on, so the next reset
- * boots normally instead of re-entering IAP.
- */
-void crash_dump_clear_iap_request(void);
-
-/* Reqeust IAP and reset the system. */
-void crash_dump_request_iap(void) ATTR_NORETURN;
-
-/*
- * Call before the C runtime. If the device reports reset flags, store
- * them in crash dump region and clear them. Also invalidates the dump
- * and IAP request after power-on reset as SRAM is undefined.
- */
-void crash_dump_record_reset_cause(void);
-
-/* RESET_CAUSE_* bits of the last hardware reset. */
-uint32_t crash_dump_reset_cause(void);
-
 #ifdef CRASH_DUMP_UART_ENABLED
-/* Transmit one complete record over UART. */
-int crash_dump_uart_report(const volatile crash_dump_t *dump);
+/*
+ * Transmit one complete record, plus the reset cause, on the console the
+ * image started. Without a running console the first write times out and
+ * this returns 0, so the record stays in boot data for the bootloader.
+ */
+int crash_dump_uart_report(const volatile crash_dump_t *dump,
+                           uint32_t reset_cause);
 #endif
+
+#endif /* __ASSEMBLER__ */
 
 #endif /* CRASH_DUMP_H */

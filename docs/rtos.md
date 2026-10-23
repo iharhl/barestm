@@ -1,8 +1,8 @@
 # Preemptive RTOS
 
 Optional kernel in [`rtos/`](../rtos/). Link `barestm::rtos_preempt`. Skip
-it and the weak `isr_pendsv` / `isr_systick` halt aliases in
-`core/startup.c` stay as they are.
+it and the weak `isr_pendsv` / `isr_systick` aliases of `isr_default` in the
+device vector table stay as they are.
 
 This file is the how and the why. What v1 does, how to call it, and
 which shapes we looked at and dropped.
@@ -230,7 +230,7 @@ flowchart TB
     msp["_estack MSP: kernel, ISRs, PendSV"]
     stacks[task stacks in .bss on PSP]
     globals[".data .bss .noinit"]
-    dump[128 B crash dump at SRAM base]
+    dump[128 B boot data at SRAM base]
   end
   msp --> stacks --> globals --> dump
 ```
@@ -268,7 +268,7 @@ A TCB is initialized `READY`, already on a FIFO. Only one task is
 
 Delay, yield, sem take/give, and mutex lock/unlock require the caller
 to be `RUNNING`. A second blocking call without a switch also
-`system_halt()`s so the same TCB is not enqueued twice.
+halts so the same TCB is not enqueued twice.
 
 ```mermaid
 stateDiagram-v2
@@ -398,7 +398,7 @@ holder. They must not take the mutex.
 
 Lock with a base priority more urgent than the ceiling, lock by the
 owner again, unlock by a stranger, or lock of a mutex that already has
-an owner, calls `system_halt()`. Nested lock of a free mutex is fine.
+an owner, halts. Nested lock of a free mutex is fine.
 
 A critical section is lock, compute, unlock. If you `rtos_delay` while
 holding, you still own the mutex and you are asleep. Everyone else who
@@ -518,10 +518,11 @@ the existing task scan, before the current-task sleep exclusion and before
 that task's wait timeout.
 
 Expiry calls `rtos_wdg_expired_cb(const rtos_tcb_t *tcb)` immediately from
-SysTick with normal interrupts masked. Its weak default captures
-`CRASH_FAULT_WDG`, stores the offending TCB address in the crash record's
-`aux`, and halts/resets. It does not capture a
-register frame. An application override must not return, block or call
+SysTick with normal interrupts masked. Its weak default calls
+`crash_dump_capture(CRASH_FAULT_RTOS_WDG, tcb)`: the record holds the offending
+TCB address in `aux` and the SysTick-context registers, with PSP at the
+interrupted task's stack, but no stacked frame. It then halts.
+An application override must not return, block or call
 task-only APIs; keep it bounded. For example, an override can store the
 TCB in `.noinit` and call `system_reset()`:
 
@@ -562,7 +563,8 @@ This is tick-based detection, not a sub-tick timing guarantee.
 
 ## When the kernel halts
 
-`system_halt()` is the reaction to a broken contract.
+A broken contract calls `system_panic()`: it records a crash with
+`CRASH_FAULT_PANIC` and the address of the failed check in `aux`, then halts.
 
 Initialize with a null table, zero entries, or more than 255 entries.
 A null TCB, function, or stack; stack smaller than 72 B, not 8-byte aligned,

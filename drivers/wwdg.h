@@ -16,6 +16,10 @@ typedef enum {
 
 #define WWDG_COUNTER_MIN 0x40U
 #define WWDG_COUNTER_MAX 0x7FU
+/* Reload the EWI handler writes before wwdg_ewi_cb(). */
+#define WWDG_EWI_FEED    0x50U
+/* aux of an early-warning crash record. */
+#define WWDG_CRASH_EWI   1U
 
 /*
  * Start the window watchdog using the APB peripheral clock (PCLK).
@@ -33,7 +37,7 @@ typedef enum {
  *         window >= reload disables the "too early" limit.
  * ewi: 0 disables, 1 enables the early wakeup interrupt (EWI) at counter
  *         0x40, one tick before reset, and enables WWDG_IRQn in the NVIC.
- *         The interrupt calls wwdg_ewi_cb().
+ *         The driver's WWDG interrupt handler calls wwdg_ewi_cb().
  *
  * Counter tick [sec] = 4096 * divider / PCLK_Hz. Measured from start/feed:
  *   earliest feed     = (reload - window) ticks (0 if window >= reload),
@@ -63,19 +67,37 @@ int wwdg_ewi_pending(void);
 void wwdg_clear_ewi(void);
 
 /*
- * Called from the WWDG interrupt when ewi is enabled.
+ * Optional hook, called from the WWDG interrupt when ewi is enabled.
  *
- * The weak default feeds once, records the crash, then resets/halts.
- * Define a strong wwdg_ewi_cb() to replace it.
+ * Before the call the driver's handler clears the EWI flag and feeds once,
+ * so the hook and a crash capture get (WWDG_EWI_FEED - 0x3F) ticks before
+ * reset.
  *
- * No need to clear the EWI flag as WWDG ISR clears it. The WWDG resets one
- * tick after EWI - override should either contain an atomic / very fast
- * routine or the user might need to feed before manually resetting.
+ * The driver defines isr_wwdg, so an application cannot also define it.
+ * Instead, define a strong wwdg_ewi_cb().
  *
- * EWI cannot fire while PRIMASK is set or a same/higher priority handler
- * is stuck; the WWDG then resets without a dump.
+ * Return 0 to treat the early warning as a crash. The handler records a
+ * crash dump and halts the CPU until the WWDG resets the MCU. Peripherals
+ * keep their last state while the CPU is halted, so switch off actuators
+ * here before returning. The weak default returns 0.
+ *
+ * Return nonzero to ignore the warning and resume the interrupted code,
+ * which must then keep feeding as usual. Only resume when
+ * window >= WWDG_EWI_FEED. The handler's feed restarts the counter at
+ * WWDG_EWI_FEED. With a lower window, the counter starts above it, so the
+ * next regular feed can come too early and reset the MCU.
+ *
+ * EWI cannot fire while PRIMASK is set or a same/higher priority handler is
+ * stuck; the WWDG then resets without a dump.
  */
-void wwdg_ewi_cb(const uint32_t *frame, uint32_t exc_return);
+int wwdg_ewi_cb(void);
+
+/*
+ * Internal: body of the driver's isr_wwdg. Clears EWIF, feeds once with
+ * WWDG_EWI_FEED, then calls wwdg_ewi_cb(). Returns 0 to resume, or
+ * WWDG_CRASH_EWI to record a crash. Not for application use.
+ */
+uint32_t wwdg_ewi_service(void);
 
 /* Set watchdog behavior on debugger halt: nonzero pauses, zero keeps running. */
 void wwdg_debug_freeze(int freeze);

@@ -1,4 +1,5 @@
 /* WWDG: finish a periodic job inside the feed window, then feed. */
+#include "bootdata.h"
 #include "crash_dump.h"
 #include "wwdg.h"
 #include "system.h"
@@ -6,9 +7,9 @@
 
 /* Inspect these in the debugger; set stall_work to 1 to simulate a stuck job.
  * The EWI then captures the stuck PC and halts, and the WWDG resets the MCU:
- * after reboot crashed is 1, the dump's fault_type is CRASH_FAULT_WWDG_EWI,
- * and reset_cause has RESET_CAUSE_WWDG set (RESET_CAUSE_SW with
- * RESET_ON_CRASH). */
+ * after reboot crashed is 1, the dump's fault_type is the WWDG exception
+ * (CRASH_FAULT_IRQ_BASE + WWDG_IRQn) with aux WWDG_CRASH_EWI,
+ * and reset_cause has RESET_CAUSE_WWDG set. */
 static volatile uint32_t reset_cause;
 static volatile uint32_t crashed;
 static volatile uint32_t completed_work;
@@ -16,7 +17,7 @@ static volatile uint32_t stall_work;
 
 int main(void)
 {
-    reset_cause = crash_dump_reset_cause();
+    reset_cause = bootdata_reset_cause();
     crashed     = (uint32_t)crash_dump_present();
     crash_dump_clear();
     /* At 12 MHz PCLK, divider 8 gives 2.73 ms per counter tick.

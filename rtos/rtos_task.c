@@ -16,7 +16,7 @@ static uint32_t s_idle_stack[32] ATTR_ALIGNED(8);
 /* Task functions must not return. The initial PSP frame's LR points here. */
 void rtos_task_exit(void)
 {
-    system_halt();
+    system_panic();
 }
 
 static void idle_fn(void *arg)
@@ -95,7 +95,7 @@ void rtos_init(const rtos_task_config_t *tasks, size_t count)
 {
     if (tasks == 0 || count == 0U || count > UINT8_MAX ||
         rtos_initialized() != 0U || rtos_port_in_isr() != 0U) {
-        system_halt();
+        system_panic();
         return;
     }
     /* Validate the whole table before mutating any TCB or ready queue. */
@@ -104,12 +104,12 @@ void rtos_init(const rtos_task_config_t *tasks, size_t count)
         if (task->prio > RTOS_PRIO_USER_LOWEST ||
             task_config_ok(task->tcb, task->fn, task->stack,
                            task->stack_bytes) == 0U) {
-            system_halt();
+            system_panic();
             return;
         }
         for (size_t j = 0U; j < i; j++) {
             if (tasks[j].tcb == task->tcb) {
-                system_halt();
+                system_panic();
                 return;
             }
         }
@@ -126,7 +126,7 @@ void rtos_start(void)
 {
     if (rtos_initialized() == 0U || g_rtos_current != 0 ||
         rtos_port_in_isr() != 0U) {
-        system_halt();
+        system_panic();
     }
     /*
      * Hold IRQs until SysTick and the first PendSV are armed. This lock is
@@ -149,7 +149,7 @@ void rtos_delay(uint32_t ticks)
     rtos_require_running_task();
     /* Delay FOREVER: task has no wake path. */
     if (ticks == RTOS_WAIT_FOREVER) {
-        system_halt();
+        system_panic();
     }
     rtos_require_can_block(key);
     if (ticks == 0U) {

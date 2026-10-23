@@ -4,8 +4,8 @@
 #include <stdint.h>
 
 /*
- * Opt-in debug logging over the linked backend: USART1 (PA0/PA1, 115200 8N1)
- * or SEGGER RTT channel 0.
+ * Opt-in debug logging over the linked backend: USART1 or
+ * SEGGER RTT channel 0.
  *
  * Link barestm::log_usart or barestm::log_rtt to enable: it defines the
  * matching BARESTM_LOG_BACKEND_* flag.

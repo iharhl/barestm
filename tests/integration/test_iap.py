@@ -54,7 +54,13 @@ def test_iap_constants_match_c() -> None:
     """
     c_values = print_constants(
         HELPER_SRC,
-        [REPO_ROOT / "bootloader", REPO_ROOT / "core", REPO_ROOT / "device" / "stm32c011xx"],
+        [
+            REPO_ROOT / "bootloader",
+            REPO_ROOT / "core",
+            REPO_ROOT / "device" / "stm32c011xx",
+            # Host stand-ins for the arch headers (cpu.h).
+            REPO_ROOT / "tests" / "unit" / "stubs",
+        ],
     )
     assert c_values["IAP_ACK"] == iap.ACK[0]
     assert c_values["IAP_NAK"] == iap.NAK[0]

@@ -9,5 +9,6 @@
 
 void system_halt(void) ATTR_NORETURN;
 void system_reset(void) ATTR_NORETURN;
+void system_panic(void) ATTR_NORETURN;
 
 #endif /* SYSTEM_H */

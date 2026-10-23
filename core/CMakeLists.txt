@@ -12,30 +12,26 @@
 #   barestm::log_usart       - opt-in debug logging over USART1
 #   barestm::log_rtt         - opt-in debug logging over SEGGER RTT
 #
-# Optional UART crash-dump diagnostics (set before FetchContent /
-# add_subdirectory of this package):
-#   CRASH_DUMP_UART_ENABLED
-#   RESET_ON_CRASH (reset instead of halt after a capture)
-#   STARTUP_USART_BAUD_RATE / SYSTEM_CORE_CLOCK_HZ / STARTUP_USART_POLL_LIMIT
+# USART1 console and optional UART crash-dump diagnostics (set before
+# FetchContent / add_subdirectory of this package):
+#   CONSOLE_BAUD_RATE / SYSTEM_CORE_CLOCK_HZ
+#   CRASH_DUMP_UART_ENABLED / CRASH_DUMP_UART_POLL_LIMIT
 # ------------------------------------------------------------------------------
 
 set(STACK_MARGIN 256 CACHE STRING
     "Bytes reserved below _estack for MSP")
 
 # ------------------------------------------------------------------------------
-# Optional UART crash-dump diagnostics
+# USART1 console and optional UART crash-dump diagnostics
 # ------------------------------------------------------------------------------
 # Cache variables so a FetchContent consumer can opt in without editing this
-# package. Crash-dump UART causes isr_reset to initialise USART1 before
-# C runtime.
+# package.
 option(CRASH_DUMP_UART_ENABLED
-       "Transmit crash dumps immediately over USART1" OFF)
-option(RESET_ON_CRASH
-       "Reset after a crash capture instead of halting" OFF)
+       "Send crash dumps over the USART1 console at fault time" OFF)
 
-set(STARTUP_USART_BAUD_RATE 115200 CACHE STRING
-    "USART1 baud rate for the default reset clock")
-set(STARTUP_USART_POLL_LIMIT 100000 CACHE STRING
+set(CONSOLE_BAUD_RATE 115200 CACHE STRING
+    "USART1 console baud rate for the default reset clock")
+set(CRASH_DUMP_UART_POLL_LIMIT 100000 CACHE STRING
     "Per-wait polling budget for bounded UART crash output")
 
 # Clock default comes from the device pack (HSI48/4 on C011).
@@ -45,20 +41,20 @@ if(NOT DEFINED SYSTEM_CORE_CLOCK_HZ)
         "(device/${STM32_DEVICE}/device.cmake)")
 endif()
 
-if(STARTUP_USART_BAUD_RATE LESS 1 OR SYSTEM_CORE_CLOCK_HZ LESS 1 OR
-   STARTUP_USART_POLL_LIMIT LESS 1)
+if(CONSOLE_BAUD_RATE LESS 1 OR SYSTEM_CORE_CLOCK_HZ LESS 1 OR
+   CRASH_DUMP_UART_POLL_LIMIT LESS 1)
     message(FATAL_ERROR
         "USART clock, baud rate, and poll limit must be positive")
 endif()
 
 # Precompute USARTDIV at configure time so the firmware never needs a
 # software divider (especially costly under -O0 debug builds).
-math(EXPR STARTUP_USART_BRR
-     "(${SYSTEM_CORE_CLOCK_HZ} + ${STARTUP_USART_BAUD_RATE} / 2) / ${STARTUP_USART_BAUD_RATE}")
-if(STARTUP_USART_BRR LESS 1 OR STARTUP_USART_BRR GREATER 65535)
+math(EXPR CONSOLE_USART_BRR
+     "(${SYSTEM_CORE_CLOCK_HZ} + ${CONSOLE_BAUD_RATE} / 2) / ${CONSOLE_BAUD_RATE}")
+if(CONSOLE_USART_BRR LESS 1 OR CONSOLE_USART_BRR GREATER 65535)
     message(FATAL_ERROR
-        "USART BRR ${STARTUP_USART_BRR} is out of range for "
-        "${SYSTEM_CORE_CLOCK_HZ} Hz / ${STARTUP_USART_BAUD_RATE} baud")
+        "USART BRR ${CONSOLE_USART_BRR} is out of range for "
+        "${SYSTEM_CORE_CLOCK_HZ} Hz / ${CONSOLE_BAUD_RATE} baud")
 endif()
 
 # ------------------------------------------------------------------------------
@@ -69,8 +65,9 @@ add_library(barestm::startup ALIAS barestm_startup)
 
 target_sources(barestm_startup INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/startup.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/bootdata.c
     ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/crash_dump_entry.c
+    ${STM32_ARCH_DIR}/exc_entry.S
     ${CMAKE_CURRENT_SOURCE_DIR}/system.c
     ${CMAKE_CURRENT_SOURCE_DIR}/mem.c
     ${STM32_DEVICE_DIR}/vectors.c
@@ -82,14 +79,12 @@ if(CRASH_DUMP_UART_ENABLED)
 endif()
 target_include_directories(barestm_startup INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${STM32_DEVICE_DIR}
 )
-target_link_libraries(barestm_startup INTERFACE barestm::compile_options)
+target_link_libraries(barestm_startup INTERFACE barestm::device)
 target_compile_definitions(barestm_startup INTERFACE
     $<$<BOOL:${CRASH_DUMP_UART_ENABLED}>:CRASH_DUMP_UART_ENABLED>
-    $<$<BOOL:${RESET_ON_CRASH}>:RESET_ON_CRASH>
-    STARTUP_USART_BRR=${STARTUP_USART_BRR}U
-    STARTUP_USART_POLL_LIMIT=${STARTUP_USART_POLL_LIMIT}U
+    CRASH_DUMP_UART_POLL_LIMIT=${CRASH_DUMP_UART_POLL_LIMIT}U
+    CONSOLE_USART_BRR=${CONSOLE_USART_BRR}U
 )
 
 # Crash-dump UART pulls the USART driver into every startup consumer.
@@ -100,8 +95,8 @@ endif()
 # ------------------------------------------------------------------------------
 # barestm::log_usart - opt-in debug logging over USART1 (bootloader or firmware)
 # ------------------------------------------------------------------------------
-# Linking this library enables the LOG_* macros from log.h and pulls the USART
-# driver into the target.
+# Linking this library enables the LOG_* macros from log.h. They write to the
+# console that the image's main() starts.
 add_library(barestm_log_usart INTERFACE)
 add_library(barestm::log_usart ALIAS barestm_log_usart)
 
@@ -157,9 +152,8 @@ target_sources(barestm_malloc INTERFACE
 )
 target_include_directories(barestm_malloc INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${STM32_DEVICE_DIR}
 )
-target_link_libraries(barestm_malloc INTERFACE barestm::compile_options)
+target_link_libraries(barestm_malloc INTERFACE barestm::device)
 target_compile_definitions(barestm_malloc INTERFACE
     MALLOC_ENABLED
     STACK_MARGIN=${STACK_MARGIN}U

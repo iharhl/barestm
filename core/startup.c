@@ -1,19 +1,15 @@
 /*
- * Shared Cortex-M startup: C runtime, isr_reset, and core exception aliases.
+ * Shared Cortex-M startup: C runtime and isr_reset.
  *
  * Images link this object via barestm::startup (or the firmware layout
  * targets) and only need to define main() plus any IRQ handlers they
- * want to override. The device vector table lives in the selected
- * device pack (device/<part>/vectors.c).
+ * want to override. The vector table lives in the selected device pack
+ * (device/<part>/vectors.c).
  */
 
 #include "startup.h"
-#include "crash_dump.h"
+#include "bootdata.h"
 #include "system.h"
-
-#ifdef STARTUP_USART_EARLY_INIT
-#include "usart.h"
-#endif
 
 extern int main(void);
 extern uint32_t _sdata;
@@ -21,17 +17,6 @@ extern uint32_t _edata;
 extern uint32_t _sidata;
 extern uint32_t _sbss;
 extern uint32_t _ebss;
-
-ATTR_WEAK void isr_default(void)
-{
-    system_halt();
-}
-
-/* Core exceptions. NMI and HardFault are weak crash dump handlers
-   in crash_dump_entry.c */
-ATTR_WEAK ATTR_ALIAS(isr_default) void isr_svcall(void);
-ATTR_WEAK ATTR_ALIAS(isr_default) void isr_pendsv(void);
-ATTR_WEAK ATTR_ALIAS(isr_default) void isr_systick(void);
 
 /*
  * Set up the C runtime's memory after reset before main() runs:
@@ -57,16 +42,13 @@ static void runtime_init(void)
 void isr_reset(void)
 {
     irq_disable();
-    /* Uses only the reserved dump region, so it runs before the C runtime. */
-    crash_dump_record_reset_cause();
-
-#ifdef STARTUP_USART_EARLY_INIT
-    (void)usart_console_init(STARTUP_USART_BRR);
-#endif
+    /* Uses only the boot-data region, so it runs before the C runtime. */
+    bootdata_init();
 
     runtime_init();
     irq_enable();
 
+    /* main() must not return. */
     main();
-    system_halt();
+    system_panic();
 }

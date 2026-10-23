@@ -8,7 +8,7 @@
 void rtos_sem_init(rtos_sem_t *sem, uint32_t initial)
 {
     if (sem == 0) {
-        system_halt();
+        system_panic();
         return;
     }
     sem->count     = initial;
@@ -36,7 +36,7 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     uint32_t key;
 
     if (sem == 0) {
-        system_halt();
+        system_panic();
         return 0;
     }
     key = rtos_crit_enter();
@@ -67,7 +67,7 @@ void rtos_sem_give(rtos_sem_t *sem)
     uint32_t key;
 
     if (sem == 0) {
-        system_halt();
+        system_panic();
         return;
     }
     key = rtos_crit_enter();
@@ -81,12 +81,12 @@ void rtos_sem_give_from_isr(rtos_sem_t *sem)
     uint32_t key;
 
     if (sem == 0) {
-        system_halt();
+        system_panic();
         return;
     }
     if (rtos_port_in_isr() == 0U) {
         /* Thread code must use rtos_sem_give. Mixing the two paths is a bug. */
-        system_halt();
+        system_panic();
         return;
     }
     key = rtos_crit_enter();

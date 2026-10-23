@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "bootdata.h"
 #include "crash_dump.h"
 #include "usart_host.h"
 
@@ -35,10 +36,10 @@ void test_complete_dump_is_labeled_hex(void)
     dump.callee[0] = 0x00000044U;
     dump.msp       = 0x200017F0U;
     dump.icsr      = 0x00000003U;
-    dump.reset_cause = RESET_CAUSE_SW | RESET_CAUSE_PIN;
 
     TEST_ASSERT_TRUE(
-        crash_dump_uart_report((const volatile crash_dump_t *)&dump));
+        crash_dump_uart_report((const volatile crash_dump_t *)&dump,
+                               RESET_CAUSE_SW | RESET_CAUSE_PIN));
     TEST_ASSERT_NOT_NULL(strstr(out, "CRASH\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "type=0x00000003\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "status=0x00000001\r\n"));
@@ -70,7 +71,7 @@ void test_failed_transmission_is_reported(void)
     usart_host.fail_after = 4;
 
     TEST_ASSERT_FALSE(
-        crash_dump_uart_report((const volatile crash_dump_t *)&dump));
+        crash_dump_uart_report((const volatile crash_dump_t *)&dump, 0U));
 }
 
 void test_flush_failure_is_reported(void)
@@ -82,7 +83,7 @@ void test_flush_failure_is_reported(void)
     usart_host.flush_ok = 0;
 
     TEST_ASSERT_FALSE(
-        crash_dump_uart_report((const volatile crash_dump_t *)&dump));
+        crash_dump_uart_report((const volatile crash_dump_t *)&dump, 0U));
 }
 
 int main(void)

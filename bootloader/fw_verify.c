@@ -1,5 +1,4 @@
 #include "device.h"
-#include "crash_dump.h"
 #include "crc.h"
 #include "fw_verify.h"
 #include "log.h"
@@ -38,9 +37,9 @@ static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
     const uint32_t msp   = isr_vector[0];
     const uint32_t reset = isr_vector[1];
 
-    /* Application stack starts after dump + minimum exception headroom. */
-    if (msp < (CRASH_DUMP_END + FW_MIN_STACK_SIZE) ||
-        msp > SRAM_BASE + SRAM_SIZE || (msp & FW_STACK_ALIGN_MASK) != 0U) {
+    /* Application stack starts after boot data + minimum exception headroom. */
+    if (msp < (BOOTDATA_END + FW_MIN_STACK_SIZE) || msp > SRAM_END ||
+        (msp & FW_STACK_ALIGN_MASK) != 0U) {
         return FW_ERR_IVT;
     }
 

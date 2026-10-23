@@ -5,6 +5,13 @@
 #include "interrupts.h"
 
 /*
+ * Three ways to stop:
+ *   system_halt()  - deliberate stop: no crash record, no reset.
+ *   system_reset() - deliberate reset.
+ *   system_panic() - a bug was detected: record a crash, then halt.
+ */
+
+/*
  * Mask IRQs and WFI forever.
  *
  * TODO:
@@ -15,5 +22,15 @@ void system_halt(void) ATTR_NORETURN ATTR_NOINLINE;
 
 /* Request a system reset. */
 void system_reset(void) ATTR_NORETURN ATTR_NOINLINE;
+
+/*
+ * Report a detected bug. Captures a crash record with fault type
+ * CRASH_FAULT_PANIC, the caller's return address in aux, and
+ * r4-r11/MSP/PSP from inside the call, then halts.
+ *
+ * Callers with their own fault type or aux (e.g. a task) use
+ * crash_dump_capture() instead.
+ */
+void system_panic(void) ATTR_NORETURN ATTR_NOINLINE;
 
 #endif /* SYSTEM_H */

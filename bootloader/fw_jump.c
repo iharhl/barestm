@@ -3,12 +3,13 @@
 #include "rcc.h"
 #include "usart.h"
 #include "fw_jump.h"
+#include "cpu.h"
 #include "interrupts.h"
 
 void fw_jump(const fw_handoff_t *handoff)
 {
     if (handoff == 0) {
-        system_halt();
+        system_panic();
     }
 
     /* Prevent an interrupt from running while the bootloader state is
@@ -41,25 +42,7 @@ void fw_jump(const fw_handoff_t *handoff)
     /* Remap vector table to the firmware image. */
     SCB_VTOR = FW_BASE;
 
-    /* Complete the handoff without allowing an interrupt between the state
-       changes. CONTROL=0 selects privileged Thread mode using MSP. The
-       firmware startup code is responsible for re-enabling interrupts after
-       runtime initialisation. */
-    const uint32_t control = 0U;
-
-    __asm__ volatile(
-        "dsb\n\t"             /* Commit VTOR and peripheral writes. */
-        "isb\n\t"             /* Flush the prefetch pipeline. */
-        "msr msp, %0\n\t"     /* Install the validated stack. */
-        "msr control, %2\n\t" /* Privileged Thread mode, use MSP. */
-        "isb\n\t"             /* Apply the CONTROL stack-mode change. */
-        "bx  %1\n\t"          /* Enter the firmware reset handler.
-                                 Can use "mov pc, %1" alternative here. */
-        : /* Output operands - empty as no return expected. */
-        : "r"(msp), "r"(addr),
-          "r"(control) /* Input operands - ('msp' in '%0', etc.). */
-        : "memory");
-
-    /* Should never reach here - the branch above does not return. */
-    system_halt();
+    /* Jump to the firmware image. Interrupts stay disabled; the firmware
+       startup code re-enables them after runtime initialization. */
+    cpu_enter_image(msp, addr);
 }

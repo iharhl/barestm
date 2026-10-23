@@ -1,5 +1,6 @@
 #include "device.h"
 #include "system.h"
+#include "bootdata.h"
 #include "crash_dump.h"
 #include "rcc.h"
 #include "crc.h"
@@ -7,6 +8,7 @@
 #include "fw_jump.h"
 #include "fw_iap.h"
 #include "log.h"
+#include "usart.h"
 
 /*
  * Bootloader main - firmware verify + jump, with optional UART update.
@@ -20,12 +22,17 @@ int main(void)
     int iap_forced     = 0;
 #endif
 
+#if defined(BL_IAP_ENABLED) || defined(LOG_USART_ENABLED) || \
+    defined(CRASH_DUMP_UART_ENABLED)
+    /* IAP, the USART log and crash reports share the console. */
+    (void)usart_console_init(CONSOLE_USART_BRR);
+#endif
+
     LOG_TEXT("BL: boot\r\n");
 
 #ifdef BL_IAP_ENABLED
-    /* Check if firmware wrote IAP_REQUEST_MAGIC before reset. */
-    if (crash_dump_iap_requested()) {
-        crash_dump_clear_iap_request();
+    /* Check if firmware wrote BOOTDATA_IAP_MAGIC before reset. */
+    if (bootdata_iap_consume()) {
         iap_forced = 1;
         LOG_TEXT("BL: iap request\r\n");
     }
@@ -35,8 +42,7 @@ int main(void)
     if (crash_dump_present()) {
         LOG_TEXT("BL: crash dump\r\n");
 #ifdef CRASH_DUMP_UART_ENABLED
-        (void)crash_dump_uart_report(
-            (const volatile crash_dump_t *)CRASH_DUMP_BASE);
+        (void)crash_dump_uart_report(&BOOTDATA->crash, bootdata_reset_cause());
 #endif
         crash_dump_clear();
         LOG_FLUSH();

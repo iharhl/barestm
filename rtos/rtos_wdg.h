@@ -22,7 +22,7 @@ void rtos_wdg_feed(void);
 /* Disarm tcb's watchdog. Task or ISR context; unarmed is a no-op. */
 void rtos_wdg_stop(rtos_tcb_t *tcb);
 
-/* Expiry callback. The weak default captures the crash dump and halts/resets.
+/* Expiry callback. The weak default captures the crash dump and halts.
  * Define a strong one to replace it. Called from SysTick with normal
  * interrupts masked.
  */

@@ -24,7 +24,7 @@ static uint8_t prio_lowest_set(uint16_t bits)
     uint8_t prio = 0U;
 
     if (bits == 0U) {
-        system_halt();
+        system_panic();
         return 0U;
     }
     while ((bits & 1U) == 0U) {
@@ -39,7 +39,7 @@ static void stack_check(const rtos_tcb_t *tcb)
     /* Initialization paints 0xA5A5A5A5; a smashed bottom word means overflow. */
     if (tcb->stack_low == 0 || tcb->sp == 0 || tcb->sp < tcb->stack_low ||
         tcb->stack_low[0] != RTOS_STACK_FILL) {
-        system_halt();
+        system_panic();
     }
 }
 
@@ -83,7 +83,7 @@ static rtos_tcb_t *ready_pop(uint8_t prio)
     rtos_tcb_t *tcb;
 
     if (tail == 0) {
-        system_halt();
+        system_panic();
         return 0;
     }
     tcb = tail->next;
@@ -188,13 +188,13 @@ rtos_tcb_t *rtos_sched_next(void)
     }
     if (s_ready_bitmap == 0U) {
         /* Idle is always ready. An empty bitmap is a kernel bug. */
-        system_halt();
+        system_panic();
         return g_rtos_current;
     }
     prio = prio_lowest_set(s_ready_bitmap);
     next = ready_pop(prio);
     if (next == 0) {
-        system_halt();
+        system_panic();
         return g_rtos_current;
     }
     stack_check(next);
@@ -264,7 +264,7 @@ void rtos_require_running_task(void)
      */
     if (s_started == 0U || g_rtos_current == 0 || rtos_port_in_isr() != 0U ||
         g_rtos_current->state != RTOS_STATE_RUNNING) {
-        system_halt();
+        system_panic();
     }
 }
 
@@ -276,7 +276,7 @@ void rtos_require_can_block(uint32_t primask)
      * sem take. A nested rtos_crit_enter would skip the switch.
      */
     if (g_rtos_current->held != 0 || primask != 0U) {
-        system_halt();
+        system_panic();
     }
 }
 

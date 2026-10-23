@@ -158,7 +158,7 @@ void test_image_smaller_than_vector_table_rejected(void)
 void test_msp_below_sram_rejected(void)
 {
     fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
-    fw_image_set_vector(test_flash, 0, CRASH_DUMP_END - 4U);
+    fw_image_set_vector(test_flash, 0, BOOTDATA_END - 4U);
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
@@ -176,17 +176,17 @@ void test_msp_unaligned_rejected(void)
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
-void test_msp_at_dump_end_rejected(void)
+void test_msp_at_bootdata_end_rejected(void)
 {
     fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
-    fw_image_set_vector(test_flash, 0, CRASH_DUMP_END);
+    fw_image_set_vector(test_flash, 0, BOOTDATA_END);
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_at_min_stack_accepted(void)
 {
     fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
-    fw_image_set_vector(test_flash, 0, CRASH_DUMP_END + FW_MIN_STACK_SIZE);
+    fw_image_set_vector(test_flash, 0, BOOTDATA_END + FW_MIN_STACK_SIZE);
     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
@@ -252,7 +252,7 @@ int main(void)
     RUN_TEST(test_msp_below_sram_rejected);
     RUN_TEST(test_msp_above_sram_rejected);
     RUN_TEST(test_msp_unaligned_rejected);
-    RUN_TEST(test_msp_at_dump_end_rejected);
+    RUN_TEST(test_msp_at_bootdata_end_rejected);
     RUN_TEST(test_msp_at_min_stack_accepted);
     RUN_TEST(test_reset_not_thumb_rejected);
     RUN_TEST(test_reset_outside_image_rejected);

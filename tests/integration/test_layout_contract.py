@@ -16,6 +16,8 @@ HELPER_INCLUDES = [
     REPO_ROOT / "drivers",
     REPO_ROOT / "bootloader",
     REPO_ROOT / "core",
+    # Host stand-ins for the arch headers (cpu.h).
+    REPO_ROOT / "tests" / "unit" / "stubs",
 ]
 
 PY_VALUES = {
@@ -29,10 +31,10 @@ PY_VALUES = {
     "FW_SIZE": py_layout.FW_SIZE,
     "FW_FOOTER_SIZE": py_layout.FW_FOOTER_SIZE,
     "FW_FOOTER_BASE": py_layout.FW_FOOTER_BASE,
-    "CRASH_DUMP_BASE": py_layout.CRASH_DUMP_BASE,
-    "CRASH_DUMP_SIZE": py_layout.CRASH_DUMP_SIZE,
-    "CRASH_DUMP_END": py_layout.CRASH_DUMP_END,
-    "CRASH_DUMP_RAM_END": py_layout.CRASH_DUMP_RAM_END,
+    "SRAM_END": py_layout.SRAM_END,
+    "BOOTDATA_BASE": py_layout.BOOTDATA_BASE,
+    "BOOTDATA_SIZE": py_layout.BOOTDATA_SIZE,
+    "BOOTDATA_END": py_layout.BOOTDATA_END,
     "FW_MAGIC": py_layout.FW_MAGIC,
     "FW_MAGIC_SIZE": py_layout.FW_MAGIC_SIZE,
     "FW_START_PAGE": py_layout.FW_START_PAGE,
@@ -107,13 +109,13 @@ def test_layout_matches_device_cmake() -> None:
     assert cmake["STM32_FLASH_SIZE"] == c_values["FLASH_SIZE"]
     assert cmake["STM32_RAM_SIZE"] == c_values["SRAM_SIZE"]
     assert cmake["STM32_BL_SIZE"] == c_values["BL_SIZE"]
-    assert cmake["STM32_DUMP_RESERVE"] == c_values["CRASH_DUMP_SIZE"]
+    assert cmake["STM32_BOOTDATA_SIZE"] == c_values["BOOTDATA_SIZE"]
 
 
 def test_layout_matches_linker_memory() -> None:
-    # Derive usable RAM once, excluding the persistent crash-dump reservation.
+    # Derive usable RAM once, excluding the retained boot-data region.
     c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
-    ram = (c_values["CRASH_DUMP_END"], c_values["SRAM_SIZE"] - c_values["CRASH_DUMP_SIZE"])
+    ram = (c_values["BOOTDATA_END"], c_values["SRAM_SIZE"] - c_values["BOOTDATA_SIZE"])
 
     # Handoff excludes bootloader/footer space; direct and bootloader use their slots.
     handoff = _ld_memory(DEVICE_DIR / "linker" / "handoff.ld")

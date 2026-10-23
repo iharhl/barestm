@@ -7,12 +7,12 @@
 void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling)
 {
     if (mutex == 0) {
-        system_halt();
+        system_panic();
         return;
     }
     /* Ceiling is 0-14. Idle never locks, so 15 is not a legal ceiling. */
     if (ceiling > RTOS_PRIO_USER_LOWEST) {
-        system_halt();
+        system_panic();
         return;
     }
     mutex->ceiling   = ceiling;
@@ -45,7 +45,7 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
     uint32_t key;
 
     if (mutex == 0) {
-        system_halt();
+        system_panic();
         return;
     }
     key = rtos_crit_enter();
@@ -59,7 +59,7 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
      *    holder still owned it.
      */
     if (g_rtos_current->prio < mutex->ceiling || mutex->owner != 0) {
-        system_halt();
+        system_panic();
     }
     mutex_take(mutex, g_rtos_current);
     rtos_crit_exit(key);
@@ -70,13 +70,13 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
     uint32_t key;
 
     if (mutex == 0) {
-        system_halt();
+        system_panic();
         return;
     }
     key = rtos_crit_enter();
     rtos_require_running_task();
     if (mutex->owner != g_rtos_current || g_rtos_current->held != mutex) {
-        system_halt();
+        system_panic();
     }
     mutex_drop(mutex, g_rtos_current);
     /* run_prio may have dropped; a ready task can now be more urgent. */

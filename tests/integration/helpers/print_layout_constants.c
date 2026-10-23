@@ -25,10 +25,10 @@ int main(void)
     printf("FW_SIZE=%u\n", (unsigned)FW_SIZE);
     printf("FW_FOOTER_SIZE=%u\n", (unsigned)FW_FOOTER_SIZE);
     printf("FW_FOOTER_BASE=%u\n", (unsigned)FW_FOOTER_BASE);
-    printf("CRASH_DUMP_BASE=%u\n", (unsigned)CRASH_DUMP_BASE);
-    printf("CRASH_DUMP_SIZE=%u\n", (unsigned)CRASH_DUMP_SIZE);
-    printf("CRASH_DUMP_END=%u\n", (unsigned)CRASH_DUMP_END);
-    printf("CRASH_DUMP_RAM_END=%u\n", (unsigned)CRASH_DUMP_RAM_END);
+    printf("SRAM_END=%u\n", (unsigned)SRAM_END);
+    printf("BOOTDATA_BASE=%u\n", (unsigned)BOOTDATA_BASE);
+    printf("BOOTDATA_SIZE=%u\n", (unsigned)BOOTDATA_SIZE);
+    printf("BOOTDATA_END=%u\n", (unsigned)BOOTDATA_END);
     printf("FW_MAGIC=%u\n", (unsigned)FW_MAGIC);
     printf("FW_MAGIC_SIZE=%u\n", (unsigned)FW_MAGIC_SIZE);
     printf("FW_START_PAGE=%u\n", (unsigned)FW_START_PAGE);

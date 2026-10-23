@@ -33,7 +33,7 @@ void rtos_wdg_expired_cb(const rtos_tcb_t *tcb)
 {
     /* do something... */
 
-    crash_dump_capture(0, 0U, CRASH_FAULT_WDG, (uint32_t)(uintptr_t)tcb, 0);
+    crash_dump_capture(CRASH_FAULT_RTOS_WDG, (uint32_t)(uintptr_t)tcb);
 }
 
 void isr_exti0_1(void)

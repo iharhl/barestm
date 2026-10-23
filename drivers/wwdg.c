@@ -1,7 +1,7 @@
 #include "wwdg.h"
-#include "cpu.h"
-#include "crash_dump.h"
+#include "compiler.h"
 #include "device.h"
+#include "exc_isr.h"
 #include "rcc.h"
 
 int wwdg_start(wwdg_prescaler_t prescaler,
@@ -29,7 +29,7 @@ int wwdg_start(wwdg_prescaler_t prescaler,
         /* Enable watchdog interrupt. */
         nvic_enable_irq(WWDG_IRQn);
     }
-    WWDG_CR  = WWDG_CR_WDGA | reload;
+    WWDG_CR = WWDG_CR_WDGA | reload;
     return 1;
 }
 
@@ -66,32 +66,21 @@ void wwdg_debug_freeze(int freeze)
     }
 }
 
-ATTR_WEAK void wwdg_ewi_cb(const uint32_t *frame, uint32_t exc_return)
+ATTR_WEAK int wwdg_ewi_cb(void)
 {
-    /* We have 1 clock tick until reset. Feed once to ensure crash dump
-     * logic has time to execute before WWDG peripheral triggers reset. */
-    (void)wwdg_feed(WWDG_COUNTER_MAX);
-    crash_dump_capture(frame, exc_return, CRASH_FAULT_WWDG_EWI, 0U, 0);
+    return 0; /* Treat the early warning as a crash. */
 }
 
-/* Do not built for host tests. */
-#ifndef HOST_TESTS
-/* clang-format off */
+uint32_t wwdg_ewi_service(void)
+{
+    wwdg_clear_ewi();
+    wwdg_feed(WWDG_EWI_FEED);
+    return wwdg_ewi_cb() ? 0U : WWDG_CRASH_EWI;
+}
 
 /*
  * Strong handler: replaces the weak isr_default alias in the vector table
- * whenever this driver is linked. User can override wwdg_ewi_cb().
+ * whenever this driver is linked. A crash records the interrupted code's
+ * frame and registers, like a HardFault.
  */
-ATTR_NAKED void isr_wwdg(void)
-{
-    __asm__ __volatile__(
-        CPU_ASM_EXC_FRAME              /* r0 = frame, r1 = EXC_RETURN.            */
-        "push  {r0, r1, r4, lr}    \n" /* Save cb args and EXC_RETURN; SP 8-aligned. */
-        "bl    wwdg_clear_ewi      \n" /* Clear EWIF so the IRQ does not re-fire. */
-        "pop   {r0, r1}            \n" /* Restore frame and EXC_RETURN for the cb. */
-        "bl    wwdg_ewi_cb         \n" /* frame in r0, EXC_RETURN in r1.          */
-        "pop   {r4, pc}            \n" /* Exception return if the cb returns.     */
-    );
-}
-/* clang-format on */
-#endif /* HOST_TESTS */
+EXC_CHECKED_ISR(isr_wwdg, wwdg_ewi_service)

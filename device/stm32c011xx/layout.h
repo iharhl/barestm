@@ -3,7 +3,7 @@
 
 /*
  * Flash/RAM partition layout for the STM32C011xx device pack
- * (STM32C011F6: 32 KB flash, 6 KB SRAM).
+ * (32 KB flash, 6 KB SRAM).
  * Must match tools/layout.py (enforced by tests/integration/test_layout_contract.py).
  */
 
@@ -16,6 +16,7 @@
 
 #define SRAM_BASE          0x20000000U
 #define SRAM_SIZE          (6U * 1024U)
+#define SRAM_END           (SRAM_BASE + SRAM_SIZE)
 
 /* Base address of the bootloader region in flash. */
 #define BL_BASE            FLASH_BASE
@@ -42,12 +43,16 @@
  */
 #define FW_MAGIC           0x31313043U
 
-#define CRASH_DUMP_BASE    SRAM_BASE
-#define CRASH_DUMP_SIZE    128U
-#define CRASH_DUMP_END     (CRASH_DUMP_BASE + CRASH_DUMP_SIZE)
-#define CRASH_DUMP_RAM_END (SRAM_BASE + SRAM_SIZE)
+/* Retained boot-data region at the SRAM base that survives resets. */
+#define BOOTDATA_BASE      SRAM_BASE
+#define BOOTDATA_SIZE      128U
+#define BOOTDATA_END       (BOOTDATA_BASE + BOOTDATA_SIZE)
 
+/* Guard to not preprocess within assembly (this file in included
+ * in exc_entry.S). */
+#ifndef __ASSEMBLER__
 _Static_assert((BL_SIZE % FLASH_PAGE_SIZE) == 0U,
                "FW_START_PAGE must not truncate BL_SIZE");
+#endif
 
 #endif /* LAYOUT_H */

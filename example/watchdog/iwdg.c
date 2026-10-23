@@ -1,4 +1,4 @@
-#include "crash_dump.h"
+#include "bootdata.h"
 #include "iwdg.h"
 #include "system.h"
 #include "wait.h"
@@ -11,7 +11,7 @@ static volatile uint32_t stall_work;
 
 int main(void)
 {
-    reset_cause = crash_dump_reset_cause();
+    reset_cause = bootdata_reset_cause();
     /* (999 + 1) * 16 / 32000 = 0.5 seconds. */
     if (!iwdg_start(IWDG_DIV_16, 999U)) {
         system_halt();

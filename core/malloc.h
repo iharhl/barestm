@@ -10,7 +10,7 @@
  * 4-byte alignment only; do not use for uint64_t / double on Cortex-M0+.
  * Do not call from interrupt context. Nested critical sections are safe:
  * the allocator saves and restores PRIMASK. Pointers outside the heap are
- * ignored. In-heap corruption / double-free calls system_halt().
+ * ignored. In-heap corruption / double-free calls system_panic().
  *
  * Design: docs/malloc.md.
  */

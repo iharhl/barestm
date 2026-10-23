@@ -1,37 +1,44 @@
 # Architecture
 
-Bare-metal STM32 package: a **core** (CRT, crash dump, allocator) plus a
-**device pack** (register map, layout, vector table, linker MEMORY) plus
-C0 low-layer drivers. Only STM32C011xx is implemented today.
+Bare-metal STM32 package: a **core** (CRT, boot data, crash dump) plus an
+**arch layer** (CPU-core helpers, entry asm) plus a **device pack**
+(register map, layout, vector table, linker MEMORY) plus low-layer drivers
+and opt-in targets. Only STM32C011xx is implemented today.
 
 ```mermaid
 flowchart TB
   app[Consumer main.c]
   subgraph pkg [This package]
-    core[core CRT crash dump malloc]
-    rtos[rtos optional preempt]
-    device[device/stm32c011xx]
-    drivers[drivers USART RCC FLASH CRC]
     bl[bootloader opt-in]
+    services[opt-in targets: malloc, log_usart, log_rtt, rtos_preempt]
+    core[core: CRT, boot data, crash dump]
+    drivers[drivers: USART RCC FLASH CRC IWDG WWDG]
+    device[device/stm32c011xx]
+    arch[device/arch/armv6m: CPU helpers, entry asm]
   end
+  app --> services
   app --> core
-  app --> rtos
-  core --> device
-  rtos --> core
-  rtos --> device
-  drivers --> device
+  app --> drivers
   bl --> core
   bl --> drivers
+  services --> core
+  services --> drivers
+  core --> drivers
+  core --> device
+  drivers --> device
+  core --> arch
+  device --> arch
 ```
 
 ## Layers
 
 | Directory | Role |
 | --------- | ---- |
-| `core/` | `isr_reset`, `.data`/`.bss` init, crash dump, malloc, shared `sections.ld`, CPU/IRQ helpers ([consume.md](consume.md#core-helpers)) |
+| `core/` | `isr_reset`, `.data`/`.bss` init, boot data, crash dump, malloc, logging, shared `sections.ld` |
 | `rtos/` | Optional preemptive kernel (`barestm::rtos_preempt`). Not linked by default |
 | `device/<part>/` | Register map, `layout.h`, IRQ table, MEMORY maps, CPU flags, J-Link name |
-| `drivers/` | C0 LL (USART, RCC, FLASH, CRC). Not a portable HAL |
+| `device/arch/<arch>/` | CPU-core layer included by the pack's `device.cmake`: `cpu.h` / `interrupts.h` helpers ([consume.md](consume.md#core-helpers)), `exc_isr.h`, and the exception and image entry `.S` files. |
+| `drivers/` | LL (USART, RCC, FLASH, CRC, IWDG, WWDG). Not a portable HAL |
 | `bootloader/` | Verify, jump, optional UART IAP |
 
 CMake selects the pack with `STM32_DEVICE` (default `stm32c011xx`) and
@@ -72,7 +79,7 @@ Flash (32 KB):
 
 SRAM (6 KB):
   0x20000000  +-----------------------+
-              | crash_dump_t (128 B)  |  never re-initialised by CRT
+              | bootdata_t (128 B)    |  never re-initialised by CRT
   0x20000080  +-----------------------+
               | .data / .bss / .noinit|
               | heap (if malloc) /    |
@@ -81,7 +88,7 @@ SRAM (6 KB):
 ```
 
 Every MEMORY map that defines RAM starts at `0x20000080` so `.data`/`.bss`
-never touch the dump. Bootloader, handoff, and direct-reset MEMORY maps
+never touch the boot data. Bootloader, handoff, and direct-reset MEMORY maps
 live in the device pack (`linker/bootloader.ld`, `handoff.ld`,
 `direct.ld`). Constants: [device/stm32c011xx/layout.h](../device/stm32c011xx/layout.h)
 and [tools/layout.py](../tools/layout.py). Allocator: [malloc.md](malloc.md).
@@ -89,28 +96,45 @@ and [tools/layout.py](../tools/layout.py). Allocator: [malloc.md](malloc.md).
 Direct-reset (`barestm::firmware_direct`) uses the full 32 KB at `0x08000000`
 and has no footer hole.
 
+## Boot data
+
+The first 128 B of SRAM hold `bootdata_t`
+([core/bootdata.h](../core/bootdata.h)). The C runtime never initializes
+it, so one image can pass information to the next across a reset or the
+bootloader handoff:
+
+| Field | Written by | Read by |
+| --- | --- | --- |
+| `crash` (`crash_dump_t`, 120 B) | [Crash capture](#crash-capture) | Bootloader report (then cleared), debugger |
+| `iap_request` | `bootdata_iap_enter()` | Bootloader, via `bootdata_iap_consume()` (read and clear) |
+| `reset_cause` | `isr_reset` of the first image after a hardware reset | `bootdata_reset_cause()` |
+
+A power-on reset invalidates the crash record and IAP request, because SRAM
+content is then undefined. Bootloader and firmware must use the same layout.
+
 ## Image sizes (STM32C011F6)
 
-Snapshot of in-tree binaries, **arm-none-eabi-gcc 15.3.1**, 2026-09-04.
+Snapshot of in-tree binaries, **arm-none-eabi-gcc 15.3.1**, 2026-10-19.
 Flash is loadable `.isr_vector` + `.text` + `.data` (same as
 [`cmake/size_report.sh`](../cmake/size_report.sh)). SRAM is `.data` +
-`.bss` + `.noinit` + `.heap` + the 128 B crash-dump reserve. DWARF is not
+`.bss` + `.noinit` + `.heap` + the 128 B boot-data region. DWARF is not
 counted. Re-measure after a size-sensitive change.
 
 | Image | Build | Flash | SRAM | Budget |
 | ----- | ----- | ----: | ---: | ------ |
-| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLED=ON`, `BL_DEBUG_LOG=usart` | 2600 B | 128 B | 63.5% of 4 KB flash |
-| Bootloader | `-Os` (release, no extras) | 1240 B | 128 B | 30.3% of 4 KB flash |
-| Bootloader, UART update | `-Os`, `BL_IAP_ENABLED=ON` | 2672 B | 128 B | 65.2% of 4 KB flash |
-| Firmware + malloc | `-Os`, [`example/malloc`](../example/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1716 B | 144 B | 5.2% of 32 KB flash, 2.3% of 6 KB SRAM |
-| Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2924 B | 1460 B | 8.9% of 32 KB flash, 23.8% of 6 KB SRAM |
-| Firmware + log | `-Os`, [`example/custom_fw`](../example/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 1040 B | 128 B | 3.2% of 32 KB flash, 2.1% of 6 KB SRAM |
+| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLED=ON`, `BL_DEBUG_LOG=usart` | 2852 B | 384 B | 69.6% of 4 KB flash |
+| Bootloader | `-Os` (release, no extras) | 1364 B | 384 B | 33.3% of 4 KB flash |
+| Bootloader, UART update | `-Os`, `BL_IAP_ENABLED=ON` | 2784 B | 384 B | 68.0% of 4 KB flash |
+| Firmware + malloc | `-Os`, [`example/malloc`](../example/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1968 B | 408 B | 6.0% of 32 KB flash, 6.6% of 6 KB SRAM |
+| Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2876 B | 1508 B | 8.8% of 32 KB flash, 24.5% of 6 KB SRAM |
+| Firmware + log | `-Os`, [`example/custom_fw`](../example/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 1160 B | 384 B | 3.5% of 32 KB flash, 6.2% of 6 KB SRAM |
 
-Bootloader SRAM without RTT is only the dump: no `.bss`. Malloc SRAM is dump plus a
-few bytes of example `.bss`; the heap is the leftover RAM at runtime
-(see [malloc.md](malloc.md)) and is **not** a sized ELF section here.
-RTOS SRAM includes the 256 B idle stack, two 384 B example task stacks,
-TCBs, and kernel queues.
+Every image's SRAM includes the 128 B boot data and the 256 B
+[crash stack](#crash-capture); a bootloader without RTT has nothing else.
+Malloc adds a few bytes of example `.bss`; the heap is the leftover RAM at
+runtime (see [malloc.md](malloc.md)) and is **not** a sized ELF section here.
+RTOS adds the 256 B idle stack, two 384 B example task stacks, TCBs, and
+kernel queues.
 
 Refresh (from the repo root, after the matching configure/build):
 
@@ -123,8 +147,8 @@ cmake/size_report.sh build/release/bootloader/bootloader.elf \
 
 1. Hardware reset loads MSP and `isr_reset` from the table at `0x08000000`
    (bootloader or a direct-reset image).
-2. `isr_reset` masks IRQs, optionally brings up USART1, copies `.data`,
-   clears `.bss`, unmasks IRQs, calls `main()`.
+2. `isr_reset` masks IRQs, records the reset cause in the boot data,
+   copies `.data`, clears `.bss`, unmasks IRQs, calls `main()`.
 3. Bootloader `main` verifies the footer at `FW_FOOTER_BASE`. On success,
    `fw_jump()` clears NVIC, sets `SCB_VTOR = FW_BASE`, and branches to the
    firmware reset handler.
@@ -136,18 +160,46 @@ IAP and diagnostics: [iap.md](iap.md).
 
 `barestm::rtos_preempt` is an opt-in static-task kernel (MSP for kernel/ISRs,
 PSP for tasks, PendSV switch, 1 ms SysTick). Firmware that does not link it
-keeps the weak `isr_pendsv` / `isr_systick` halt aliases. It cannot share an
+keeps the weak `isr_pendsv` / `isr_systick` aliases of `isr_default`. It cannot share an
 image with `barestm::malloc`. Details: [rtos.md](rtos.md).
 
 ## Vector table
 
-Core exception aliases (`isr_svcall`, `isr_pendsv`, `isr_systick`) live
-in [core/startup.c](../core/startup.c). Weak `isr_hardfault` / `isr_nmi`
-are the crash-dump trampoline in
-[core/crash_dump_entry.c](../core/crash_dump_entry.c). The device IRQ table is
-[device/stm32c011xx/vectors.c](../device/stm32c011xx/vectors.c).
+The device pack's [vectors.c](../device/stm32c011xx/vectors.c) holds the
+table and a weak alias of `isr_default` for every exception and IRQ except
+reset, NMI and HardFault. `isr_reset` lives in
+[core/startup.c](../core/startup.c); weak `isr_hardfault` / `isr_nmi` are
+crash-capture entries in
+[device/arch/armv6m/exc_entry.S](../device/arch/armv6m/exc_entry.S).
 IVT size and 128-byte VTOR alignment are asserted in
 [device/stm32c011xx/linker/ivt.ld](../device/stm32c011xx/linker/ivt.ld).
+
+## Crash capture
+
+Every crash ends in one place: the record is committed to the
+[boot data](#boot-data), optionally sent over UART
+(`CRASH_DUMP_UART_ENABLED`, when the image started the console), then the
+CPU halts. A running IWDG or WWDG then resets the MCU and the bootloader
+reports any record not already sent; without one the CPU stays halted for
+a debugger. Every path enters `crash_dump_save` in
+[device/arch/armv6m/exc_entry.S](../device/arch/armv6m/exc_entry.S), which
+switches to a dedicated 256 B stack (`CRASH_STACK_SIZE`, in `.bss`) so the
+capture cannot overwrite the frame it copies; frames that overlap it are
+recorded as invalid.
+
+| Entry | `fault_type` | `aux` | Stacked frame (interrupted PC) |
+| --- | --- | --- | --- |
+| `isr_hardfault`, `isr_nmi` | 3, 2 (exception number) | 0 | yes |
+| Checked ISR (`EXC_CHECKED_ISR`) when its service returns nonzero, e.g. `isr_wwdg` | Exception number from IPSR (16 + IRQn) | Service's reason, e.g. `WWDG_CRASH_EWI` | yes |
+| `isr_default` (unhandled exception or IRQ) | Exception number from IPSR (16 + IRQn) | 0 | no |
+| `system_panic()` (detected bug) | `CRASH_FAULT_PANIC` | Caller address | no |
+| `crash_dump_capture(type, aux)` (software-detected failure) | Caller's choice, e.g. `CRASH_FAULT_RTOS_WDG` | Caller's choice, e.g. RTOS task | no |
+
+`fault_type` values below `CRASH_FAULT_SW_BASE` (0x200) are exception
+numbers; software codes start there. For a software code, `icsr` bits 8:0
+give the exception that was active (0 = thread mode).
+
+`system_halt()` is a deliberate stop: it records nothing.
 
 ## RTT logging
 
@@ -163,13 +215,13 @@ clear them. No persistent logging region is reserved.
 
 Setup and write semantics: [RTT logging usage](consume.md#rtt-logging).
 
-RTT measurements, **arm-none-eabi-gcc 15.3.1**, 2026-09-10, with
+RTT measurements, **arm-none-eabi-gcc 15.3.1**, 2026-10-19, with
 `RTT_BUFFER_SIZE=256` and UART crash output disabled:
 
 | Image | Build | Flash | SRAM | Budget |
 | ----- | ----- | ----: | ---: | ------ |
-| Bootloader, RTT | `arm-gcc-debug-diag-rtt` (`-Og`) | 2328 B | 472 B | 56.8% of 4 KB flash |
-| Bootloader, RTT | `arm-gcc-release-diag-rtt` (`-Os`) | 2104 B | 472 B | 51.4% of 4 KB flash |
+| Bootloader, RTT | `arm-gcc-debug-diag-rtt` (`-Og`) | 2488 B | 728 B | 60.7% of 4 KB flash |
+| Bootloader, RTT | `arm-gcc-release-diag-rtt` (`-Os`) | 2220 B | 728 B | 54.2% of 4 KB flash |
 
-The totals include the 128-byte crash reserve but exclude runtime stack
+The totals include the boot data and crash stack but exclude runtime stack
 usage.

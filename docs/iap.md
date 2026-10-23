@@ -9,18 +9,17 @@ Enable with:
 -DBL_IAP_ENABLED=ON
 ```
 
-Release (`-Os`) IAP bootloader is 2672 B of the 4 KB slot. Other images:
+Image sizes, including the release IAP bootloader:
 [architecture.md](architecture.md#image-sizes-stm32c011f6).
 
 ## Wiring and clock
 
-- USART1 on PA0 (TX) / PA1 (RX), 115200 8N1, same BRR as the
-  diagnostics log.
+- USART1 on PA0 (TX) / PA1 (RX), `CONSOLE_BAUD_RATE` (default 115200)
+  8N1, shared with the diagnostics log.
 - PA1 has a pull-up so a floating RX line does not look like
   start bits.
-- `isr_reset` performs the single `usart_console_init()` on the boot path
-  when IAP, the diag log, or crash-dump UART is enabled
-  (`STARTUP_USART_EARLY_INIT`).
+- Bootloader `main` performs the single `usart_console_init()` when IAP,
+  the USART diag log, or crash-dump UART is enabled.
 - The bootloader does not change the reset clock: HSI48 / HSIDIV=4
   -> 12 MHz (`SYSTEM_CORE_CLOCK_HZ`). IAP SysTick (1 ms) and USART BRR
   both use that one CMake value.
@@ -29,7 +28,7 @@ Release (`-Os`) IAP bootloader is 2672 B of the 4 KB slot. Other images:
 
 ```mermaid
 flowchart TD
-    boot["reset: isr_reset (usart_console_init)"] --> iapReq{IAP request?}
+    boot["reset: main (usart_console_init)"] --> iapReq{IAP request?}
     iapReq -->|yes| clearReq["clear iap_request"]
     iapReq -->|no| dump{crash dump?}
     clearReq --> dump
@@ -54,9 +53,9 @@ flowchart TD
 
 After reset, bootloader establishes a 200 ms window during which the host
 can send an update request. Firmware can skip the 200 ms window by writing
-`IAP_REQUEST_MAGIC` and resetting (`crash_dump_request_iap()`). The
-bootloader honors that before the dump report, then listens forever. An
-invalid image also waits forever.
+`BOOTDATA_IAP_MAGIC` into the boot data and resetting
+(`bootdata_iap_enter()`). The bootloader honors that before the dump
+report, then listens forever. An invalid image also waits forever.
 
 Dump magic is always cleared after the report attempt so an unattended
 board does not stay bricked on the dump marker. Boot then continues to

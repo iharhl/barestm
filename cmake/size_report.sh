@@ -3,19 +3,19 @@
 # Memory usage report for STM32 bare-metal ELF binaries.
 #
 # Parses arm-none-eabi-size -A, sums flash (isr_vector + text + data) and RAM
-# (data + bss + noinit + heap + crash-dump reserve), and prints against the
+# (data + bss + noinit + heap + boot-data region), and prints against the
 # caller's limits.
 #
 # .debug_* sections are host-only DWARF; they are not loadable and are not
 # counted here. .heap is the NOLOAD region between .noinit and _estack (used
 # when barestm::malloc is linked); it may be 0 for images without a heap.
 #
-# Usage: size_report.sh <elf> <partition_flash_max> <ram_max> <mcu_flash_max> <dump_reserve>
+# Usage: size_report.sh <elf> <partition_flash_max> <ram_max> <mcu_flash_max> <bootdata_size>
 
 set -eu
 
 if [ "$#" -ne 5 ]; then
-    echo "Usage: size_report.sh <elf> <partition_flash_max> <ram_max> <mcu_flash_max> <dump_reserve>" >&2
+    echo "Usage: size_report.sh <elf> <partition_flash_max> <ram_max> <mcu_flash_max> <bootdata_size>" >&2
     exit 1
 fi
 
@@ -23,7 +23,7 @@ ELF="${1}"
 PARTITION_FLASH_MAX="${2}"
 RAM_MAX="${3}"
 MCU_FLASH_MAX="${4}"
-DUMP_RESERVE="${5}"
+BOOTDATA_SIZE="${5}"
 
 test -f "${ELF}" || { echo "Error: ${ELF}: not found" >&2; exit 1; }
 
@@ -43,7 +43,7 @@ HEAP=$(_sec ".heap");       HEAP=${HEAP:-0}
 VECTOR=$(_sec ".isr_vector"); VECTOR=${VECTOR:-0}
 
 FLASH=$((TEXT + DATA + VECTOR))
-RAM=$((DATA + BSS + NOINIT + HEAP + DUMP_RESERVE))
+RAM=$((DATA + BSS + NOINIT + HEAP + BOOTDATA_SIZE))
 
 _pct() {
     if [ "${2:-0}" -eq 0 ]; then echo "N/A"; return; fi
@@ -60,5 +60,5 @@ printf " %-18s %6d B / %6d B  %5s %%\n" \
 echo "================================================="
 echo "Note: .debug_* sections shown above are host-only DWARF metadata"
 echo "      (not loadable, stripped from .bin/.hex) — not counted here."
-echo "      SRAM includes .data + .bss + .noinit + .heap + dump reserve."
+echo "      SRAM includes .data + .bss + .noinit + .heap + boot-data region."
 echo

@@ -7,7 +7,8 @@
 #include "unity.h"
 
 /*
- * Host system_halt() / system_reset() that never return, like firmware.
+ * Host system_halt() / system_reset() / system_panic() that never return,
+ * like firmware.
  *
  * EXPECT_HALT(stmt) runs stmt and longjmps back out of it on halt, so
  * nothing after the halt executes and the test sees the exact state at
@@ -18,6 +19,7 @@
 static jmp_buf halt_jmp;
 static volatile int halt_armed;
 static volatile int reset_called;
+static volatile int panic_called;
 
 ATTR_NORETURN static void halt_trap(const char *msg)
 {
@@ -31,13 +33,22 @@ ATTR_NORETURN static void halt_trap(const char *msg)
 void system_halt(void)
 {
     reset_called = 0;
+    panic_called = 0;
     halt_trap("unexpected system_halt");
 }
 
 void system_reset(void)
 {
     reset_called = 1;
+    panic_called = 0;
     halt_trap("unexpected system_reset");
+}
+
+void system_panic(void)
+{
+    reset_called = 0;
+    panic_called = 1;
+    halt_trap("unexpected system_panic");
 }
 
 #define EXPECT_HALT(...)                                       \

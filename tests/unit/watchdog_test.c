@@ -1,7 +1,5 @@
 #include "unity.h"
 #include "device.h"
-#include "crash_dump.h"
-#include "helpers/halt_trap.h"
 
 /* Include the production drivers against register fakes. */
 static volatile uint32_t fake_kr, fake_pr, fake_rlr, fake_sr, fake_winr;
@@ -16,26 +14,6 @@ static uint32_t key_accesses;
 static uint32_t sr_reads_at_feed;
 static uint32_t previous_key[3];
 static uint32_t nvic_enabled;
-static const uint32_t *captured_frame;
-static uint32_t captured_exc_return;
-static uint32_t captured_fault;
-static uint32_t cr_at_capture;
-
-/* Record the default EWI callback's capture instead of writing SRAM. */
-void crash_dump_capture(const uint32_t *frame,
-                        uint32_t exc_return,
-                        uint32_t fault_type,
-                        uint32_t aux,
-                        const uint32_t *cpu)
-{
-    TEST_ASSERT_EQUAL_UINT32(0U, aux);
-    TEST_ASSERT_NULL(cpu);
-    captured_frame      = frame;
-    captured_exc_return = exc_return;
-    captured_fault      = fault_type;
-    cr_at_capture       = fake_cr; /* feed must precede capture */
-    system_reset();
-}
 
 static void fake_nvic_enable_irq(uint32_t irqn)
 {
@@ -81,19 +59,19 @@ static volatile uint32_t *iwdg_status(void)
 #undef RCC_APBENR2
 #undef RCC_AHBENR
 #undef RCC_IOPENR
-#define IWDG_KR     (*iwdg_key())
-#define IWDG_PR     fake_pr
-#define IWDG_RLR    fake_rlr
-#define IWDG_SR     (*iwdg_status())
-#define IWDG_WINR   fake_winr
-#define WWDG_CR     fake_cr
-#define WWDG_CFR    fake_cfr
-#define WWDG_SR     fake_wwdg_sr
-#define DBG_APB_FZ1 fake_dbg
-#define RCC_APBENR1 fake_apb1
-#define RCC_APBENR2 fake_apb2
-#define RCC_AHBENR  fake_ahb
-#define RCC_IOPENR  fake_iop
+#define IWDG_KR               (*iwdg_key())
+#define IWDG_PR               fake_pr
+#define IWDG_RLR              fake_rlr
+#define IWDG_SR               (*iwdg_status())
+#define IWDG_WINR             fake_winr
+#define WWDG_CR               fake_cr
+#define WWDG_CFR              fake_cfr
+#define WWDG_SR               fake_wwdg_sr
+#define DBG_APB_FZ1           fake_dbg
+#define RCC_APBENR1           fake_apb1
+#define RCC_APBENR2           fake_apb2
+#define RCC_AHBENR            fake_ahb
+#define RCC_IOPENR            fake_iop
 #define nvic_enable_irq(irqn) fake_nvic_enable_irq(irqn)
 
 #include "rcc.c"
@@ -112,10 +90,6 @@ void setUp(void)
     key_accesses                         = 0U;
     sr_reads_at_feed                     = 0U;
     nvic_enabled                         = 0U;
-    captured_frame                       = 0;
-    captured_exc_return                  = 0U;
-    captured_fault                       = 0U;
-    cr_at_capture                        = 0U;
     for (uint32_t i = 0U; i < 3U; i++) {
         previous_key[i] = 0U;
     }
@@ -268,8 +242,7 @@ static void test_wwdg_rejects_reconfiguration_while_running(void)
     TEST_ASSERT_EQUAL_HEX32(1U, fake_wwdg_sr);
 }
 
-static void test_wwdg_feed_validates_reload_but_does_not_hide_early_calls(
-    void)
+static void test_wwdg_feed_validates_reload_but_does_not_hide_early_calls(void)
 {
     fake_cr  = 0xFFU; /* counter still above window: hardware should fault */
     fake_cfr = 0x60U;
@@ -306,16 +279,19 @@ static void test_debug_freeze_preserves_other_peripherals(void)
     TEST_ASSERT_EQUAL_HEX32(2U, fake_dbg);
 }
 
-static void test_wwdg_default_ewi_cb_feeds_then_captures(void)
+static void test_wwdg_default_ewi_cb_requests_capture(void)
 {
-    const uint32_t frame[8] = { 0U };
+    TEST_ASSERT_EQUAL_INT(0, wwdg_ewi_cb());
+}
 
-    fake_cr = WWDG_CR_WDGA | 0x40U; /* counter at the EWI point */
-    EXPECT_HALT(wwdg_ewi_cb(frame, 0xFFFFFFFDU));
-    TEST_ASSERT_EQUAL_HEX32(WWDG_CR_WDGA | WWDG_COUNTER_MAX, cr_at_capture);
-    TEST_ASSERT_EQUAL_PTR(frame, captured_frame);
-    TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFDU, captured_exc_return);
-    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_WWDG_EWI, captured_fault);
+static void test_wwdg_ewi_service_clears_feeds_and_requests_capture(void)
+{
+    fake_cr      = 0xC0U;
+    fake_wwdg_sr = 1U;
+    /* Default hook returns 0: the shim gets the reason to record. */
+    TEST_ASSERT_EQUAL_UINT32(WWDG_CRASH_EWI, wwdg_ewi_service());
+    TEST_ASSERT_EQUAL_HEX32(0U, fake_wwdg_sr);
+    TEST_ASSERT_EQUAL_HEX32(WWDG_CR_WDGA | WWDG_EWI_FEED, fake_cr);
 }
 
 int main(void)
@@ -336,6 +312,7 @@ int main(void)
     RUN_TEST(test_wwdg_feed_validates_reload_but_does_not_hide_early_calls);
     RUN_TEST(test_wwdg_acknowledges_without_feeding);
     RUN_TEST(test_debug_freeze_preserves_other_peripherals);
-    RUN_TEST(test_wwdg_default_ewi_cb_feeds_then_captures);
+    RUN_TEST(test_wwdg_default_ewi_cb_requests_capture);
+    RUN_TEST(test_wwdg_ewi_service_clears_feeds_and_requests_capture);
     return UNITY_END();
 }

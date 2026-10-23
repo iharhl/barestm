@@ -57,6 +57,7 @@ add_executable(fw_verify_test
     unit/helpers/fw_image.c
 )
 target_include_directories(fw_verify_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${PROJECT_ROOT}/bootloader
     ${PROJECT_ROOT}/drivers
     ${CORE_DIR}
@@ -76,6 +77,7 @@ add_executable(flash_test
     unit/flash_test.c
 )
 target_include_directories(flash_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${PROJECT_ROOT}/drivers
     ${CORE_DIR}
     ${DEVICE_DIR}
@@ -146,21 +148,22 @@ target_link_libraries(crash_dump_test PRIVATE unity)
 
 add_test(NAME crash_dump COMMAND crash_dump_test)
 
-# Same tests with the reset-after-capture policy.
-add_executable(crash_dump_reset_test
-    unit/crash_dump_test.c
+# ------------------------------------------------------------------------------
+# Boot-data tests (reset cause, IAP request).
+# ------------------------------------------------------------------------------
+add_executable(bootdata_test
+    unit/bootdata_test.c
 )
-target_include_directories(crash_dump_reset_test PRIVATE
+target_include_directories(bootdata_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${CORE_DIR}
     ${DEVICE_DIR}
 )
-target_compile_definitions(crash_dump_reset_test PRIVATE RESET_ON_CRASH)
-target_compile_options(crash_dump_reset_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(crash_dump_reset_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(crash_dump_reset_test PRIVATE unity)
+target_compile_options(bootdata_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(bootdata_test PRIVATE ${TEST_SANITIZERS})
+target_link_libraries(bootdata_test PRIVATE unity)
 
-add_test(NAME crash_dump_reset COMMAND crash_dump_reset_test)
+add_test(NAME bootdata COMMAND bootdata_test)
 
 # ------------------------------------------------------------------------------
 # Crash-dump via UART tests.
@@ -178,7 +181,7 @@ target_include_directories(crash_dump_uart_test PRIVATE
 )
 target_compile_definitions(crash_dump_uart_test PRIVATE
     CRASH_DUMP_UART_ENABLED
-    STARTUP_USART_POLL_LIMIT=32U
+    CRASH_DUMP_UART_POLL_LIMIT=32U
 )
 target_compile_options(crash_dump_uart_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(crash_dump_uart_test PRIVATE ${TEST_SANITIZERS})

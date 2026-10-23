@@ -197,7 +197,7 @@ static block_t *prev_phys(block_t *b)
 
     while ((uint8_t *)cur < (uint8_t *)b && is_within_heap(cur)) {
         if (!MALLOC_BLOCK_MAGIC_OK(cur) || !malloc_block_size_sane(cur)) {
-            system_halt();
+            system_panic();
             return NULL;
         }
         prev = cur;
@@ -222,7 +222,7 @@ static void free_list_insert(block_t *b)
 
     while (cur != NULL && (uint8_t *)cur < (uint8_t *)b) {
         if (!MALLOC_BLOCK_MAGIC_OK(cur)) {
-            system_halt();
+            system_panic();
             return;
         }
         prev = cur;
@@ -247,7 +247,7 @@ static void free_list_remove(block_t *b)
 
     while (cur != NULL && cur != b) {
         if (!MALLOC_BLOCK_MAGIC_OK(cur)) {
-            system_halt();
+            system_panic();
             return;
         }
         prev = cur;
@@ -280,7 +280,7 @@ static void coalesce(block_t *b)
 {
     /* Validate b before next_phys - a bad size can hang or mis-merge. */
     if (!malloc_block_size_sane(b)) {
-        system_halt();
+        system_panic();
         return;
     }
 
@@ -292,7 +292,7 @@ static void coalesce(block_t *b)
      */
     if (is_within_heap(next) && MALLOC_BLOCK_FREE(next)) {
         if (!MALLOC_BLOCK_MAGIC_OK(next) || !malloc_block_size_sane(next)) {
-            system_halt();
+            system_panic();
             return;
         }
         free_list_remove(next);
@@ -388,7 +388,7 @@ void *malloc(uint32_t size)
 
     while (cur != NULL) {
         if (!MALLOC_BLOCK_MAGIC_OK(cur)) {
-            system_halt();
+            system_panic();
         }
 
         if (MALLOC_BLOCK_SIZE(cur) >= needed) {
@@ -477,7 +477,7 @@ void free(void *ptr)
     /* Halt on corrupt header or double-free. */
     if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) ||
         MALLOC_BLOCK_FREE(b)) {
-        system_halt();
+        system_panic();
     }
 
     /* Clear the used flag (bit 0). Magic and size bits stay intact. */
@@ -516,7 +516,7 @@ void *realloc(void *ptr, uint32_t size)
     /* Halt on corrupt header or double-free. */
     if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) ||
         MALLOC_BLOCK_FREE(b)) {
-        system_halt();
+        system_panic();
     }
 
     uint32_t aligned   = align_up(size);

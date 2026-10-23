@@ -113,7 +113,7 @@ function(barestm_target_image target)
                     ${ARG_SIZE_REPORT}
                     ${STM32_RAM_SIZE}
                     ${STM32_FLASH_SIZE}
-                    ${STM32_DUMP_RESERVE}
+                    ${STM32_BOOTDATA_SIZE}
         )
     endif()
 
@@ -176,6 +176,7 @@ function(barestm_add_bootloader name)
         ${_bl_dir}/main.c
         ${_bl_dir}/fw_verify.c
         ${_bl_dir}/fw_jump.c
+        ${STM32_ARCH_DIR}/enter_image.S
     )
     if(BL_IAP_ENABLED)
         list(APPEND _srcs ${_bl_dir}/fw_iap.c)

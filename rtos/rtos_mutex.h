@@ -5,7 +5,7 @@
  * Non-recursive mutex with immediate priority ceiling.
  * ceiling = highest (most urgent) base prio allowed to lock.
  * Never call from ISR. Lock of a free mutex never waits; lock while
- * owned is a ceiling/config bug and calls system_halt().
+ * owned is a ceiling/config bug and calls system_panic().
  * Do not delay, yield, or wait on a semaphore while holding.
  * Avoid holding multiple mutexes at once. If nesting is necessary, unlock
  * them in reverse lock order (LIFO).

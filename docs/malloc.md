@@ -21,7 +21,7 @@ RAM layout (simplified):
 ```
 0x20000000                                                     
   v                                                              
-  [ crash dump ][ .data ][ .bss ][ .noinit ][ heap ... ][ stack ]
+  [ boot data ][ .data ][ .bss ][ .noinit ][ heap ... ][ stack ]
                                             ^ –––––>     <––––– ^
                                          _sheap              _estack
 ```
@@ -157,7 +157,7 @@ void *malloc(uint32_t size);
   `size` is zero, the request is too large, or no free block fits.
 - **Behavior:** initializes the heap on first use, then takes the first free
   block that fits. Splits it if the remainder can hold another free block;
-  otherwise uses the whole block. Detected bad header magic calls `system_halt()`.
+  otherwise uses the whole block. Detected bad header magic calls `system_panic()`.
   Saves and restores the caller's interrupt state around heap operations.
 
 ### `free`
@@ -171,7 +171,7 @@ void free(void *ptr);
 - **Returns:** nothing (`void`).
 - **Behavior:** releases the block and merges adjacent free blocks for reuse.
   `NULL` is a no-op; an uninitialized heap or a pointer outside the heap is
-  ignored. Detected header corruption or double-free calls `system_halt()`.
+  ignored. Detected header corruption or double-free calls `system_panic()`.
   Saves and restores the caller's interrupt state around heap operations.
 
 ### `realloc`
@@ -191,7 +191,7 @@ void *realloc(void *ptr, uint32_t size);
   payload, returns the same pointer without splitting. Growth allocates a
   new block, copies the old payload, and frees the old block; additional
   bytes are uninitialized. Detected header corruption or an already-freed
-  block calls `system_halt()`. Restores the caller's interrupt state before
+  block calls `system_panic()`. Restores the caller's interrupt state before
   allocating and copying on the growth path.
 
 ### `calloc`
@@ -228,9 +228,9 @@ Free-list walks and free/realloc of a live block check header magic and
 size (`malloc_block_size_sane`) before the used bit, so a coalesced-away header
 is treated as corruption rather than a quiet double-free. An in-heap
 already-free block (double-free / already-freed `realloc`) also halts.
-Pointers outside the heap stay silent. Failure calls
-`system_halt()` so a debugger can inspect SRAM
-(including the reserved crash-dump region).
+Pointers outside the heap stay silent. Failure calls `system_panic()`,
+which records the caller's address in the crash record (boot-data region),
+then halts.
 
 ## Testing notes
 

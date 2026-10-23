@@ -1,7 +1,7 @@
 /* Example: bring-your-own MEMORY map for barestm::startup.
  *
- * Change ORIGIN/LENGTH to match your partition. The crash-dump RAM reserve
- * is carved from RAM. Shared section layout (isr_vector, .text, .data, .bss,
+ * Change ORIGIN/LENGTH to match your partition. The boot-data region at the SRAM
+ * base is carved from RAM. Shared section layout (isr_vector, .text, .data, .bss,
  * .noinit, .heap, _estack) comes from core/linker/sections.ld via INCLUDE.
  * Device IVT size/alignment asserts come from device/<part>/linker/ivt.ld.
  */

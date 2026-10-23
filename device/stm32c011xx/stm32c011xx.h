@@ -9,6 +9,8 @@
 
 #include <stdint.h>
 
+#include "cpu.h"
+
 /* ------------------------------------------------------------------ */
 /*  Peripheral base addresses                                         */
 /* ------------------------------------------------------------------ */
@@ -336,8 +338,8 @@ static inline void nvic_disable_irq(uint32_t irqn)
     /* DSB waits until the ICER write reaches the NVIC. ISB drops
      * already-fetched instructions that sampled the line as enabled,
      * so this IRQ cannot preempt after this method returns. */
-    __asm__ volatile("dsb" ::: "memory");
-    __asm__ volatile("isb" ::: "memory");
+    cpu_dsb();
+    cpu_isb();
 }
 
 /* ------------------------------------------------------------------ */

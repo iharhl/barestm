@@ -9,9 +9,11 @@
 
 #include "log.h"
 #include "system.h"
+#include "usart.h"
 
 int main(void)
 {
+    (void)usart_console_init(CONSOLE_USART_BRR);
     LOG_TEXT("FW: custom fw\r\n");
     LOG_HEX32(0xBABAFAFAU);
     LOG_TEXT("\r\n");

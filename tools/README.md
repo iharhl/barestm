@@ -15,7 +15,7 @@ Python tooling for the STM32 bare-metal bootloader (uv-managed). Run via
 ## Layout names
 
 [layout.py](layout.py) mirrors [device/stm32c011xx/layout.h](../device/stm32c011xx/layout.h). Names
-are same as C (`SRAM_*`, `CRASH_DUMP_*`, `FW_FOOTER_SIZE`, ...).
+are same as C (`SRAM_*`, `BOOTDATA_*`, `FW_FOOTER_SIZE`, ...).
 
 ## Contracts (automated)
 

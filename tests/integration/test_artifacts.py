@@ -12,7 +12,6 @@ from tests.integration.helpers import artifacts
 
 
 FW_END = FW_BASE + FW_SIZE
-SRAM_END = SRAM_BASE + SRAM_SIZE
 
 
 # ------------------------------------------------------------------------------
@@ -131,15 +130,15 @@ def test_fw_vector_table_complete(fw_hex: IntelHex, fw_bin: bytes) -> None:
 
 
 # ------------------------------------------------------------------------------
-# SRAM crash-dump
+# SRAM boot data and crash dump
 # ------------------------------------------------------------------------------
 
 
-def test_bootloader_ram_reserves_dump_region(bootloader_map: str) -> None:
-    artifacts.assert_dump_reserved(bootloader_map)
+def test_bootloader_ram_reserves_bootdata_region(bootloader_map: str) -> None:
+    artifacts.assert_bootdata_reserved(bootloader_map)
 
-def test_fw_ram_reserves_dump_region(fw_map: str) -> None:
-    artifacts.assert_dump_reserved(fw_map)
+def test_fw_ram_reserves_bootdata_region(fw_map: str) -> None:
+    artifacts.assert_bootdata_reserved(fw_map)
 
 @pytest.mark.parametrize("section", [".data.data_vars", ".bss.bss_vars"])
 def test_arrays_live_in_ram(fw_map: str, section: str) -> None:
@@ -152,7 +151,7 @@ def test_arrays_live_in_ram(fw_map: str, section: str) -> None:
     )
     assert any(
         int(size, 16) == 8 * 4
-        and CRASH_DUMP_END <= int(address, 16) <= SRAM_END - 8 * 4
+        and BOOTDATA_END <= int(address, 16) <= SRAM_END - 8 * 4
         for address, size in entries
     ), f"CRT fixture {section} must retain eight words in RAM"
 

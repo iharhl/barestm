@@ -1,6 +1,5 @@
 #include "rtos_port.h"
 
-#include "compiler.h"
 #include "cpu.h"
 #include "device.h"
 #include "interrupts.h"
@@ -28,9 +27,6 @@
 #define RTOS_EXC_PRIO_SYSTICK 0x80U /* above PendSV; tick only pends it */
 #define RTOS_XPSR_THUMB       0x01000000U
 #define RTOS_PORT_FRAME_WORDS 16U
-#define RTOS_EXC_RETURN_PSP   0xFFFFFFFDU
-
-extern uint32_t _estack;
 
 /* First PSP frame so PendSV can "return" into fn as if from an exception. */
 // cppcheck-suppress-begin funcArgNamesDifferentUnnamed
@@ -107,59 +103,3 @@ void isr_systick(void)
 {
     rtos_sched_tick();
 }
-
-/* clang-format off */
-
-/*
- * PendSV context switch with IRQs masked (M0+ has no BASEPRI, so SysTick /
- * device IRQs could otherwise corrupt rtos_sched_next).
- *
- * - Save r4-r11 of the outgoing task on its PSP.
- * - Set MSP to _estack to discard the reset/main call chain; the kernel
- *   never returns to main() after rtos_start().
- * - Pick the next TCB, restore its r4-r11 + exception frame, set PSP.
- * - Return with EXC_RETURN in RTOS_EXC_RETURN_PSP (privileged Thread, PSP).
- */
-ATTR_NAKED void isr_pendsv(void)
-{
-    __asm__ volatile(".syntax unified           \n"
-                     "cpsid i                   \n"
-                     "ldr   r1, =g_rtos_current \n"
-                     "ldr   r2, [r1]            \n"
-                     "cmp   r2, #0              \n"
-                     "beq   1f                  \n"
-                     "mrs   r0, psp             \n"
-                     "movs  r3, #32             \n"
-                     "subs  r0, r0, r3          \n"
-                     "str   r0, [r2]            \n"
-                     "stmia r0!, {r4-r7}        \n"
-                     "mov   r4, r8              \n"
-                     "mov   r5, r9              \n"
-                     "mov   r6, r10             \n"
-                     "mov   r7, r11             \n"
-                     "stmia r0!, {r4-r7}        \n"
-                     "1:                        \n"
-                     "ldr   r3, =_estack        \n"
-                     "msr   msp, r3             \n"
-                     "bl    rtos_sched_next     \n"
-                     "ldr   r0, [r0]            \n"
-                     "movs  r3, #16             \n"
-                     "adds  r0, r0, r3          \n"
-                     "ldmia r0!, {r4-r7}        \n"
-                     "mov   r8, r4              \n"
-                     "mov   r9, r5              \n"
-                     "mov   r10, r6             \n"
-                     "mov   r11, r7             \n"
-                     "movs  r3, #32             \n"
-                     "subs  r0, r0, r3          \n"
-                     "ldmia r0!, {r4-r7}        \n"
-                     "movs  r3, #16             \n"
-                     "adds  r0, r0, r3          \n"
-                     "msr   psp, r0             \n"
-                     "cpsie i                   \n"
-                     "ldr   r0, =" ASM_STRINGIFY(RTOS_EXC_RETURN_PSP) " \n"
-                     "mov   lr, r0              \n"
-                     "bx    lr                  \n");
-}
-
-/* clang-format on */

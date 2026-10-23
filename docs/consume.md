@@ -66,8 +66,8 @@ barestm_target_image(app LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker.ld)
 ```
 
 The custom script must `INCLUDE sections.ld` (and, for C011, `INCLUDE ivt.ld`).
-RAM origin is `0x20000080` so the 128-byte crash dump at SRAM base is never
-part of `.data`/`.bss`. See [example/custom_fw/linker.ld](../example/custom_fw/linker.ld).
+RAM origin is `0x20000080` so the 128-byte boot-data region at SRAM base
+([architecture](architecture.md#boot-data)) is never part of `.data`/`.bss`. See [example/custom_fw/linker.ld](../example/custom_fw/linker.ld).
 
 ## FetchContent
 
@@ -102,6 +102,7 @@ barestm_target_image(app FOOTER)
 | Target | What you get |
 | ------ | ------------ |
 | `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, `-fno-builtin-memcpy/memset`, warnings, C11, libgcc |
+| `barestm::device` | `compile_options` + include paths for the device pack and its CPU core |
 | `barestm::startup` | Vector table, `isr_reset`, C runtime, crash dump, `memcpy`/`memset`. **No** linker script |
 | `barestm::firmware` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |
 | `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
@@ -166,9 +167,9 @@ Updater commands: [tools/README.md](../tools/README.md#uart-update-iap).
 Firmware can request the bootloader IAP listen loop without a fault:
 
 ```c
-#include "crash_dump.h"
+#include "bootdata.h"
 
-crash_dump_request_iap(); /* writes IAP_REQUEST_MAGIC, then system_reset() */
+bootdata_iap_enter(); /* writes BOOTDATA_IAP_MAGIC, then system_reset() */
 ```
 
 ## IRQ overrides
@@ -183,25 +184,29 @@ void isr_usart1(void)
 ```
 
 C011 IRQ names live in [device/stm32c011xx/vectors.c](../device/stm32c011xx/vectors.c).
+An enabled IRQ without a handler lands in `isr_default`, which captures a
+crash whose fault type is the exception number (16 + IRQ number).
 `isr_hardfault` and `isr_nmi` from the crash-dump entry are **weak**; a
-consumer strong `isr_hardfault` replaces the dump capture.
+consumer strong `isr_hardfault` replaces the dump capture. See
+[crash capture](architecture.md#crash-capture) for every capture path.
 
 ## Reset cause
 
 `isr_reset` records why the chip reset before the C runtime starts:
-`crash_dump_record_reset_cause()` maps the device flags to portable
-`RESET_CAUSE_*` bits, stores them in the crash record and clears the
-flags. With a bootloader, the bootloader records them and the firmware
-keeps that value. Read it with `crash_dump_reset_cause()`.
+`bootdata_init()` maps the device flags to portable
+`RESET_CAUSE_*` bits, stores them in the [boot data](architecture.md#boot-data)
+and clears the flags. With a bootloader, the bootloader records them and
+the firmware keeps that value. Read it with `bootdata_reset_cause()` from
+`"bootdata.h"`; read the crash record with `crash_dump_present()` from
+`"crash_dump.h"`.
 
 | Dump present | Cause | Meaning |
 | --- | --- | --- |
 | yes | `IWDG` / `WWDG` | Crash captured and halted, then reset by the hardware watchdog |
 | yes | `PIN` only | Crash captured and halted, then reset by NRST or a debugger |
-| yes | `SW` | Crash captured, then reset by the capture (`RESET_ON_CRASH`) |
 | no | `WWDG` | WWDG timeout without capture: EWI off, IRQs masked, or a higher-priority handler stuck |
 | no | `IWDG` | Hang caught by the IWDG (no early interrupt on C011) |
-| no | `SW` | Deliberate `system_reset()`, e.g. `crash_dump_request_iap()` |
+| no | `SW` | Deliberate `system_reset()`, e.g. `bootdata_iap_enter()` |
 | - | `POR` | Power-on: the dump and IAP request are invalidated |
 
 Internal resets also drive NRST, so `PIN` usually accompanies the others.
@@ -220,11 +225,10 @@ Use separate build directories to retain multiple configurations.
 | -------- | ------- | ------ |
 | `STM32_DEVICE` | `stm32c011xx` | Device pack under `device/` |
 | `BARESTM_BUILD_BOOTLOADER` | OFF (consumers) | Build `bootloader`; ignored when this repo is CMake root |
-| `CRASH_DUMP_UART_ENABLED` | OFF | UART crash dump; pulls `barestm::drivers` into startup |
-| `RESET_ON_CRASH` | OFF | Reset after a crash capture instead of halting |
-| `STARTUP_USART_BAUD_RATE` | 115200 | With `SYSTEM_CORE_CLOCK_HZ`, precomputes BRR |
+| `CRASH_DUMP_UART_ENABLED` | OFF | UART crash dump on the [console](#usart); links `barestm::drivers` into startup. Without a running console the record waits in boot data for the bootloader |
+| `CONSOLE_BAUD_RATE` | 115200 | USART1 console baud rate (crash dump, `log_usart`, IAP); BRR is precomputed from `SYSTEM_CORE_CLOCK_HZ` |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
-| `STARTUP_USART_POLL_LIMIT` | 100000 | UART poll budget |
+| `CRASH_DUMP_UART_POLL_LIMIT` | 100000 | Per-wait UART poll budget for crash-dump output |
 | `STACK_MARGIN` | 256 | Bytes below `_estack` for MSP (linker `_stack_margin`); heap ends at the same gap ([malloc.md](malloc.md), [rtos.md](rtos.md)) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `RTOS_WDG_ENABLED` | OFF | Optional per-task software watchdog |
@@ -241,24 +245,29 @@ That option is ignored unless this repo is the CMake root.
 
 ## Core helpers
 
-Header-only CPU and system helpers from `core/`. They are on the include path
-of every `barestm::startup` consumer (`barestm::firmware`,
-`barestm::firmware_direct`), so no extra target is needed.
+Header-only CPU and system helpers from `device/arch/<arch>/` and `core/`. `barestm::startup` and
+`barestm::drivers` link `barestm::device`, so `barestm::firmware`,
+`barestm::firmware_direct` and `barestm::drivers` consumers get them with no
+extra target.
 
 | Header | API | Purpose |
 | ------ | --- | ------- |
-| [`cpu.h`](../core/cpu.h) | `cpu_nop`, `cpu_wfi`, `cpu_wfe`, `cpu_sev` | Hint instructions: idle/sleep and event wake-up |
+| [`cpu.h`](../device/arch/armv6m/cpu.h) | `cpu_nop`, `cpu_wfi`, `cpu_wfe`, `cpu_sev` | Hint instructions: idle/sleep and event wake-up |
 | | `cpu_dmb`, `cpu_dsb`, `cpu_isb` | Memory and instruction barriers |
 | | `cpu_bkpt` | Software breakpoint |
 | | `cpu_get/set_primask`, `cpu_get/set_control`, `cpu_get_ipsr` | Interrupt mask, stack/privilege mode, active exception |
 | | `cpu_get/set_msp`, `cpu_get/set_psp` | Main and process stack pointers |
-| [`interrupts.h`](../core/interrupts.h) | `irq_save`, `irq_restore` | Nest-safe critical sections (PRIMASK) |
+| [`interrupts.h`](../device/arch/armv6m/interrupts.h) | `irq_save`, `irq_restore` | Nest-safe critical sections (PRIMASK) |
 | | `irq_disable`, `irq_enable` | Explicit global mask/unmask |
-| [`system.h`](../core/system.h) | `system_halt`, `system_reset` | Stop with IRQs masked; request a system reset |
+| [`system.h`](../core/system.h) | `system_halt`, `system_reset` | Deliberate stop with IRQs masked; request a system reset |
+| | `system_panic` | Report a detected bug: capture a crash, then halt |
+| [`crash_dump.h`](../core/crash_dump.h) | `crash_dump_capture(type, aux)` | Report a detected failure with the caller's `CRASH_FAULT_*` and `aux`, then halt |
+| [`exc_isr.h`](../device/arch/armv6m/exc_isr.h) | `EXC_CHECKED_ISR(isr, service)` | Interrupt handled in C that may end in a crash capture with the interrupted frame |
 | [`compiler.h`](../core/compiler.h) | `ATTR_*` attributes, `ASM_STRINGIFY` | Toolchain attributes and asm string helpers |
 
 Each `cpu_*` helper inlines to a single instruction. Usage notes for each helper
-are in the header comments.
+are in the header comments. Consumer projects must enable `ASM`
+(`project(my_fw C ASM)`): the package's exception entry is a `.S` file.
 
 ## Drivers
 
@@ -277,9 +286,35 @@ Include `device.h` for the selected MCU's register map.
 ### USART
 
 `usart_console_init` / `usart_console_deinit` are this package's
-IAP / crash-dump / debug UART (USART1 on PA0/PA1). `usart_8n1_poll_enable`
-sets USART1 to 8-N-1 poll + FIFO and leaves pinmux to the caller.
+IAP / crash-dump / debug UART (USART1 on PA0/PA1). Nothing starts it at
+reset: call `usart_console_init(CONSOLE_USART_BRR)` in `main()` before
+`LOG_*` output or a crash report; the bootloader does this itself. `LOG_*`
+writes wait without limit, so they hang if the console was never started.
+`usart_8n1_poll_enable` sets USART1 to 8-N-1 poll + FIFO and leaves pinmux
+to the caller.
 `usart_write_*` / `usart_read_byte` / `usart_flush` talk to USART1.
+
+### WWDG early warning
+
+With `ewi = 1`, the driver's own `isr_wwdg` handles the early-warning
+interrupt; the application must not define `isr_wwdg`. The handler clears
+the flag, feeds once with `WWDG_EWI_FEED` (17 ticks until reset), then calls
+`wwdg_ewi_cb()`:
+
+```c
+int wwdg_ewi_cb(void)
+{
+    motor_off();  /* put outputs into a safe state */
+    return 0;     /* 0: capture a crash; nonzero: resume */
+}
+```
+
+The weak default returns 0, so the early warning is captured as a crash
+(WWDG exception number, `aux` = `WWDG_CRASH_EWI`, with the interrupted PC
+and registers) and the CPU halts until the WWDG resets it. Return nonzero to
+resume; the application must then keep feeding inside the window, and the
+window must be at least `WWDG_EWI_FEED`, or its next regular feed lands too
+early and resets.
 
 ## RTT logging
 

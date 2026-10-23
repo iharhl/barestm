@@ -16,11 +16,14 @@ endif()
 
 # Select port source file based on chosen CPU
 if(STM32_CPU STREQUAL "cortex-m0plus")
-    set(RTOS_PORT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/rtos_port_cm0plus.c)
+    set(RTOS_PORT_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/rtos_port_cm0plus.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/rtos_switch_cm0plus.S
+    )
 else()
     message(FATAL_ERROR
         "barestm::rtos_preempt has no port for STM32_CPU=${STM32_CPU}. "
-        "Add rtos_port_<cpu>.c and select it here.")
+        "Add rtos_port_<cpu>.c / rtos_switch_<cpu>.S and select them here.")
 endif()
 
 add_library(barestm_rtos_preempt INTERFACE)
@@ -41,9 +44,8 @@ endif()
 target_include_directories(barestm_rtos_preempt INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../core
-    ${STM32_DEVICE_DIR}
 )
-target_link_libraries(barestm_rtos_preempt INTERFACE barestm::compile_options)
+target_link_libraries(barestm_rtos_preempt INTERFACE barestm::device)
 target_compile_definitions(barestm_rtos_preempt INTERFACE
     RTOS_ENABLED
     $<$<BOOL:${RTOS_WDG_ENABLED}>:RTOS_WDG_ENABLED>

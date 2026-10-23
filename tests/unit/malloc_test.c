@@ -259,6 +259,7 @@ void test_double_free_halts(void)
     TEST_ASSERT_NOT_NULL(p);
     free(p);
     EXPECT_HALT(free(p));
+    TEST_ASSERT_TRUE(panic_called); /* corruption is a crash */
 }
 
 void test_realloc_already_freed_halts(void)

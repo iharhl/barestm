@@ -1,28 +1,35 @@
 /*
- * STM32C011xx vector table and weak device-IRQ aliases.
+ * STM32C011xx vector table and weak handler aliases.
  *
- * Core exceptions (NMI, HardFault, SVCall, PendSV, SysTick) are provided
- * by core/startup.c. Override a device IRQ by defining the matching
- * strong symbol (e.g. isr_usart1).
+ * Reset lives in core/startup.c; NMI and HardFault are the crash-dump
+ * entry handlers in device/arch/<arch>/exc_entry.S. Every other exception
+ * and IRQ defaults to isr_default. Override one by defining the matching
+ * strong symbol.
  */
 
+#include "compiler.h"
+#include "cpu.h"
+#include "crash_dump.h"
 #include "startup.h"
-#include "system.h"
 
 extern uint32_t _estack;
 
+/*
+ * Unhandled exception or IRQ: capture a crash whose fault type is the
+ * exception number (16 + IRQ number for device IRQs), then halt.
+ */
 ATTR_WEAK void isr_default(void)
 {
-    system_halt();
+    crash_dump_save(0, 0U, cpu_get_ipsr(), 0U);
 }
 
 /* Core exceptions. */
 void isr_reset(void);
 void isr_nmi(void);
 void isr_hardfault(void);
-void isr_svcall(void);
-void isr_pendsv(void);
-void isr_systick(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_svcall(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_pendsv(void);
+ATTR_WEAK ATTR_ALIAS(isr_default) void isr_systick(void);
 
 /* Device-specific IRQs (STM32C011F6). */
 ATTR_WEAK ATTR_ALIAS(isr_default) void isr_wwdg(void);

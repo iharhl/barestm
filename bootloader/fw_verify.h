@@ -17,7 +17,7 @@
 #define FW_IMAGE_MIN_SIZE   (STM32_VECTOR_TABLE_SIZE + FW_MIN_INSTR_SIZE)
 #define FW_IMAGE_MAX_SIZE   (FW_SIZE - FW_FOOTER_SIZE)
 /* MSP must leave room for at least one stacked exception frame above the
-   crash-dump region (first push must not overwrite the dump). */
+   boot-data region. */
 #define FW_MIN_STACK_SIZE   32U
 
 typedef struct {

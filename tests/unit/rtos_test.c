@@ -34,16 +34,14 @@ static uint32_t wdg_expired_count;
 static uint32_t wdg_expired_aux;
 
 /* Exercise the production weak failure handler. */
-void crash_dump_capture(const uint32_t *frame,
-                        uint32_t exc_return,
-                        uint32_t fault_type,
-                        uint32_t aux,
-                        const uint32_t *cpu)
+void crash_dump_save(const uint32_t *frame,
+                     uint32_t exc_return,
+                     uint32_t fault_type,
+                     uint32_t aux)
 {
     TEST_ASSERT_NULL(frame);
-    TEST_ASSERT_NULL(cpu);
     TEST_ASSERT_EQUAL_UINT32(0U, exc_return);
-    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_WDG, fault_type);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_RTOS_WDG, fault_type);
     TEST_ASSERT_EQUAL_UINT32(1U, s_host_primask);
     wdg_expired_count++;
     wdg_expired_aux = aux;
@@ -563,6 +561,7 @@ void test_delay_forever_halts(void)
     start_tasks();
 
     EXPECT_HALT(rtos_delay(RTOS_WAIT_FOREVER));
+    TEST_ASSERT_TRUE(panic_called);
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_RUNNING, tcb_a.state);
 }
 
