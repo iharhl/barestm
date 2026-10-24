@@ -14,4 +14,8 @@ target_include_directories(barestm_drivers PUBLIC
 )
 
 target_link_libraries(barestm_drivers PUBLIC barestm::device)
+# It is a static library, so it needs its own LTO setting to match the
+# Release images (as in cmake/target.cmake).
+set_property(TARGET barestm_drivers PROPERTY
+    INTERPROCEDURAL_OPTIMIZATION_RELEASE ${BARESTM_LTO})
 add_library(barestm::drivers ALIAS barestm_drivers)

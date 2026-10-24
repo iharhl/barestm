@@ -218,13 +218,15 @@ Supply options as `-DNAME=VALUE` when configuring, or through `cacheVariables`
 in your preset. Set package cache options before FetchContent / `add_subdirectory`.
 
 With the supplied toolchain, `CMAKE_BUILD_TYPE=Debug` uses `-Og` and `Release`
-uses `-Os`; `DEBUG_OPTIMIZATION=-O0` enables full line stepping in Debug.
+uses `-Os` with link-time optimization (`BARESTM_LTO`);
+`DEBUG_OPTIMIZATION=-O0` enables full line stepping in Debug.
 `CMAKE_EXPORT_COMPILE_COMMANDS=ON` generates an editor compilation database.
 Use separate build directories to retain multiple configurations.
 
 | Variable | Default | Effect |
 | -------- | ------- | ------ |
 | `STM32_DEVICE` | `stm32c011xx` | Device pack under `device/` |
+| `BARESTM_LTO` | ON | Release images from `barestm_target_image()` and `barestm::drivers` use LTO; a toolchain without LTO support turns it OFF with a warning. LTO cannot see names inside inline asm, so a C function called only from there needs `ATTR_USED` (`EXC_CHECKED_ISR` does this for its service) |
 | `BARESTM_BUILD_BOOTLOADER` | OFF (consumers) | Build `bootloader`; ignored when this repo is CMake root |
 | `CRASH_DUMP_UART_ENABLED` | OFF | UART crash dump on the [console](#usart); links `barestm::drivers` into startup. Without a running console the record waits in boot data for the bootloader |
 | `CONSOLE_BAUD_RATE` | 115200 | USART1 console baud rate (crash dump, `log_usart`, IAP); BRR is precomputed from `SYSTEM_CORE_CLOCK_HZ` |

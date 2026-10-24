@@ -25,6 +25,19 @@ set(BARESTM_PACKAGE_ROOT "${BARESTM_PACKAGE_ROOT}" CACHE INTERNAL
 set(BARESTM_CORE_LINKER_DIR "${BARESTM_PACKAGE_ROOT}/core/linker" CACHE INTERNAL
     "Path to core/linker (sections.ld)")
 
+# Release images link with LTO unless BARESTM_LTO is OFF. Debug ones do not.
+option(BARESTM_LTO "Link Release images with link-time optimization" ON)
+if(BARESTM_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT _barestm_lto OUTPUT _barestm_lto_error LANGUAGES C)
+    if(NOT _barestm_lto)
+        set(BARESTM_LTO OFF CACHE BOOL
+            "Link Release images with link-time optimization" FORCE)
+        message(WARNING
+            "BARESTM_LTO is not supported, turned OFF: ${_barestm_lto_error}")
+    endif()
+endif()
+
 function(barestm_target_image target)
     set(options DISASM FOOTER)
     set(oneValueArgs LINKER_SCRIPT PAD_TO SIZE_REPORT)
@@ -83,6 +96,20 @@ function(barestm_target_image target)
     endif()
 
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${_link_depends})
+
+    # Release LTO. Code generation runs at link time, so the section flags
+    # are repeated there for --gc-sections and per-symbol map entries.
+    # Keep memcpy/memset out of LTO: it could prune them as unused before
+    # code generation inserts implicit calls to them.
+    if(BARESTM_LTO)
+        set_property(TARGET ${target} PROPERTY
+            INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+        target_link_options(${target} PRIVATE
+            $<$<CONFIG:Release>:-ffunction-sections -fdata-sections>)
+        set_source_files_properties(${BARESTM_PACKAGE_ROOT}/core/mem.c
+            TARGET_DIRECTORY ${target}
+            PROPERTIES COMPILE_OPTIONS -fno-lto)
+    endif()
 
     find_program(ARM_OBJCOPY arm-none-eabi-objcopy REQUIRED)
     find_program(ARM_OBJDUMP arm-none-eabi-objdump)

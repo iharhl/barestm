@@ -20,7 +20,7 @@ Use **Select Configure Preset**, **Configure**, **Build**, then **Run Tests**.
 | `arm-gcc-debug-o0` | `build/debug-o0` | Debug with `-O0` for full line stepping |
 | `arm-gcc-debug-diag` | `build/debug-diag` | Debug, UART crash reports, bootloader USART logging |
 | `arm-gcc-debug-diag-rtt` | `build/debug-diag-rtt` | Debug, bootloader RTT logging, UART crash reports off |
-| `arm-gcc-release` | `build/release` | Release with `-Os` |
+| `arm-gcc-release` | `build/release` | Release with `-Os` and LTO |
 | `arm-gcc-release-diag` | `build/release-diag` | Release with UART diagnostics |
 | `arm-gcc-release-diag-rtt` | `build/release-diag-rtt` | Release with RTT diagnostics |
 | `arm-gcc-release-iap` | `build/release-iap` | Release with UART firmware updates |

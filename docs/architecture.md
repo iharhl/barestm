@@ -131,12 +131,12 @@ counted. Re-measure after a size-sensitive change.
 | ----- | ----- | ----: | ---: | ------ |
 | Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLED=ON`, `BL_DEBUG_LOG=usart` | 2848 B | 320 B | 69.5% of 4 KB flash |
 | Bootloader, debug RTT | `-Og`, `BL_DEBUG_LOG=rtt` (`arm-gcc-debug-diag-rtt`) | 2480 B | 600 B | 60.5% of 4 KB flash |
-| Bootloader, release RTT | `-Os`, `BL_DEBUG_LOG=rtt` (`arm-gcc-release-diag-rtt`) | 2208 B | 600 B | 53.9% of 4 KB flash |
-| Bootloader | `-Os` (release, no extras) | 1360 B | 256 B | 33.2% of 4 KB flash |
-| Bootloader, UART update | `-Os`, `BL_IAP_ENABLED=ON` | 2780 B | 256 B | 67.9% of 4 KB flash |
-| Firmware + malloc | `-Os`, [`examples/malloc`](../examples/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1804 B | 280 B | 5.5% of 32 KB flash, 4.6% of 6 KB SRAM |
-| Firmware + RTOS | `-Os`, [`examples/rtos_preempt`](../examples/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2864 B | 1380 B | 8.7% of 32 KB flash, 22.5% of 6 KB SRAM |
-| Firmware + log | `-Os`, [`examples/custom_fw`](../examples/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 1156 B | 256 B | 3.5% of 32 KB flash, 4.2% of 6 KB SRAM |
+| Bootloader, release RTT | `-Os`, LTO, `BL_DEBUG_LOG=rtt` (`arm-gcc-release-diag-rtt`) | 1944 B | 600 B | 47.5% of 4 KB flash |
+| Bootloader | `-Os`, LTO (release, no extras) | 1192 B | 256 B | 29.1% of 4 KB flash |
+| Bootloader, UART update | `-Os`, LTO, `BL_IAP_ENABLED=ON` | 2420 B | 256 B | 59.1% of 4 KB flash |
+| Firmware + malloc | `-Os`, LTO, [`examples/malloc`](../examples/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1688 B | 284 B | 5.2% of 32 KB flash, 4.6% of 6 KB SRAM |
+| Firmware + RTOS | `-Os`, LTO, [`examples/rtos_preempt`](../examples/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2396 B | 1392 B | 7.3% of 32 KB flash, 22.7% of 6 KB SRAM |
+| Firmware + log | `-Os`, LTO, [`examples/custom_fw`](../examples/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 940 B | 256 B | 2.9% of 32 KB flash, 4.2% of 6 KB SRAM |
 
 Every image's SRAM includes the 128 B boot data and the
 [crash stack](#crash-capture) (128 B, or 192 B with the UART report); a

@@ -23,10 +23,13 @@
  * exc_checked_entry (exc_entry.S). It uses only r0 and r2, which the
  * hardware has already stacked, and leaves lr (EXC_RETURN) and sp alone.
  *
+ * The service is marked used so LTO keeps it.
+ *
  * Use without a trailing semicolon: it expands to a function definition.
  */
 /* clang-format off */
 #define EXC_CHECKED_ISR(name, service)                                      \
+    uint32_t service(void) ATTR_USED;                                       \
     ATTR_NAKED void name(void)                                              \
     {                                                                       \
         __asm__ volatile("ldr r2, =" #service "      \n"                    \
