@@ -179,134 +179,71 @@ static int malloc_block_size_sane(const block_t *b)
     return 1;
 }
 
-/*
- * Physical predecessor in the heap. Walks forward from heap_start;
- * rejects zero / unaligned / out-of-range sizes so a corrupted header
- * cannot spin forever or HardFault.
- */
-static block_t *prev_phys(block_t *b)
-{
-    block_t *prev = NULL;
-    block_t *cur  = (block_t *)heap_start_ptr;
-
-    while ((uint8_t *)cur < (uint8_t *)b && is_within_heap(cur)) {
-        if (!MALLOC_BLOCK_MAGIC_OK(cur) || !malloc_block_size_sane(cur)) {
-            system_panic();
-            return NULL;
-        }
-        prev = cur;
-        cur  = next_phys(cur);
-    }
-
-    return prev;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Free-list maintenance                                             */
-/* ------------------------------------------------------------------ */
-
-/* Insert block into the free list preserving address order.
- * The "next" links live in each free block's payload. */
-static void free_list_insert(block_t *b)
-{
-    /* cppcheck does not trace writes through data_from_block casts. */
-    // cppcheck-suppress constVariablePointer
-    block_t *prev = NULL;
-    block_t *cur  = free_list;
-
-    while (cur != NULL && (uint8_t *)cur < (uint8_t *)b) {
-        if (!MALLOC_BLOCK_MAGIC_OK(cur)) {
-            system_panic();
-            return;
-        }
-        prev = cur;
-        cur  = free_list_get_next(cur); /* advance: follow next */
-    }
-
-    if (prev == NULL) {
-        free_list = b;
-    } else {
-        free_list_set_next(prev, b); /* prev -> b */
-    }
-    free_list_set_next(b, cur); /* b -> old cur (or NULL) */
-}
-
-/* Remove block from the free list. */
-// cppcheck-suppress constParameterPointer
-static void free_list_remove(block_t *b)
-{
-    // cppcheck-suppress constVariablePointer
-    block_t *prev = NULL;
-    block_t *cur  = free_list;
-
-    while (cur != NULL && cur != b) {
-        if (!MALLOC_BLOCK_MAGIC_OK(cur)) {
-            system_panic();
-            return;
-        }
-        prev = cur;
-        cur  = free_list_get_next(cur); /* advance: follow next */
-    }
-
-    if (cur == NULL) {
-        return;
-    }
-
-    /* Unlink b: prev (or free_list) skips straight to b's successor. */
-    if (prev == NULL) {
-        free_list = free_list_get_next(b);
-    } else {
-        free_list_set_next(prev, free_list_get_next(b));
-    }
-}
-
 /* ------------------------------------------------------------------ */
 /*  Coalesce                                                          */
 /* ------------------------------------------------------------------ */
 
 /*
- * Merge a newly-freed block with physically adjacent free neighbours
- * (both forward and backward), then re-insert the merged block into
- * the free list. The free list is kept sorted by address, so inserting
- * the merged block preserves the ordering.
+ * Put a newly-freed block back on the free list, merging it with
+ * physically adjacent free neighbours. The list is sorted by address, so
+ * one walk finds the free blocks just before (prev) and after (next) b.
+ * A free physical neighbour is always one of them:
+ *
+ *   [ prev ][ used ... ][ b ][ next ]   forward merge only
+ *   [ prev ][ b ][ used ... ][ next ]   backward merge only
  */
 static void coalesce(block_t *b)
 {
-    /* Validate b before next_phys - a bad size can hang or mis-merge. */
-    if (!malloc_block_size_sane(b)) {
-        system_panic();
-        return;
+    /* cppcheck does not trace writes through data_from_block casts. */
+    // cppcheck-suppress constVariablePointer
+    block_t *prev = NULL;
+    block_t *next = free_list;
+
+    while (next != NULL && (uint8_t *)next < (uint8_t *)b) {
+        if (!MALLOC_BLOCK_MAGIC_OK(next)) {
+            system_panic();
+        }
+        prev = next;
+        next = free_list_get_next(next);
     }
 
-    block_t *next = next_phys(b);
+    /* A neighbour overlapping b means a corrupted size or link. */
+    if ((prev != NULL && (uint8_t *)next_phys(prev) > (uint8_t *)b) ||
+        (next != NULL && (uint8_t *)next_phys(b) > (uint8_t *)next)) {
+        system_panic();
+    }
 
     /* Forward merge:
      *   before:  [## free b ##][## free next ##]
      *   after:   [####### free b (b+next) #######]
      */
-    if (is_within_heap(next) && MALLOC_BLOCK_FREE(next)) {
+    if (next != NULL && next_phys(b) == next) {
         if (!MALLOC_BLOCK_MAGIC_OK(next) || !malloc_block_size_sane(next)) {
             system_panic();
-            return;
         }
-        free_list_remove(next);
         b->hdr =
             block_encode(MALLOC_BLOCK_SIZE(b) + MALLOC_BLOCK_SIZE(next), 0);
+        next = free_list_get_next(next);
     }
 
     /* Backward merge:
      *   before:  [## free prev ##][## free b ##]
      *   after:   [###### free prev (prev+b) ######]
      */
-    block_t *prev = prev_phys(b);
-    if (prev != NULL && MALLOC_BLOCK_FREE(prev)) {
-        free_list_remove(prev);
+    if (prev != NULL && next_phys(prev) == b) {
         prev->hdr =
             block_encode(MALLOC_BLOCK_SIZE(prev) + MALLOC_BLOCK_SIZE(b), 0);
-        b = prev; /* merged block is now at prev */
+        free_list_set_next(prev, next);
+        return;
     }
 
-    free_list_insert(b);
+    /* No backward merge: link prev (or the list head) -> b -> next. */
+    if (prev == NULL) {
+        free_list = b;
+    } else {
+        free_list_set_next(prev, b);
+    }
+    free_list_set_next(b, next);
 }
 
 /* ------------------------------------------------------------------ */

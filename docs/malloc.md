@@ -106,7 +106,9 @@ by the caller.
 ## Coalescing
 
 On `free`, merge with physically adjacent free neighbours so the heap does
-not shatter into tiny free fragments.
+not shatter into tiny free fragments. Because the free list is address-sorted,
+one walk finds the free blocks just before (`prev`) and after (`next`) `b`;
+a free physical neighbour is always one of them.
 
 ### Forward
 
@@ -115,8 +117,8 @@ not shatter into tiny free fragments.
   after:   [####### free b (b+next) #######]
 ```
 
-Remove `next` from the free list and rewrite `b`’s header with the combined
-size.
+If `next` starts where `b` ends, `b` takes over `next`'s list slot and
+its header gets the combined size.
 
 ### Backward
 
@@ -125,11 +127,8 @@ size.
   after:   [###### free prev (prev+b) ######]
 ```
 
-The physical predecessor is found by walking from the heap start. Remove
-`prev` from the free list, absorb `b` into `prev`, then continue with
-`b = prev`.
-
-Finally the merged block goes back on the free list in address order.
+If `prev` ends where `b` starts, `prev` absorbs `b` and stays in place.
+Otherwise `b` is linked between `prev` and `next`.
 
 
 ## Public APIs
@@ -215,7 +214,8 @@ Limitations:
 Free-list walks and free/realloc of a live block check header magic and
 size before the used bit, so a coalesced-away header
 is treated as corruption rather than a quiet double-free. An in-heap
-already-free block (double-free / already-freed `realloc`) also halts.
+already-free block (double-free / already-freed `realloc`) also halts, and so
+does a freed block that overlaps its free-list neighbours.
 Pointers outside the heap stay silent. Failure calls `system_panic()`,
 which records the caller's address in the crash record (boot-data region),
 then halts.
