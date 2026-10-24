@@ -161,7 +161,7 @@ void test_calloc_zeros_memory(void)
 
 void test_calloc_overflow_returns_null(void)
 {
-    TEST_ASSERT_NULL(calloc((UINT32_MAX / 2U) + 1U, 4U));
+    TEST_ASSERT_NULL(calloc((SIZE_MAX / 2U) + 1U, 4U));
 }
 
 void test_realloc_null_acts_like_malloc(void)
@@ -212,9 +212,9 @@ void test_realloc_shrink_returns_same_pointer(void)
 
 void test_malloc_overflow_returns_null(void)
 {
-    TEST_ASSERT_NULL(malloc(UINT32_MAX));
-    TEST_ASSERT_NULL(malloc(UINT32_MAX - 1U));
-    TEST_ASSERT_NULL(malloc(UINT32_MAX - 3U));
+    TEST_ASSERT_NULL(malloc(SIZE_MAX));
+    TEST_ASSERT_NULL(malloc(SIZE_MAX - 1U));
+    TEST_ASSERT_NULL(malloc(SIZE_MAX - 3U));
 }
 
 void test_realloc_overflow_returns_null_not_old_ptr(void)
@@ -223,7 +223,7 @@ void test_realloc_overflow_returns_null_not_old_ptr(void)
     void *q;
 
     TEST_ASSERT_NOT_NULL(p);
-    q = realloc(p, UINT32_MAX);
+    q = realloc(p, SIZE_MAX);
     TEST_ASSERT_NULL(q);
     /* Original block must remain valid for the caller to free. */
     free(p);

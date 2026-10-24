@@ -15,14 +15,14 @@
  * Design: docs/malloc.md.
  */
 
-#include <stdint.h>
+#include <stddef.h>
 
 #ifdef RTOS_ENABLED
 #error "barestm::malloc cannot be linked with barestm::rtos_preempt"
 #endif
 
 /* Allocate size bytes, uninitialized. Returns NULL for zero size or failure. */
-void *malloc(uint32_t size);
+void *malloc(size_t size);
 
 /* Release an allocation for reuse. NULL is a no-op. */
 void free(void *ptr);
@@ -32,10 +32,10 @@ void free(void *ptr);
  * the smaller size. NULL ptr acts as malloc; zero size frees and returns NULL.
  * On allocation failure, returns NULL and leaves the original block intact.
  */
-void *realloc(void *ptr, uint32_t size);
+void *realloc(void *ptr, size_t size);
 
 /* Allocate num elements of size bytes, zeroed. Returns NULL for zero size,
  * multiplication overflow, or allocation failure. */
-void *calloc(uint32_t num, uint32_t size);
+void *calloc(size_t num, size_t size);
 
 #endif /* MALLOC_H */

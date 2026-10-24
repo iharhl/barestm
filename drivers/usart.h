@@ -24,7 +24,7 @@ int usart_console_init(uint32_t brr);
  * Enable USART1 as 8-N-1 poll + FIFO. Does not touch GPIO; the caller muxes
  * pins (or uses usart_console_init). Same brr rule as usart_console_init.
  */
-int usart_8n1_poll_enable(uint32_t brr);
+int usart_enable(uint32_t brr);
 
 /* Flush TX, disable USART1, restore PA0/PA1 to analog, gate USART1/GPIOA.
    No-op if the USART1 clock is already off. */

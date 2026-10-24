@@ -4,9 +4,9 @@
 #include "crash_dump.h"
 #include "rcc.h"
 #include "crc.h"
-#include "fw_verify.h"
-#include "fw_jump.h"
-#include "fw_iap.h"
+#include "verify.h"
+#include "jump.h"
+#include "iap.h"
 #include "log.h"
 #include "usart.h"
 

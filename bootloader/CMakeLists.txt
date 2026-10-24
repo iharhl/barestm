@@ -19,12 +19,12 @@ endif()
 
 add_executable(bootloader
     main.c
-    fw_verify.c
-    fw_jump.c
+    verify.c
+    jump.c
     ${STM32_ARCH_DIR}/enter_image.S
 )
 if(BL_IAP_ENABLED)
-    target_sources(bootloader PRIVATE fw_iap.c)
+    target_sources(bootloader PRIVATE iap.c)
 endif()
 
 target_link_libraries(bootloader PRIVATE

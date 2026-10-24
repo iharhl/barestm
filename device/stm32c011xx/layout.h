@@ -50,8 +50,7 @@
 #define BOOTDATA_SIZE      128U
 #define BOOTDATA_END       (BOOTDATA_BASE + BOOTDATA_SIZE)
 
-/* Guard to not preprocess within assembly (this file in included
- * in exc_entry.S). */
+/* C only: exc_entry.S also includes this file. */
 #ifndef __ASSEMBLER__
 _Static_assert((BL_SIZE % FLASH_PAGE_SIZE) == 0U,
                "FW_START_PAGE must not truncate BL_SIZE");

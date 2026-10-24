@@ -95,7 +95,7 @@ def test_layout_matches_device_cmake() -> None:
     assert cmake["STM32_FLASH_BASE"] == c_values["FLASH_BASE"]
     assert cmake["STM32_FW_BASE"] == c_values["FW_BASE"]
     assert cmake["STM32_FLASH_SIZE"] == c_values["FLASH_SIZE"]
-    assert cmake["STM32_RAM_SIZE"] == c_values["SRAM_SIZE"]
+    assert cmake["STM32_SRAM_SIZE"] == c_values["SRAM_SIZE"]
     assert cmake["STM32_BL_SIZE"] == c_values["BL_SIZE"]
     assert cmake["STM32_BOOTDATA_SIZE"] == c_values["BOOTDATA_SIZE"]
 

@@ -1,7 +1,7 @@
 # UART in-application programming (IAP)
 
 Opt-in firmware update over USART1. Source of truth:
-[`bootloader/fw_iap.c`](../bootloader/fw_iap.c) / [`bootloader/fw_iap.h`](../bootloader/fw_iap.h).
+[`bootloader/iap.c`](../bootloader/iap.c) / [`bootloader/iap.h`](../bootloader/iap.h).
 Host tool: [`tools/fw_update.py`](../tools/fw_update.py).
 
 Enable with:
@@ -100,8 +100,9 @@ and interrupts disabled.
   -> skip the check; recovery is never blocked, including a corrupt
   image whose footer magic is still intact.
 - `slot_ok != 0` and installed major unparsable -> accept.
-- `slot_ok != 0` and both parse -> accept `incoming >= installed` 
-  (upgrade and reflash; downgrade is NAK'd without erase).
+- `slot_ok != 0` and both parse -> accept if incoming major >= installed
+  major; a lower major is NAK'd without erase. Minor and patch are not
+  compared.
 
 On the 200 ms boot window, `main` verifies once before the gate
 when magic matches. After programming, the same `fw_verify()`
@@ -128,7 +129,7 @@ final image CRC (or a flash status bit), so a dropped byte costs a
 full 28 KB retransmit.
 
 **Software bounds only.** `iap_erase_fw()` / `iap_program_granule()`
-in [`bootloader/fw_iap.c`](../bootloader/fw_iap.c) reject pages below
+in [`bootloader/iap.c`](../bootloader/iap.c) reject pages below
 `FW_START_PAGE` and addresses outside `[FW_BASE, FW_BASE+FW_SIZE)`.
 The bootloader pages are not write protected by option bytes (WRP).
 

@@ -20,7 +20,7 @@
     .thumb
 
 /*
- * Re-usable `exc_frame` macro.
+ * Reusable `exc_frame` macro.
  *
  * r0 = address of the frame the CPU stacked on exception entry,
  * r1 = EXC_RETURN. Bit 2 of EXC_RETURN tells which stack it is on.

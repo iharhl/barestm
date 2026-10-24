@@ -2,10 +2,10 @@
 # Reusable barestm startup package
 #
 # External firmware consumers FetchContent this repository and link one of:
-#   barestm::firmware        - bootloader handoff
-#   barestm::firmware_direct - direct-reset layout
-#   barestm::startup         - vectors/C runtime/isr_reset + crash dump +
-#                              memcpy/memset (custom linker)
+#   barestm::firmware_handoff - bootloader handoff
+#   barestm::firmware_direct  - direct-reset layout
+#   barestm::startup          - vectors/C runtime/isr_reset + crash dump +
+#                               memcpy/memset (custom linker)
 #
 # USART1 console and optional UART crash-dump diagnostics (set before
 # FetchContent / add_subdirectory of this package):
@@ -88,17 +88,17 @@ if(CRASH_DUMP_UART_ENABLED)
 endif()
 
 # ------------------------------------------------------------------------------
-# barestm::firmware - handoff layout (after the bootloader)
+# barestm::firmware_handoff - handoff layout (after the bootloader)
 # ------------------------------------------------------------------------------
-add_library(barestm_firmware INTERFACE)
-add_library(barestm::firmware ALIAS barestm_firmware)
-target_link_libraries(barestm_firmware INTERFACE barestm_startup)
+add_library(barestm_firmware_handoff INTERFACE)
+add_library(barestm::firmware_handoff ALIAS barestm_firmware_handoff)
+target_link_libraries(barestm_firmware_handoff INTERFACE barestm_startup)
 # Handoff images need the CRC footer; see barestm_target_image(FOOTER).
-set_target_properties(barestm_firmware PROPERTIES
+set_target_properties(barestm_firmware_handoff PROPERTIES
     INTERFACE_GEN_FW_FOOTER ON
     COMPATIBLE_INTERFACE_BOOL GEN_FW_FOOTER
 )
-target_link_options(barestm_firmware INTERFACE
+target_link_options(barestm_firmware_handoff INTERFACE
     -T ${STM32_DEVICE_LINKER_DIR}/handoff.ld
     -L${BARESTM_CORE_LINKER_DIR}
     -L${STM32_DEVICE_LINKER_DIR}

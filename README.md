@@ -22,10 +22,10 @@ Currently supports **STM32C011F6** (Cortex-M0+, 32 KB flash, 6 KB SRAM).
 
 | Guide | Covers |
 | --- | --- |
-| [Examples](example/README.md) | Runnable consumer projects and expected hardware results |
+| [Examples](examples/README.md) | Runnable consumer projects and expected hardware results |
 | [Consuming the package](docs/consume.md) | Toolchains, dependency setup, targets, and configuration options |
 | [Architecture](docs/architecture.md) | Layers, memory layout, reset/handoff, and image sizes |
-| [Allocator](docs/malloc.md) / [RTOS](docs/rtos.md) | APIs and design |
+| [Allocator](docs/malloc.md) / [RTOS](docs/rtos.md) ([design](docs/rtos-design.md)) | APIs and design |
 | [UART IAP](docs/iap.md) | Update protocol, version policy, and recovery |
 | [Host tools](tools/README.md) | Packaging, updater commands, and test contracts |
 | [VS Code tooling](docs/vscode.md) | Repository presets, tasks, flashing, and debugging |
@@ -77,6 +77,6 @@ clang-format -i path/to/file.c
 Or format all project C sources and headers:
 
 ```bash
-find bootloader core device drivers example rtos services tests \( -name '*.c' -o -name '*.h' \) \
+find bootloader core device drivers examples rtos services tests \( -name '*.c' -o -name '*.h' \) \
   | xargs clang-format -i
 ```

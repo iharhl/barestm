@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 #include "layout.h"
-#include "fw_verify.h"
+#include "verify.h"
 
 int main(void)
 {

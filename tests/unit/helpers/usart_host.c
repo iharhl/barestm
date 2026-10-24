@@ -27,7 +27,7 @@ void usart_host_queue_rx(const uint8_t *data, size_t len)
     rx_len += len;
 }
 
-int usart_8n1_poll_enable(uint32_t brr)
+int usart_enable(uint32_t brr)
 {
     (void)brr;
     return 1;
@@ -35,7 +35,7 @@ int usart_8n1_poll_enable(uint32_t brr)
 
 int usart_console_init(uint32_t brr)
 {
-    return usart_8n1_poll_enable(brr);
+    return usart_enable(brr);
 }
 
 void usart_console_deinit(void) {}

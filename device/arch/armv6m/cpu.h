@@ -107,7 +107,7 @@ static ATTR_INLINE uint32_t cpu_get_primask(void)
 /*
  * Directly sets or clears the global interrupt mask (PRIMASK)
  * (1 = mask, 0 = unmask). NMI and HardFault remain unmasked.
- * Primarily used to restored the saved interrupt status after
+ * Primarily used to restore the saved interrupt status after
  * exiting a critical section.
  */
 static ATTR_INLINE void cpu_set_primask(uint32_t primask)

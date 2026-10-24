@@ -4,7 +4,8 @@
  *
  * The package supplies the vector table, isr_reset, C runtime, and crash
  * dump. FLASH/RAM layout comes from this directory's linker.ld (passed to
- * barestm_target_image), not from barestm::firmware{,_direct}.
+ * barestm_target_image), not from barestm::firmware_handoff or
+ * barestm::firmware_direct.
  */
 
 #include "log.h"

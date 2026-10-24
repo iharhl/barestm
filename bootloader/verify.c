@@ -1,6 +1,6 @@
 #include "device.h"
 #include "crc.h"
-#include "fw_verify.h"
+#include "verify.h"
 #include "log.h"
 
 static int fw_handler_address_valid(uint32_t handler,

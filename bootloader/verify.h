@@ -1,5 +1,5 @@
-#ifndef FW_VERIFY_H
-#define FW_VERIFY_H
+#ifndef VERIFY_H
+#define VERIFY_H
 
 #include <stdint.h>
 
@@ -45,4 +45,4 @@ typedef enum {
  */
 fw_status_t fw_verify(fw_handoff_t *handoff);
 
-#endif /* FW_VERIFY_H */
+#endif /* VERIFY_H */

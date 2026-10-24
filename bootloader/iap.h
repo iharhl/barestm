@@ -1,7 +1,7 @@
-#ifndef FW_IAP_H
-#define FW_IAP_H
+#ifndef IAP_H
+#define IAP_H
 
-#include "fw_verify.h"
+#include "verify.h"
 
 #define IAP_ACK             0x4BU /* 'K' */
 #define IAP_NAK             0x4EU /* 'N' */
@@ -32,4 +32,4 @@ fw_status_t iap_update(int slot_ok);
 /* Tell the host the post-program verify result (ACK or NAK + status). */
 void iap_report(fw_status_t status);
 
-#endif /* FW_IAP_H */
+#endif /* IAP_H */

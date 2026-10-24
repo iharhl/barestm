@@ -6,7 +6,7 @@ must be set **before** the consumer's `project()`.
 
 Supported device: **STM32C011F6** (`STM32_DEVICE=stm32c011xx`, the default).
 
-Runnable projects and hardware checks: [Examples](../example/README.md).
+Runnable projects and hardware checks: [Examples](../examples/README.md).
 
 ## Requirements
 
@@ -53,7 +53,7 @@ cmake --build build/debug
 For bootloader handoff, replace the link/image calls with:
 
 ```cmake
-target_link_libraries(app PRIVATE barestm::firmware)
+target_link_libraries(app PRIVATE barestm::firmware_handoff)
 barestm_target_image(app FOOTER)
 ```
 
@@ -67,7 +67,7 @@ barestm_target_image(app LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker.ld)
 
 The custom script must `INCLUDE sections.ld` (and, for C011, `INCLUDE ivt.ld`).
 RAM origin is `0x20000080` so the 128-byte boot-data region at SRAM base
-([architecture](architecture.md#boot-data)) is never part of `.data`/`.bss`. See [example/custom_fw/linker.ld](../example/custom_fw/linker.ld).
+([architecture](architecture.md#boot-data)) is never part of `.data`/`.bss`. See [examples/custom_fw/linker.ld](../examples/custom_fw/linker.ld).
 
 ## FetchContent
 
@@ -93,7 +93,7 @@ FetchContent_Declare(barestm
 FetchContent_MakeAvailable(barestm)
 
 add_executable(app src/main.c)
-target_link_libraries(app PRIVATE barestm::firmware)
+target_link_libraries(app PRIVATE barestm::firmware_handoff)
 barestm_target_image(app FOOTER)
 ```
 
@@ -104,7 +104,7 @@ barestm_target_image(app FOOTER)
 | `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, `-fno-builtin-memcpy/memset`, warnings, C11, libgcc |
 | `barestm::device` | `compile_options` + include paths for the device pack and its CPU core |
 | `barestm::startup` | Vector table, `isr_reset`, C runtime, crash dump, `memcpy`/`memset`. **No** linker script |
-| `barestm::firmware` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |
+| `barestm::firmware_handoff` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |
 | `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
 | `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem) |
@@ -121,7 +121,7 @@ generates `.hex` / `.bin` next to the ELF, using its load addresses.
 `STM32_FLASH_BASE` / `STM32_FW_BASE` respectively. Program the packaged images
 when using padding or a CRC footer.
 
-Handoff images (`barestm::firmware`) **require** `FOOTER`. Without the CRC
+Handoff images (`barestm::firmware_handoff`) **require** `FOOTER`. Without the CRC
 footer the bootloader will not jump. `barestm_target_image` fails configure
 if that target is linked, directly or through another target, without `FOOTER`. Direct-reset
 (`barestm::firmware_direct`) does not use a footer.
@@ -247,7 +247,7 @@ That option is ignored unless this repo is the CMake root.
 ## Core helpers
 
 Header-only CPU and system helpers from `device/arch/<arch>/` and `core/`. `barestm::startup` and
-`barestm::drivers` link `barestm::device`, so `barestm::firmware`,
+`barestm::drivers` link `barestm::device`, so `barestm::firmware_handoff`,
 `barestm::firmware_direct` and `barestm::drivers` consumers get them with no
 extra target.
 
@@ -291,7 +291,7 @@ IAP / crash-dump / debug UART (USART1 on PA0/PA1). Nothing starts it at
 reset: call `usart_console_init(CONSOLE_USART_BRR)` in `main()` before
 `LOG_*` output or a crash report; the bootloader does this itself. `LOG_*`
 writes wait without limit, so they hang if the console was never started.
-`usart_8n1_poll_enable` sets USART1 to 8-N-1 poll + FIFO and leaves pinmux
+`usart_enable` sets USART1 to 8-N-1 poll + FIFO and leaves pinmux
 to the caller.
 `usart_write_*` / `usart_read_byte` / `usart_flush` talk to USART1.
 
@@ -330,3 +330,11 @@ Writes never wait for a debugger. Each call is accepted whole or dropped
 when it does not fit; lines built with multiple calls can be incomplete or
 interleaved. Submit a complete record in one `LOG_TEXT`/`LOG_TEXT_N` call
 when record atomicity matters. `LOG_FLUSH()` is a no-op for RTT.
+
+Channel 0 has one up and one down buffer. At the default `RTT_BUFFER_SIZE`
+of 256 the storage is 344 B: a 72 B control block, the 256 B output buffer
+(one byte is reserved to tell full from empty), and a 16 B input buffer.
+The control block is in `.bss` and initializes on the first write after
+the C runtime starts. Bootloader and firmware reuse the same SRAM, so the
+handoff or a reset can overwrite unread bootloader logs; no persistent log
+region is reserved.

@@ -7,7 +7,7 @@
 #include "flash.h"
 
 /*
- * Unit tests for bootloader/fw_verify.c.
+ * Unit tests for bootloader/verify.c.
  *
  * The production source file is compiled for the host.
  * These are redirected at compile time:
@@ -31,7 +31,7 @@ static uint8_t test_flash[FW_SIZE];
 
 /* Unit under test included here so the macros above take effect.
    Resolved via -I${PROJECT_ROOT}/bootloader from tests/CMakeLists.txt. */
-#include "fw_verify.c"
+#include "verify.c"
 
 #include "fw_image.h"
 

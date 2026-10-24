@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 # Example: bootloader handoff with packaged firmware and UART IAP
 #
-# Standalone FetchContent consumer of barestm::firmware.
+# Standalone FetchContent consumer of barestm::firmware_handoff.
 # ------------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.20)
@@ -32,7 +32,7 @@ FetchContent_MakeAvailable(barestm)
 add_executable(handoff_fw main.c)
 
 target_link_libraries(handoff_fw PRIVATE
-    barestm::firmware
+    barestm::firmware_handoff
     barestm::drivers
 )
 

@@ -46,6 +46,6 @@ def print_constants(src: Path, include_dirs: list[Path]) -> dict[str, int | str]
 
 @functools.cache
 def layout_constants() -> dict[str, int]:
-    """Layout and image-check constants from layout.h / fw_verify.h, compiled once."""
+    """Layout and image-check constants from layout.h / verify.h, compiled once."""
     values = print_constants(LAYOUT_HELPER_SRC, LAYOUT_HELPER_INCLUDES)
     return {name: int(value) for name, value in values.items()}

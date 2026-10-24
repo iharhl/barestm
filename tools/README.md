@@ -26,7 +26,7 @@ are same as C (`SRAM_*`, `BOOTDATA_*`, `FW_FOOTER_SIZE`, ...).
 - **CRC:** Known-answer pairs in [tests/helpers/crc_known_answers.py](../tests/helpers/crc_known_answers.py)
   (and the matching `.h`) are checked against `crc.py` (pytest) and
   `tests/unit/helpers/crc_reference.c` (host unit test).
-- **IAP constants:** [bootloader/fw_iap.h](../bootloader/fw_iap.h) `IAP_ACK` /
+- **IAP constants:** [bootloader/iap.h](../bootloader/iap.h) `IAP_ACK` /
   `IAP_NAK` must match [iap.py](iap.py).
   Footer width `FW_VERSION_SIZE` must match [footer.py](footer.py).
   Enforced by `tests/integration/test_iap.py`.
@@ -55,5 +55,5 @@ uv run --frozen fw-update --port /dev/cu.usbserial-XXXX firmware_packaged.bin
 ```
 
 Reset the MCU while the updater waits for `K`, or request the update from firmware.
-The [handoff example](../example/README.md#handoff-and-iap) demonstrates that flow.
+The [handoff example](../examples/README.md#handoff-and-iap) demonstrates that flow.
 Wiring, timing, version checks, and recovery: [IAP guide](../docs/iap.md).

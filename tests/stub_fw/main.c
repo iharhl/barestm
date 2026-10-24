@@ -7,9 +7,9 @@
  * Test firmware - C runtime self-test target for bootloader validation.
  *
  * The bootloader jumps here after verifying the CRC footer. Shared package
- * startup (core/startup.c via barestm::firmware) then copies .data from
- * flash to RAM and zeroes .bss. main() checks the RAM contents and records
- * the outcome in debugger-visible variables.
+ * startup (core/startup.c via barestm::firmware_handoff) then copies .data
+ * from flash to RAM and zeroes .bss. main() checks the RAM contents and
+ * records the outcome in debugger-visible variables.
  *
  * Debugger verification procedure:
  *   1. Flash bootloader.bin @ 0x08000000 and stub_fw_packaged.bin @ 0x08001000.

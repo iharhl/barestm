@@ -27,7 +27,7 @@ FW_FOOTER_BASE = FW_BASE + FW_SIZE - FW_FOOTER_SIZE
 FW_MAGIC = 0x31313043  # ASCII "C011" little-endian
 FW_MAGIC_SIZE = 4
 FW_START_PAGE = BL_SIZE // FLASH_PAGE_SIZE
-# Usable image bytes before the footer (matches FW_IMAGE_MAX_SIZE in fw_verify.h).
+# Usable image bytes before the footer (matches FW_IMAGE_MAX_SIZE in verify.h).
 FW_IMAGE_MAX_SIZE = FW_SIZE - FW_FOOTER_SIZE
 
 SRAM_END = SRAM_BASE + SRAM_SIZE

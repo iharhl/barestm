@@ -1,8 +1,8 @@
-#ifndef FW_JUMP_H
-#define FW_JUMP_H
+#ifndef JUMP_H
+#define JUMP_H
 
 #include "compiler.h"
-#include "fw_verify.h"
+#include "verify.h"
 
 /*
  * Transfer execution from the bootloader to the validated firmware image.
@@ -15,4 +15,4 @@
  */
 void fw_jump(const fw_handoff_t *handoff) ATTR_NORETURN;
 
-#endif /* FW_JUMP_H */
+#endif /* JUMP_H */

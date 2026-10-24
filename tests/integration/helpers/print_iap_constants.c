@@ -1,13 +1,13 @@
 /*
  * Host helper for tests/integration/test_iap.py.
  *
- * Compiles against bootloader/fw_iap.h with the host gcc, then prints
+ * Compiles against bootloader/iap.h with the host gcc, then prints
  * protocol constants as NAME=decimal so pytest can compare them to tools/iap.py.
  */
 
 #include <stdio.h>
 
-#include "fw_iap.h"
+#include "iap.h"
 #include "fw_footer.h"
 
 int main(void)

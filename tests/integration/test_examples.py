@@ -43,7 +43,7 @@ REQUIRED_SYMBOLS = {
     "malloc": ("malloc", "calloc", "realloc", "free"),
     "custom_fw": ("usart_console_init", "usart_write_str", "usart_write_hex32"),
     "rtos_preempt": ("rtos_init", "rtos_start", "isr_pendsv", "isr_systick", "isr_exti0_1"),
-    "log_rtt": ("_SEGGER_RTT", "rtt_write_str", "__aeabi_uidiv"),
+    "log_rtt": ("_SEGGER_RTT", "log_rtt_write_str", "__aeabi_uidiv"),
     "handoff": ("application_started", "usart_console_init"),
     "crc": ("crc_calculate", "rcc_enable_crc_clock", "crc_status"),
 }

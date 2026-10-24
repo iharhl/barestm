@@ -4,7 +4,7 @@
 #include <string.h>
 
 /*
- * Host tests for bootloader/fw_iap.c.
+ * Host tests for bootloader/iap.c.
  *
  * USART is helpers/usart_host.c. Flash stubs and the simulated slot live
  * in helpers/iap_host.c. This file redirects FW_BASE / STK_* onto that
@@ -29,10 +29,10 @@
 #define STK_RVR iap_host.stk_rvr
 #define STK_CVR iap_host.stk_cvr
 
-#include "fw_iap.h"
+#include "iap.h"
 #include "flash.h"
-#include "fw_verify.c"
-#include "fw_iap.c"
+#include "verify.c"
+#include "iap.c"
 
 static void assert_nak(fw_status_t status)
 {

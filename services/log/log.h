@@ -7,8 +7,8 @@
  * Opt-in debug logging over the linked backend: USART1 or
  * SEGGER RTT channel 0.
  *
- * Link barestm::log_usart or barestm::log_rtt to enable: it defines the
- * matching BARESTM_LOG_BACKEND_* flag.
+ * Link barestm::log_usart or barestm::log_rtt to enable: it defines
+ * LOG_USART_ENABLED or LOG_RTT_ENABLED.
  * Without either backend, every macro below compiles to nothing.
  *
  * USART backend: blocking polled writes with no wait limit.
@@ -34,9 +34,9 @@
 
 #include "log_rtt.h"
 
-#define LOG_TEXT(text)            ((void)rtt_write_str((text)))
-#define LOG_TEXT_N(text, max_len) ((void)rtt_write_strn((text), (max_len)))
-#define LOG_HEX32(value)          ((void)rtt_write_hex32((value)))
+#define LOG_TEXT(text)            ((void)log_rtt_write_str((text)))
+#define LOG_TEXT_N(text, max_len) ((void)log_rtt_write_strn((text), (max_len)))
+#define LOG_HEX32(value)          ((void)log_rtt_write_hex32((value)))
 #define LOG_FLUSH()               ((void)0)
 
 #else

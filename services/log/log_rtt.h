@@ -15,8 +15,8 @@
  * because images reuse SRAM.
  */
 
-void rtt_write_str(const char *text);
-void rtt_write_strn(const char *text, size_t max_len);
-void rtt_write_hex32(uint32_t value);
+void log_rtt_write_str(const char *text);
+void log_rtt_write_strn(const char *text, size_t max_len);
+void log_rtt_write_hex32(uint32_t value);
 
 #endif /* LOG_RTT_H */

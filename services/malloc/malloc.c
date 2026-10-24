@@ -8,6 +8,8 @@
 
 #include "malloc.h"
 
+#include <stdint.h>
+
 #include "interrupts.h"
 #include "mem.h"
 #include "system.h"
@@ -344,7 +346,7 @@ static void heap_init(void)
 /*  Public APIs                                                       */
 /* ------------------------------------------------------------------ */
 
-void *malloc(uint32_t size)
+void *malloc(size_t size)
 {
     if (size == 0U) {
         return NULL;
@@ -354,10 +356,16 @@ void *malloc(uint32_t size)
 
     heap_init();
 
+    /* No block holds more than MALLOC_SIZE_MASK bytes. Rejecting larger
+       requests first keeps the uint32_t block math below from overflowing. */
+    if (size > MALLOC_SIZE_MASK) {
+        irq_restore(primask);
+        return NULL;
+    }
+
     /* Total block size needed: header + aligned user request. */
-    uint32_t needed = align_up(size) + MALLOC_HEADER_SIZE;
-    if (needed < size || needed > MALLOC_SIZE_MASK) {
-        /* align_up or addition overflowed - size is too large. */
+    uint32_t needed = align_up((uint32_t)size) + MALLOC_HEADER_SIZE;
+    if (needed > MALLOC_SIZE_MASK) {
         irq_restore(primask);
         return NULL;
     }
@@ -472,7 +480,7 @@ void free(void *ptr)
     irq_restore(primask);
 }
 
-void *realloc(void *ptr, uint32_t size)
+void *realloc(void *ptr, size_t size)
 {
     if (ptr == NULL) {
         return malloc(size);
@@ -504,14 +512,14 @@ void *realloc(void *ptr, uint32_t size)
         system_panic();
     }
 
-    uint32_t aligned   = align_up(size);
-    uint32_t data_size = MALLOC_BLOCK_SIZE(b) - MALLOC_HEADER_SIZE;
-
-    if (aligned < size) {
-        /* align_up overflowed - size is too large. */
+    /* Too large for any block; also keeps align_up from overflowing. */
+    if (size > MALLOC_SIZE_MASK) {
         irq_restore(primask);
         return NULL;
     }
+
+    uint32_t aligned   = align_up((uint32_t)size);
+    uint32_t data_size = MALLOC_BLOCK_SIZE(b) - MALLOC_HEADER_SIZE;
 
     /* Already fits. */
     if (aligned <= data_size) {
@@ -536,12 +544,12 @@ void *realloc(void *ptr, uint32_t size)
     return new_ptr;
 }
 
-void *calloc(uint32_t num, uint32_t size)
+void *calloc(size_t num, size_t size)
 {
-    if (num != 0U && size > (UINT32_MAX / num)) {
+    if (num != 0U && size > (SIZE_MAX / num)) {
         return NULL;
     }
-    uint32_t total = num * size;
+    size_t total = num * size;
 
     void *ptr = malloc(total);
     if (ptr == NULL) {

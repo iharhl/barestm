@@ -26,7 +26,7 @@ static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
     }
 }
 
-int usart_8n1_poll_enable(uint32_t brr)
+int usart_enable(uint32_t brr)
 {
     if (brr == 0U || brr > USART_BRR_MAX) {
         return 0;
@@ -76,7 +76,7 @@ int usart_console_init(uint32_t brr)
     GPIOA_AFRL  = (GPIOA_AFRL & ~(GPIOA_PA0_AFR_MASK | GPIOA_PA1_AFR_MASK)) |
                   GPIOA_PA0_AF4 | GPIOA_PA1_AF4;
 
-    return usart_8n1_poll_enable(brr);
+    return usart_enable(brr);
 }
 
 void usart_console_deinit(void)

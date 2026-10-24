@@ -45,7 +45,7 @@ function(barestm_target_image target)
             "barestm_target_image(${target}): PAD_TO and FOOTER are mutually exclusive")
     endif()
 
-    # barestm::firmware requires GEN_FW_FOOTER=ON (COMPATIBLE_INTERFACE_BOOL),
+    # barestm::firmware_handoff requires GEN_FW_FOOTER=ON (COMPATIBLE_INTERFACE_BOOL),
     # so CMake rejects a handoff image without FOOTER at generate time.
     set_property(TARGET ${target} PROPERTY GEN_FW_FOOTER ${ARG_FOOTER})
 
@@ -68,7 +68,8 @@ function(barestm_target_image target)
     )
 
     # Always depend on shared SECTIONS + device MEMORY maps so edits relink
-    # even when -T comes only from barestm::firmware{,_direct} INTERFACE options.
+    # even when -T comes only from the barestm::firmware_handoff /
+    # barestm::firmware_direct INTERFACE options.
     set(_link_depends
         "${BARESTM_CORE_LINKER_DIR}/sections.ld"
         "${STM32_DEVICE_LINKER_DIR}/handoff.ld"
@@ -96,7 +97,7 @@ function(barestm_target_image target)
         list(APPEND _post_cmds
             COMMAND ${BARESTM_PACKAGE_ROOT}/cmake/size_report.sh ${_elf}
                     ${ARG_SIZE_REPORT}
-                    ${STM32_RAM_SIZE}
+                    ${STM32_SRAM_SIZE}
                     ${STM32_FLASH_SIZE}
                     ${STM32_BOOTDATA_SIZE}
         )

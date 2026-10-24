@@ -52,7 +52,7 @@ payload. The size field **includes** the header.
   v                                            v
   [ hdr: 4B ][ payload: size - 4B ............ ]
              ^
-            data_from_block(b) == user pointer when used
+             user pointer when used
 ```
 
 ### Header bit packing (`hdr`)
@@ -80,7 +80,7 @@ Two different views of the same memory:
 
 ### 1. Physical order (address order in RAM)
 
-Blocks sit back-to-back. `next_phys(b)` is `(uint8_t *)b + MALLOC_BLOCK_SIZE(b)`,
+Blocks sit back-to-back: the next block starts `size` bytes after this one,
 whether neighbours are free or used. Coalescing uses this view.
 
 ```
@@ -89,24 +89,15 @@ whether neighbours are free or used. Coalescing uses this view.
 
 ### 2. Free list (singly linked, address-sorted)
 
-Only **free** blocks appear on `free_list`. The link is a `uint32_t` offset
+Only **free** blocks appear on the free list. The link is a `uint32_t` offset
 from heap start in the first 4 bytes of the free block’s **payload**:
 
 ```
   free block:
   [ hdr (free) ][ next offset | ........ unused ........ ]
 
-  free_list -> [free A] -> [free B] -> [free C] -> MALLOC_LINK_NONE
+  free list -> [free A] -> [free B] -> [free C] -> MALLOC_LINK_NONE
 ```
-
-Walking the free list:
-
-```c
-cur = free_list_get_next(cur);   /* follow offset link */
-```
-
-`prev` trails `cur` during searches so the list can be relinked when `cur`
-is allocated or replaced by a split remainder.
 
 Used blocks do **not** carry a next pointer; their payload is entirely owned
 by the caller.
@@ -124,8 +115,8 @@ not shatter into tiny free fragments.
   after:   [####### free b (b+next) #######]
 ```
 
-Remove `next` from the free list; rewrite `b`’s header with the combined
-size via `malloc_block_encode` (magic/used stay free).
+Remove `next` from the free list and rewrite `b`’s header with the combined
+size.
 
 ### Backward
 
@@ -134,11 +125,11 @@ size via `malloc_block_encode` (magic/used stay free).
   after:   [###### free prev (prev+b) ######]
 ```
 
-`prev_phys` walks from `_sheap` to find the physical predecessor. Remove
+The physical predecessor is found by walking from the heap start. Remove
 `prev` from the free list, absorb `b` into `prev`, then continue with
 `b = prev`.
 
-Finally `free_list_insert` puts the merged block back in address order.
+Finally the merged block goes back on the free list in address order.
 
 
 ## Public APIs
@@ -146,7 +137,7 @@ Finally `free_list_insert` puts the merged block back in address order.
 ### `malloc`
 
 ```c
-void *malloc(uint32_t size);
+void *malloc(size_t size);
 ```
 
 - **Input:** `size` is the number of payload bytes requested, excluding the header.
@@ -174,7 +165,7 @@ void free(void *ptr);
 ### `realloc`
 
 ```c
-void *realloc(void *ptr, uint32_t size);
+void *realloc(void *ptr, size_t size);
 ```
 
 - **Inputs:** `ptr` is a live allocation from this allocator or `NULL`;
@@ -194,7 +185,7 @@ void *realloc(void *ptr, uint32_t size);
 ### `calloc`
 
 ```c
-void *calloc(uint32_t num, uint32_t size);
+void *calloc(size_t num, size_t size);
 ```
 
 - **Inputs:** `num` is the element count; `size` is the size of each element
@@ -222,24 +213,9 @@ Limitations:
 ## Corruption handling
 
 Free-list walks and free/realloc of a live block check header magic and
-size (`malloc_block_size_sane`) before the used bit, so a coalesced-away header
+size before the used bit, so a coalesced-away header
 is treated as corruption rather than a quiet double-free. An in-heap
 already-free block (double-free / already-freed `realloc`) also halts.
 Pointers outside the heap stay silent. Failure calls `system_panic()`,
 which records the caller's address in the crash record (boot-data region),
 then halts.
-
-## Testing notes
-
-Host Unity tests live in [`tests/unit/malloc_test.c`](../tests/unit/malloc_test.c).
-They:
-
-- Shadow firmware headers via [`tests/unit/stubs/`](../tests/unit/stubs/).
-- Override `MALLOC_HEAP_START` / `MALLOC_HEAP_END` onto a simulated buffer.
-- Use `MALLOC_HOST_TEST` to rename `malloc` / `free` / `realloc` / `calloc`
-  to `*_under_test`, leaving libc's allocator available to the test framework
-  and AddressSanitizer (ASan).
-- Also compile with `-fno-builtin-malloc` (and the corresponding flags for
-  the other three functions), disabling compiler assumptions about the
-  standard allocator names. These flags are redundant for the renamed
-  `*_under_test` functions; renaming is what keeps the two allocators separate.

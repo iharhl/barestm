@@ -4,7 +4,7 @@
 
 #include "crc_reference.h"
 #include "flash.h"
-#include "fw_verify.h"
+#include "verify.h"
 
 void fw_image_encode_version(char *out, const char *version)
 {

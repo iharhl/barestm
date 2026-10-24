@@ -2,7 +2,7 @@
 #include "interrupts.h"
 #include "flash.h"
 #include "usart.h"
-#include "fw_iap.h"
+#include "iap.h"
 #include "log.h"
 
 #include <stddef.h>

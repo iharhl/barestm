@@ -16,7 +16,7 @@
  *
  * Same as crc32_stm32() in tools/crc.py but written in C.
  * crc_calculate() is the same function under the production driver name
- * so host-compiled fw_verify.c can link without drivers/crc.c.
+ * so host-compiled verify.c can link without drivers/crc.c.
  */
 
 #define CRC_POLY      0x04C11DB7U

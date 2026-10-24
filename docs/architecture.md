@@ -29,7 +29,12 @@ flowchart TB
   drivers --> device
   core --> arch
   device --> arch
+  arch -.-> core
+  arch -.-> device
 ```
+
+Dashed edges: [`exc_entry.S`](../device/arch/armv6m/exc_entry.S) takes the
+crash-record offsets from `crash_dump.h` and `BOOTDATA_BASE` from `layout.h`.
 
 ## Layers
 
@@ -56,7 +61,7 @@ flowchart LR
   end
   subgraph handoff [Bootloader handoff]
     BL["bootloader"] --> FlashBL["0x08000000 4 KB"]
-    FW["barestm::firmware"] --> FlashFW["0x08001000 plus CRC footer"]
+    FW["barestm::firmware_handoff"] --> FlashFW["0x08001000 plus CRC footer"]
   end
 ```
 
@@ -125,17 +130,21 @@ counted. Re-measure after a size-sensitive change.
 | Image | Build | Flash | SRAM | Budget |
 | ----- | ----- | ----: | ---: | ------ |
 | Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLED=ON`, `BL_DEBUG_LOG=usart` | 2852 B | 384 B | 69.6% of 4 KB flash |
+| Bootloader, debug RTT | `-Og`, `BL_DEBUG_LOG=rtt` (`arm-gcc-debug-diag-rtt`) | 2488 B | 728 B | 60.7% of 4 KB flash |
+| Bootloader, release RTT | `-Os`, `BL_DEBUG_LOG=rtt` (`arm-gcc-release-diag-rtt`) | 2220 B | 728 B | 54.2% of 4 KB flash |
 | Bootloader | `-Os` (release, no extras) | 1364 B | 384 B | 33.3% of 4 KB flash |
 | Bootloader, UART update | `-Os`, `BL_IAP_ENABLED=ON` | 2784 B | 384 B | 68.0% of 4 KB flash |
-| Firmware + malloc | `-Os`, [`example/malloc`](../example/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1968 B | 408 B | 6.0% of 32 KB flash, 6.6% of 6 KB SRAM |
-| Firmware + RTOS | `-Os`, [`example/rtos_preempt`](../example/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2876 B | 1508 B | 8.8% of 32 KB flash, 24.5% of 6 KB SRAM |
-| Firmware + log | `-Os`, [`example/custom_fw`](../example/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 1160 B | 384 B | 3.5% of 32 KB flash, 6.2% of 6 KB SRAM |
+| Firmware + malloc | `-Os`, [`examples/malloc`](../examples/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1968 B | 408 B | 6.0% of 32 KB flash, 6.6% of 6 KB SRAM |
+| Firmware + RTOS | `-Os`, [`examples/rtos_preempt`](../examples/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2876 B | 1508 B | 8.8% of 32 KB flash, 24.5% of 6 KB SRAM |
+| Firmware + log | `-Os`, [`examples/custom_fw`](../examples/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 1160 B | 384 B | 3.5% of 32 KB flash, 6.2% of 6 KB SRAM |
 
 Every image's SRAM includes the 128 B boot data and the 256 B
 [crash stack](#crash-capture); a bootloader without RTT has nothing else.
+RTT adds 344 B of [buffers](consume.md#rtt-logging) at the default
+`RTT_BUFFER_SIZE=256`. Runtime stack usage is not counted.
 Malloc adds a few bytes of example `.bss`; the heap is the leftover RAM at
 runtime (see [malloc.md](malloc.md)) and is **not** a sized ELF section here.
-RTOS adds the 256 B idle stack, two 384 B example task stacks, TCBs, and
+RTOS adds the 128 B idle stack, two 384 B example task stacks, TCBs, and
 kernel queues.
 
 Refresh (from the repo root, after the matching configure/build):
@@ -203,27 +212,11 @@ give the exception that was active (0 = thread mode).
 
 `system_halt()` is a deliberate stop: it records nothing.
 
-## RTT logging
-
-RTT channel 0 has one up/down descriptor. The default Cortex-M0+ storage
-is 344 bytes: a 72-byte control block, 256-byte output buffer, and 16-byte
-input buffer. `RTT_BUFFER_SIZE` configures the output buffer; the
-ring reserves one byte to distinguish full from empty.
-
-The control block lives in BSS and initializes lazily on the first write
-after C runtime initialization. Bootloader and firmware reuse SRAM, so
-unread bootloader logs can be overwritten during handoff; reset can also
-clear them. No persistent logging region is reserved.
-
-Setup and write semantics: [RTT logging usage](consume.md#rtt-logging).
-
-RTT measurements, **arm-none-eabi-gcc 15.3.1**, 2026-10-19, with
-`RTT_BUFFER_SIZE=256` and UART crash output disabled:
-
-| Image | Build | Flash | SRAM | Budget |
-| ----- | ----- | ----: | ---: | ------ |
-| Bootloader, RTT | `arm-gcc-debug-diag-rtt` (`-Og`) | 2488 B | 728 B | 60.7% of 4 KB flash |
-| Bootloader, RTT | `arm-gcc-release-diag-rtt` (`-Os`) | 2220 B | 728 B | 54.2% of 4 KB flash |
-
-The totals include the boot data and crash stack but exclude runtime stack
-usage.
+To read a record over UART (`CRASH_DUMP_UART_ENABLED`), look for `CRASH`
+followed by one `name=0x...` line per field: `type`, `status` (1 = stacked
+frame valid), `pc`, `lr`, `sp`, `eret`, `r0`-`r3`, `r12`, `xpsr`, `aux`,
+`cfsr`, `hfsr`, `mmfar`, `bfar` (0 on ARMv6-M), `r4`-`r11`, `msp`, `psp`,
+`icsr`, and `reset` (the reset cause). In a debugger,
+`p/x *(bootdata_t *)0x20000000` prints the whole boot data; a report
+clears only `magic`, so the fields stay readable afterwards.
+`arm-none-eabi-addr2line -e <image>.elf <pc>` maps `pc` or `lr` to source.

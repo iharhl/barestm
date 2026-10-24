@@ -6,7 +6,7 @@
 #define RTT_HEX_HIGH_SHIFT 28U
 #define RTT_HEX_NIBBLE_BIT 4U
 
-void rtt_write_str(const char *text)
+void log_rtt_write_str(const char *text)
 {
     if (text == 0) {
         return;
@@ -15,7 +15,7 @@ void rtt_write_str(const char *text)
     (void)SEGGER_RTT_WriteString((unsigned)RTT_CHANNEL, text);
 }
 
-void rtt_write_strn(const char *text, size_t max_len)
+void log_rtt_write_strn(const char *text, size_t max_len)
 {
     size_t len;
 
@@ -28,7 +28,7 @@ void rtt_write_strn(const char *text, size_t max_len)
     (void)SEGGER_RTT_Write((unsigned)RTT_CHANNEL, text, len);
 }
 
-void rtt_write_hex32(uint32_t value)
+void log_rtt_write_hex32(uint32_t value)
 {
     static const char hex[] = "0123456789ABCDEF";
     char out[2U + 8U];

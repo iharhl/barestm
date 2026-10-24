@@ -20,7 +20,7 @@ package setup, and options.
 Each example has a `debug` configure/build preset:
 
 ```bash
-cd example/log_rtt
+cd examples/log_rtt
 cmake --preset debug
 cmake --build --preset debug
 ```
@@ -34,12 +34,12 @@ To reuse an example, follow [Starting from an example](../docs/consume.md#starti
 ## Handoff and IAP
 
 Handoff always builds with IAP and UART crash reporting. After building it,
-program these files from `example/handoff/build/debug`:
+program these files from `examples/handoff/build/debug`:
 
 - `barestm/bootloader/bootloader_packaged.hex`
 - `handoff_fw_packaged.hex`
 
 Start [fw-update](../tools/README.md#uart-update-iap) with
-`example/handoff/build/debug/handoff_fw_packaged.bin`. Set `request_update = 1`
+`examples/handoff/build/debug/handoff_fw_packaged.bin`. Set `request_update = 1`
 in the debugger and resume: the firmware resets into the bootloader update loop.
 Wiring and protocol: [IAP guide](../docs/iap.md).

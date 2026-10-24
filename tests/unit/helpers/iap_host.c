@@ -6,7 +6,7 @@
 #include "unity.h"
 
 #include "flash.h"
-#include "fw_iap.h"
+#include "iap.h"
 #include "fw_image.h"
 #include "device.h"
 #include "usart_host.h"

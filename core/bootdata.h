@@ -17,7 +17,7 @@
  *   - reset_cause: RESET_CAUSE_* bits of the last hardware reset
  */
 
-/* 0x31504149 = ASCII "IAP1" as a little-endian (sticky IAP request). */
+/* 0x31504149 = ASCII "IAP1" as a little-endian word (sticky IAP request). */
 #define BOOTDATA_IAP_MAGIC 0x31504149U
 
 /*

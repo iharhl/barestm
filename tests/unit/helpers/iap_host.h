@@ -7,7 +7,7 @@
 #include "layout.h"
 
 /*
- * Host fixture for bootloader/fw_iap.c: flash stubs, the simulated
+ * Host fixture for bootloader/iap.c: flash stubs, the simulated
  * firmware slot, and helpers to queue an enter/version/image stream.
  * USART is helpers/usart_host.c; IAP wires ACK/image-stream hooks in
  * iap_host_reset().

@@ -53,12 +53,12 @@ enable_testing()
 # ------------------------------------------------------------------------------
 # Compile test (and stubbed production) sources for the host.
 # ------------------------------------------------------------------------------
-add_executable(fw_verify_test
-    unit/fw_verify_test.c
+add_executable(verify_test
+    unit/verify_test.c
     unit/helpers/crc_reference.c
     unit/helpers/fw_image.c
 )
-target_include_directories(fw_verify_test PRIVATE
+target_include_directories(verify_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${PROJECT_ROOT}/bootloader
     ${PROJECT_ROOT}/drivers
@@ -67,11 +67,11 @@ target_include_directories(fw_verify_test PRIVATE
     ${DEVICE_DIR}
     unit/helpers
 )
-target_compile_options(fw_verify_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(fw_verify_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(fw_verify_test PRIVATE unity)
+target_compile_options(verify_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+target_link_options(verify_test PRIVATE ${TEST_SANITIZERS})
+target_link_libraries(verify_test PRIVATE unity)
 
-add_test(NAME fw_verify COMMAND fw_verify_test)
+add_test(NAME verify COMMAND verify_test)
 
 # ------------------------------------------------------------------------------
 # Flash driver tests.

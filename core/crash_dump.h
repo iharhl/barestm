@@ -24,7 +24,7 @@
 #define CRASH_DUMP_OFFSET_MSP    108
 #define CRASH_DUMP_OFFSET_PSP    112
 
-/* 0x31504D44 = ASCII "DMP1" as a little-endian. */
+/* 0x31504D44 = ASCII "DMP1" as a little-endian word. */
 #define CRASH_DUMP_MAGIC         0x31504D44U
 
 /*

@@ -1,5 +1,5 @@
 """
-UART IAP protocol helpers. Mirrors bootloader/fw_iap.h.
+UART IAP protocol helpers. Mirrors bootloader/iap.h.
 
 Enter: little-endian FW_MAGIC (pack identity) then 8 version bytes (NUL-padded).
 Bootloader ACKs with 'K' after erasing the firmware slot, or NAKs if the
