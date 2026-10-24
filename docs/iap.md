@@ -9,9 +9,6 @@ Enable with:
 -DBL_IAP_ENABLED=ON
 ```
 
-Image sizes, including the release IAP bootloader:
-[architecture.md](architecture.md#image-sizes-stm32c011f6).
-
 ## Wiring and clock
 
 - USART1 on PA0 (TX) / PA1 (RX), `CONSOLE_BAUD_RATE` (default 115200)
@@ -67,7 +64,8 @@ verify/jump (a crashing image can reset-loop).
    plus the 8-byte NUL-padded footer version.
 2. If the version check passes, the bootloader erases the `FW_SIZE`
    firmware slot and sends ACKs `K`.
-3. Host sends exactly `FW_SIZE` bytes (a packaged image).
+3. Host sends exactly `FW_SIZE` bytes (a packaged image). Bootloader rejects
+   any other size.
 4. The bootloader programs `FLASH_PROGRAM_SIZE` granules, then `main` verifies
    the slot once. The second `K` means new firmware image is verified and we are about to jump.
 5. Failure is `N` plus a one-byte `fw_status_t`.
@@ -117,8 +115,12 @@ SRAM. The footer is programmed last, so an interrupted transfer fails closed
 on `FW_ERR_MAGIC`. Recovery is the forever-listen loop (`fw-update` again).
 A reset or power loss during the transfer leaves no bootable application.
 
-**Full-slot transfer.** Every update erases all 14 firmware pages and
-sends 28 KB (~2.4 s at 115200), regardless of payload size.
+**Full-slot transfer.** The bootloader does not know the image size: it
+counts `FW_SIZE` bytes, and the footer that holds the size arrives last, at
+its fixed address at the end of the slot. Every update therefore erases all
+14 firmware pages and sends 28 KB (~2.4 s at 115200), padding included,
+regardless of payload size. A stream without the padding is an interrupted
+transfer: `FW_ERR_TIMEOUT`, then the erase-before-ACK recovery above.
 
 **No per-frame checksum.** The host streams raw bytes; the bootloader
 programs each `FLASH_PROGRAM_SIZE` granule as it arrives. There is no

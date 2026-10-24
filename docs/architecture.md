@@ -103,6 +103,8 @@ and [tools/layout.py](../tools/layout.py). Allocator: [malloc.md](malloc.md).
 Direct-reset (`barestm::firmware_direct`) uses the full 32 KB at `0x08000000`
 and has no footer hole.
 
+Flash and SRAM used by each image: [memory-usage.md](memory-usage.md).
+
 ## Boot data
 
 The first 128 B of SRAM hold `bootdata_t`
@@ -118,42 +120,6 @@ bootloader handoff:
 
 A power-on reset invalidates the crash record and IAP request, because SRAM
 content is then undefined. Bootloader and firmware must use the same layout.
-
-## Image sizes (STM32C011F6)
-
-Snapshot of in-tree binaries, **arm-none-eabi-gcc 15.3.1**, 2026-10-24.
-Flash is loadable `.isr_vector` + `.text` + `.data` (same as
-[`cmake/size_report.sh`](../cmake/size_report.sh)). SRAM is `.data` +
-`.bss` + `.noinit` + `.heap` + the 128 B boot-data region. DWARF is not
-counted. Re-measure after a size-sensitive change.
-
-| Image | Build | Flash | SRAM | Budget |
-| ----- | ----- | ----: | ---: | ------ |
-| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLED=ON`, `BL_DEBUG_LOG=usart` | 2848 B | 320 B | 69.5% of 4 KB flash |
-| Bootloader, debug RTT | `-Og`, `BL_DEBUG_LOG=rtt` (`arm-gcc-debug-diag-rtt`) | 2480 B | 600 B | 60.5% of 4 KB flash |
-| Bootloader, release RTT | `-Os`, LTO, `BL_DEBUG_LOG=rtt` (`arm-gcc-release-diag-rtt`) | 1944 B | 600 B | 47.5% of 4 KB flash |
-| Bootloader | `-Os`, LTO (release, no extras) | 1192 B | 256 B | 29.1% of 4 KB flash |
-| Bootloader, UART update | `-Os`, LTO, `BL_IAP_ENABLED=ON` | 2420 B | 256 B | 59.1% of 4 KB flash |
-| Firmware + malloc | `-Os`, LTO, [`examples/malloc`](../examples/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1688 B | 284 B | 5.2% of 32 KB flash, 4.6% of 6 KB SRAM |
-| Firmware + RTOS | `-Os`, LTO, [`examples/rtos_preempt`](../examples/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2396 B | 1392 B | 7.3% of 32 KB flash, 22.7% of 6 KB SRAM |
-| Firmware + log | `-Os`, LTO, [`examples/custom_fw`](../examples/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 940 B | 256 B | 2.9% of 32 KB flash, 4.2% of 6 KB SRAM |
-
-Every image's SRAM includes the 128 B boot data and the
-[crash stack](#crash-capture) (128 B, or 192 B with the UART report); a
-bootloader without RTT has nothing else.
-RTT adds 344 B of [buffers](consume.md#rtt-logging) at the default
-`RTT_BUFFER_SIZE=256`. Runtime stack usage is not counted.
-Malloc adds a few bytes of example `.bss`; the heap is the leftover RAM at
-runtime (see [malloc.md](malloc.md)) and is **not** a sized ELF section here.
-RTOS adds the 128 B idle stack, two 384 B example task stacks, TCBs, and
-kernel queues.
-
-Refresh (from the repo root, after the matching configure/build):
-
-```bash
-cmake/size_report.sh build/release/bootloader/bootloader.elf \
-    4096 6144 32768 128
-```
 
 ## Reset and handoff
 
