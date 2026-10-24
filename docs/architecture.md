@@ -121,7 +121,7 @@ content is then undefined. Bootloader and firmware must use the same layout.
 
 ## Image sizes (STM32C011F6)
 
-Snapshot of in-tree binaries, **arm-none-eabi-gcc 15.3.1**, 2026-10-19.
+Snapshot of in-tree binaries, **arm-none-eabi-gcc 15.3.1**, 2026-10-24.
 Flash is loadable `.isr_vector` + `.text` + `.data` (same as
 [`cmake/size_report.sh`](../cmake/size_report.sh)). SRAM is `.data` +
 `.bss` + `.noinit` + `.heap` + the 128 B boot-data region. DWARF is not
@@ -129,17 +129,18 @@ counted. Re-measure after a size-sensitive change.
 
 | Image | Build | Flash | SRAM | Budget |
 | ----- | ----- | ----: | ---: | ------ |
-| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLED=ON`, `BL_DEBUG_LOG=usart` | 2852 B | 384 B | 69.6% of 4 KB flash |
-| Bootloader, debug RTT | `-Og`, `BL_DEBUG_LOG=rtt` (`arm-gcc-debug-diag-rtt`) | 2488 B | 728 B | 60.7% of 4 KB flash |
-| Bootloader, release RTT | `-Os`, `BL_DEBUG_LOG=rtt` (`arm-gcc-release-diag-rtt`) | 2220 B | 728 B | 54.2% of 4 KB flash |
-| Bootloader | `-Os` (release, no extras) | 1364 B | 384 B | 33.3% of 4 KB flash |
-| Bootloader, UART update | `-Os`, `BL_IAP_ENABLED=ON` | 2784 B | 384 B | 68.0% of 4 KB flash |
-| Firmware + malloc | `-Os`, [`examples/malloc`](../examples/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1968 B | 408 B | 6.0% of 32 KB flash, 6.6% of 6 KB SRAM |
-| Firmware + RTOS | `-Os`, [`examples/rtos_preempt`](../examples/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2876 B | 1508 B | 8.8% of 32 KB flash, 24.5% of 6 KB SRAM |
-| Firmware + log | `-Os`, [`examples/custom_fw`](../examples/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 1160 B | 384 B | 3.5% of 32 KB flash, 6.2% of 6 KB SRAM |
+| Bootloader, debug diagnostics | `-Og`, `CRASH_DUMP_UART_ENABLED=ON`, `BL_DEBUG_LOG=usart` | 2848 B | 320 B | 69.5% of 4 KB flash |
+| Bootloader, debug RTT | `-Og`, `BL_DEBUG_LOG=rtt` (`arm-gcc-debug-diag-rtt`) | 2480 B | 600 B | 60.5% of 4 KB flash |
+| Bootloader, release RTT | `-Os`, `BL_DEBUG_LOG=rtt` (`arm-gcc-release-diag-rtt`) | 2208 B | 600 B | 53.9% of 4 KB flash |
+| Bootloader | `-Os` (release, no extras) | 1360 B | 256 B | 33.2% of 4 KB flash |
+| Bootloader, UART update | `-Os`, `BL_IAP_ENABLED=ON` | 2780 B | 256 B | 67.9% of 4 KB flash |
+| Firmware + malloc | `-Os`, [`examples/malloc`](../examples/malloc/) (`barestm::firmware_direct` + `barestm::malloc`) | 1804 B | 280 B | 5.5% of 32 KB flash, 4.6% of 6 KB SRAM |
+| Firmware + RTOS | `-Os`, [`examples/rtos_preempt`](../examples/rtos_preempt/) (`barestm::firmware_direct` + `barestm::rtos_preempt`) | 2864 B | 1380 B | 8.7% of 32 KB flash, 22.5% of 6 KB SRAM |
+| Firmware + log | `-Os`, [`examples/custom_fw`](../examples/custom_fw/) (`barestm::log_usart` + `LOG_*` output) | 1156 B | 256 B | 3.5% of 32 KB flash, 4.2% of 6 KB SRAM |
 
-Every image's SRAM includes the 128 B boot data and the 256 B
-[crash stack](#crash-capture); a bootloader without RTT has nothing else.
+Every image's SRAM includes the 128 B boot data and the
+[crash stack](#crash-capture) (128 B, or 192 B with the UART report); a
+bootloader without RTT has nothing else.
 RTT adds 344 B of [buffers](consume.md#rtt-logging) at the default
 `RTT_BUFFER_SIZE=256`. Runtime stack usage is not counted.
 Malloc adds a few bytes of example `.bss`; the heap is the leftover RAM at
@@ -194,9 +195,9 @@ CPU halts. A running IWDG or WWDG then resets the MCU and the bootloader
 reports any record not already sent; without one the CPU stays halted for
 a debugger. Every path enters `crash_dump_save` in
 [device/arch/armv6m/exc_entry.S](../device/arch/armv6m/exc_entry.S), which
-switches to a dedicated 256 B stack (`CRASH_STACK_SIZE`, in `.bss`) so the
-capture cannot overwrite the frame it copies; frames that overlap it are
-recorded as invalid.
+switches to a dedicated stack (`CRASH_STACK_SIZE`, in `.bss`) so the capture
+cannot overwrite the frame it copies; frames that overlap it are recorded as
+invalid.
 
 | Entry | `fault_type` | `aux` | Stacked frame (interrupted PC) |
 | --- | --- | --- | --- |

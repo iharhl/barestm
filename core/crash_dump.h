@@ -10,14 +10,18 @@
  */
 
 /* Basic exception frame stacked by the CPU: r0-r3, r12, lr, pc, xpsr. */
-#define CRASH_DUMP_FRAME_SIZE    32U
+#define CRASH_DUMP_FRAME_SIZE 32U
 
 /*
  * Dedicated stack for the naked entry path. The capture runs here instead
  * of on the faulting stack, so it can never overwrite the frame it copies.
  * Covers the capture, the optional UART report and the halt.
  */
-#define CRASH_STACK_SIZE         256U
+#ifdef CRASH_DUMP_UART_ENABLED
+#define CRASH_STACK_SIZE 192U
+#else
+#define CRASH_STACK_SIZE 128U
+#endif
 
 /* Integer offsets for the naked entry path. */
 #define CRASH_DUMP_OFFSET_CALLEE 76
