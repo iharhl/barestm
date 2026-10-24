@@ -5,9 +5,6 @@
 
 #include "layout.h"
 
-#define FLASH_PAGE_COUNT  (FLASH_SIZE / FLASH_PAGE_SIZE)
-#define FLASH_ERASED_BYTE 0xFFU
-
 /*
  * Unlock the flash programming interface.
  * Returns 1 on success, 0 if the controller stayed locked.

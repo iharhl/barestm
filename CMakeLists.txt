@@ -43,6 +43,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/target.cmake)
 
 add_subdirectory(drivers)
 add_subdirectory(core)
+add_subdirectory(services)
 add_subdirectory(rtos)
 
 # FetchContent / add_subdirectory: library-only unless the consumer opts in.

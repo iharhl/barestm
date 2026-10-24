@@ -10,13 +10,8 @@
  * and is read by the bootloader before jumping.
  */
 
-#define FW_VERSION_SIZE    8U
-
-/*
- * ASCII SemVer written into the FW_VERSION_SIZE footer field
- * (fits up to "99.99.99") when packaging omits --version.
- */
-#define FW_VERSION_DEFAULT "0.0.1"
+/* ASCII SemVer field, NUL-padded; fits up to "99.99.99". */
+#define FW_VERSION_SIZE 8U
 
 /* Firmware image footer structure. */
 typedef struct {

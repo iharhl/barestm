@@ -7,7 +7,7 @@ no final XOR, initial value 0xFFFFFFFF.
 
 import struct
 
-# Mirrors drivers/crc.h
+# Same parameters as tests/unit/helpers/crc_reference.h and drivers/crc.h
 CRC_POLY = 0x04C11DB7
 CRC_INIT_VALUE = 0xFFFFFFFF
 CRC_TOP_BIT = 0x80000000

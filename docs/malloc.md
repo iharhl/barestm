@@ -1,7 +1,7 @@
 # Lightweight allocator
 
 This document explains how the opt-in bare-metal allocator works. Source of
-truth: [`malloc.c`](../core/malloc.c) / [`malloc.h`](../core/malloc.h).
+truth: [`malloc.c`](../services/malloc/malloc.c) / [`malloc.h`](../services/malloc/malloc.h).
 
 
 ## Opting in

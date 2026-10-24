@@ -19,6 +19,7 @@ flowchart TB
   app --> services
   app --> core
   app --> drivers
+  bl --> services
   bl --> core
   bl --> drivers
   services --> core
@@ -34,7 +35,8 @@ flowchart TB
 
 | Directory | Role |
 | --------- | ---- |
-| `core/` | `isr_reset`, `.data`/`.bss` init, boot data, crash dump, malloc, logging, shared `sections.ld` |
+| `core/` | `isr_reset`, `.data`/`.bss` init, boot data, crash dump, shared `sections.ld` |
+| `services/` | Opt-in allocator (`malloc/`) and `LOG_*` logging with USART or RTT backends (`log/`) |
 | `rtos/` | Optional preemptive kernel (`barestm::rtos_preempt`). Not linked by default |
 | `device/<part>/` | Register map, `layout.h`, IRQ table, MEMORY maps, CPU flags, J-Link name |
 | `device/arch/<arch>/` | CPU-core layer included by the pack's `device.cmake`: `cpu.h` / `interrupts.h` helpers ([consume.md](consume.md#core-helpers)), `exc_isr.h`, and the exception and image entry `.S` files. |

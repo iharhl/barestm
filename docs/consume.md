@@ -109,6 +109,7 @@ barestm_target_image(app FOOTER)
 | `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
 | `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem) |
 | `barestm::drivers` | USART, RCC, FLASH, CRC, IWDG, WWDG |
+| `barestm::log` | `"log.h"` only: `LOG_*` compile to nothing until a backend below is linked |
 | `barestm::log_usart` | Opt-in `LOG_*` debug logging over USART1 (`"log.h"`) |
 | `barestm::log_rtt` | Opt-in `LOG_*` debug logging over SEGGER RTT channel 0 (`"log.h"`, `"log_rtt.h"`); fetches the SEGGER RTT sources at configure time |
 

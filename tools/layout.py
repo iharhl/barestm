@@ -29,10 +29,6 @@ FW_MAGIC_SIZE = 4
 FW_START_PAGE = BL_SIZE // FLASH_PAGE_SIZE
 # Usable image bytes before the footer (matches FW_IMAGE_MAX_SIZE in fw_verify.h).
 FW_IMAGE_MAX_SIZE = FW_SIZE - FW_FOOTER_SIZE
-# Matches FW_MIN_STACK_SIZE in bootloader/fw_verify.h.
-FW_MIN_STACK_SIZE = 32
-# Matches FW_IMAGE_MIN_SIZE derivation (vector table + 1 Thumb instr).
-FW_IMAGE_MIN_SIZE = (16 + 32) * 4 + 2
 
 SRAM_END = SRAM_BASE + SRAM_SIZE
 

@@ -77,6 +77,6 @@ clang-format -i path/to/file.c
 Or format all project C sources and headers:
 
 ```bash
-find bootloader core device drivers example rtos tests \( -name '*.c' -o -name '*.h' \) \
+find bootloader core device drivers example rtos services tests \( -name '*.c' -o -name '*.h' \) \
   | xargs clang-format -i
 ```

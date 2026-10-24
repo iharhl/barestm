@@ -1,9 +1,20 @@
 """Compile a C printer and parse NAME=value lines."""
 
+import functools
 import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+LAYOUT_HELPER_SRC = (
+    REPO_ROOT / "tests" / "integration" / "helpers" / "print_layout_constants.c"
+)
+LAYOUT_HELPER_INCLUDES = [
+    REPO_ROOT / "device" / "stm32c011xx",
+    REPO_ROOT / "bootloader",
+    REPO_ROOT / "core",
+    # Host stand-ins for the arch headers.
+    REPO_ROOT / "tests" / "unit" / "stubs",
+]
 
 
 def print_constants(src: Path, include_dirs: list[Path]) -> dict[str, int | str]:
@@ -31,3 +42,10 @@ def print_constants(src: Path, include_dirs: list[Path]) -> dict[str, int | str]
         except ValueError:
             values[name] = val
     return values
+
+
+@functools.cache
+def layout_constants() -> dict[str, int]:
+    """Layout and image-check constants from layout.h / fw_verify.h, compiled once."""
+    values = print_constants(LAYOUT_HELPER_SRC, LAYOUT_HELPER_INCLUDES)
+    return {name: int(value) for name, value in values.items()}

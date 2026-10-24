@@ -40,6 +40,8 @@ FetchContent_MakeAvailable(unity)
 
 set(PROJECT_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(CORE_DIR ${PROJECT_ROOT}/core)
+set(LOG_DIR ${PROJECT_ROOT}/services/log)
+set(MALLOC_DIR ${PROJECT_ROOT}/services/malloc)
 set(DEVICE_DIR ${PROJECT_ROOT}/device/stm32c011xx)
 set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
 set(TEST_SANITIZERS -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -61,6 +63,7 @@ target_include_directories(fw_verify_test PRIVATE
     ${PROJECT_ROOT}/bootloader
     ${PROJECT_ROOT}/drivers
     ${CORE_DIR}
+    ${LOG_DIR}
     ${DEVICE_DIR}
     unit/helpers
 )
@@ -122,6 +125,7 @@ target_include_directories(iap_test PRIVATE
     ${PROJECT_ROOT}/bootloader
     ${PROJECT_ROOT}/drivers
     ${CORE_DIR}
+    ${LOG_DIR}
     ${DEVICE_DIR}
     unit/helpers
 )
@@ -216,6 +220,7 @@ add_executable(malloc_test
 )
 target_include_directories(malloc_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
+    ${MALLOC_DIR}
     ${CORE_DIR}
 )
 target_compile_definitions(malloc_test PRIVATE MALLOC_HOST_TEST)
@@ -264,12 +269,12 @@ include(${PROJECT_ROOT}/cmake/segger_rtt.cmake)
 
 add_executable(log_rtt_test
     unit/log_rtt_test.c
-    ${CORE_DIR}/log_rtt.c
+    ${LOG_DIR}/log_rtt.c
     ${SEGGER_RTT_SOURCE_DIR}/RTT/SEGGER_RTT.c
 )
 target_include_directories(log_rtt_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${CORE_DIR}
+    ${LOG_DIR}
     ${SEGGER_RTT_SOURCE_DIR}/RTT
 )
 target_compile_options(log_rtt_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})

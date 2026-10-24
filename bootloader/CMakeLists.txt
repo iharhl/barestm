@@ -30,6 +30,7 @@ endif()
 target_link_libraries(bootloader PRIVATE
     barestm::startup
     barestm::drivers
+    barestm::log
 )
 if(BL_DEBUG_LOG STREQUAL "usart")
     target_link_libraries(bootloader PRIVATE barestm::log_usart)

@@ -3,22 +3,11 @@
 import re
 from pathlib import Path
 
-from tests.helpers.c_constants import print_constants
+from tests.helpers.c_constants import layout_constants
 from tools import layout as py_layout
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEVICE_DIR = REPO_ROOT / "device" / "stm32c011xx"
-HELPER_SRC = (
-    Path(__file__).resolve().parent / "helpers" / "print_layout_constants.c"
-)
-HELPER_INCLUDES = [
-    DEVICE_DIR,
-    REPO_ROOT / "drivers",
-    REPO_ROOT / "bootloader",
-    REPO_ROOT / "core",
-    # Host stand-ins for the arch headers (cpu.h).
-    REPO_ROOT / "tests" / "unit" / "stubs",
-]
 
 PY_VALUES = {
     "FLASH_BASE": py_layout.FLASH_BASE,
@@ -42,7 +31,6 @@ PY_VALUES = {
     "FLASH_PROGRAM_SIZE": py_layout.FLASH_PROGRAM_SIZE,
     "FLASH_ERASED_BYTE": py_layout.FLASH_ERASED_BYTE,
     "FW_IMAGE_MAX_SIZE": py_layout.FW_IMAGE_MAX_SIZE,
-    "FW_MIN_STACK_SIZE": py_layout.FW_MIN_STACK_SIZE,
 }
 
 _CMAKE_SET = re.compile(
@@ -92,7 +80,7 @@ def _ld_memory(path: Path) -> dict[str, tuple[int, int]]:
 
 def test_layout_h_matches_python() -> None:
     # Read actual C macro values through a host helper instead of parsing headers.
-    c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
+    c_values = layout_constants()
     for name, py_val in PY_VALUES.items():
         assert c_values[name] == py_val, f"{name}: C={c_values[name]!r} py={py_val!r}"
 
@@ -101,7 +89,7 @@ def test_layout_matches_device_cmake() -> None:
     """
     Compare the values CMake uses to configure images with the firmware constants.
     """
-    c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
+    c_values = layout_constants()
     cmake = _cmake_stm32_values((DEVICE_DIR / "device.cmake").read_text())
 
     assert cmake["STM32_FLASH_BASE"] == c_values["FLASH_BASE"]
@@ -114,7 +102,7 @@ def test_layout_matches_device_cmake() -> None:
 
 def test_layout_matches_linker_memory() -> None:
     # Derive usable RAM once, excluding the retained boot-data region.
-    c_values = print_constants(HELPER_SRC, HELPER_INCLUDES)
+    c_values = layout_constants()
     ram = (c_values["BOOTDATA_END"], c_values["SRAM_SIZE"] - c_values["BOOTDATA_SIZE"])
 
     # Handoff excludes bootloader/footer space; direct and bootloader use their slots.
@@ -138,8 +126,8 @@ def test_core_clock_cmake_matches_header_fallback() -> None:
     # CMake normally defines the clock; the header fallback must match that default.
     cmake = (DEVICE_DIR / "device.cmake").read_text()
     header = (DEVICE_DIR / "stm32c011xx.h").read_text()
-    cmake_hz = int(
-        re.search(r"set\(SYSTEM_CORE_CLOCK_HZ\s+(\d+)\s+CACHE", cmake).group(1)
-    )
-    hdr_hz = int(re.search(r"#define SYSTEM_CORE_CLOCK_HZ\s+(\d+)U", header).group(1))
-    assert cmake_hz == hdr_hz
+    cmake_match = re.search(r"set\(SYSTEM_CORE_CLOCK_HZ\s+(\d+)\s+CACHE", cmake)
+    hdr_match = re.search(r"#define SYSTEM_CORE_CLOCK_HZ\s+(\d+)U", header)
+    assert cmake_match, "SYSTEM_CORE_CLOCK_HZ default not found in device.cmake"
+    assert hdr_match, "SYSTEM_CORE_CLOCK_HZ fallback not found in stm32c011xx.h"
+    assert int(cmake_match.group(1)) == int(hdr_match.group(1))

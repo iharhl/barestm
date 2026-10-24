@@ -18,6 +18,11 @@
  * crc_calculate() is the same function under the production driver name
  * so host-compiled fw_verify.c can link without drivers/crc.c.
  */
+
+#define CRC_POLY      0x04C11DB7U
+#define CRC_TOP_BIT   0x80000000U
+#define CRC_BIT_COUNT 32U
+
 uint32_t crc_reference_stm32(const uint8_t *data, size_t byte_count);
 uint32_t crc_calculate(const uint8_t *data, size_t byte_count);
 

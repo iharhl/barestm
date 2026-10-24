@@ -4,9 +4,9 @@ import re
 import struct
 
 from intelhex import IntelHex
+from tests.helpers.c_constants import layout_constants
 from tools.layout import (
-    BOOTDATA_END, BOOTDATA_SIZE, FW_IMAGE_MAX_SIZE, FW_MIN_STACK_SIZE,
-    SRAM_END, SRAM_SIZE,
+    BOOTDATA_END, BOOTDATA_SIZE, FW_IMAGE_MAX_SIZE, SRAM_END, SRAM_SIZE,
 )
 
 # STM32C011xx has 16 core vectors and 32 device IRQ slots, each one word wide.
@@ -46,7 +46,8 @@ def assert_complete_vector_table(
     words = [read_u32(hexmap, base + offset)
              for offset in range(0, VECTOR_TABLE_SIZE, 4)]
     assert len(words) == VECTOR_COUNT
-    assert BOOTDATA_END + FW_MIN_STACK_SIZE <= words[0] <= SRAM_END, (
+    min_stack = layout_constants()["FW_MIN_STACK_SIZE"]
+    assert BOOTDATA_END + min_stack <= words[0] <= SRAM_END, (
         f"{name} MSP overlaps the boot-data region or is outside SRAM")
     assert words[0] & 0x07 == 0, f"{name} MSP is not 8-byte aligned"
     # Strip the Thumb bit to compare handler addresses with the code bounds.

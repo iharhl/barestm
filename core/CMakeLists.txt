@@ -6,11 +6,6 @@
 #   barestm::firmware_direct - direct-reset layout
 #   barestm::startup         - vectors/C runtime/isr_reset + crash dump +
 #                              memcpy/memset (custom linker)
-#   barestm::malloc          - opt-in allocator
-#   barestm::rtos_preempt    - opt-in preemptive kernel (not with malloc)
-#   barestm::drivers         - low-layer peripherals
-#   barestm::log_usart       - opt-in debug logging over USART1
-#   barestm::log_rtt         - opt-in debug logging over SEGGER RTT
 #
 # USART1 console and optional UART crash-dump diagnostics (set before
 # FetchContent / add_subdirectory of this package):
@@ -91,70 +86,6 @@ target_compile_definitions(barestm_startup INTERFACE
 if(CRASH_DUMP_UART_ENABLED)
     target_link_libraries(barestm_startup INTERFACE barestm::drivers)
 endif()
-
-# ------------------------------------------------------------------------------
-# barestm::log_usart - opt-in debug logging over USART1 (bootloader or firmware)
-# ------------------------------------------------------------------------------
-# Linking this library enables the LOG_* macros from log.h. They write to the
-# console that the image's main() starts.
-add_library(barestm_log_usart INTERFACE)
-add_library(barestm::log_usart ALIAS barestm_log_usart)
-
-target_include_directories(barestm_log_usart INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
-target_link_libraries(barestm_log_usart INTERFACE
-    barestm::drivers
-    barestm::compile_options
-)
-target_compile_definitions(barestm_log_usart INTERFACE
-    LOG_USART_ENABLED
-)
-
-# ------------------------------------------------------------------------------
-# barestm::log_rtt - opt-in debug logging over SEGGER RTT (bootloader or
-# firmware)
-# ------------------------------------------------------------------------------
-# Linking this library enables the LOG_* macros from log.h on RTT channel 0.
-# The SEGGER RTT sources are fetched at configure time via FetchContent; a first
-# configure needs network. The SEGGER_RTT_Conf.h shadows fetched configuration
-# because core/ comes first in the include path.
-
-include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/segger_rtt.cmake)
-
-add_library(barestm_log_rtt INTERFACE)
-add_library(barestm::log_rtt ALIAS barestm_log_rtt)
-
-target_sources(barestm_log_rtt INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/log_rtt.c
-    ${SEGGER_RTT_SOURCE_DIR}/RTT/SEGGER_RTT.c
-)
-target_include_directories(barestm_log_rtt INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${SEGGER_RTT_SOURCE_DIR}/RTT
-)
-target_link_libraries(barestm_log_rtt INTERFACE
-    barestm::compile_options
-)
-target_compile_definitions(barestm_log_rtt INTERFACE
-    LOG_RTT_ENABLED
-    RTT_BUFFER_SIZE=${RTT_BUFFER_SIZE}
-)
-
-# ------------------------------------------------------------------------------
-# barestm::malloc - lightweight allocator (opt-in)
-# ------------------------------------------------------------------------------
-add_library(barestm_malloc INTERFACE)
-add_library(barestm::malloc ALIAS barestm_malloc)
-
-target_sources(barestm_malloc INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/malloc.c
-)
-target_include_directories(barestm_malloc INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
-target_link_libraries(barestm_malloc INTERFACE barestm::device)
-target_compile_definitions(barestm_malloc INTERFACE MALLOC_ENABLED)
 
 # ------------------------------------------------------------------------------
 # barestm::firmware - handoff layout (after the bootloader)

@@ -27,7 +27,7 @@ are same as C (`SRAM_*`, `BOOTDATA_*`, `FW_FOOTER_SIZE`, ...).
   (and the matching `.h`) are checked against `crc.py` (pytest) and
   `tests/unit/helpers/crc_reference.c` (host unit test).
 - **IAP constants:** [bootloader/fw_iap.h](../bootloader/fw_iap.h) `IAP_ACK` /
-  `IAP_NAK` / `IAP_LISTEN_MS` must match [iap.py](iap.py).
+  `IAP_NAK` must match [iap.py](iap.py).
   Footer width `FW_VERSION_SIZE` must match [footer.py](footer.py).
   Enforced by `tests/integration/test_iap.py`.
 

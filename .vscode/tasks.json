@@ -98,7 +98,7 @@
         {
             "label": "Format: clang-format",
             "type": "shell",
-            "command": "find bootloader core device drivers example tests rtos -name build -prune -o \\( -name '*.c' -o -name '*.h' \\) -print0 | xargs -0 clang-format -i",
+            "command": "find bootloader core device drivers example rtos services tests -name build -prune -o \\( -name '*.c' -o -name '*.h' \\) -print0 | xargs -0 clang-format -i",
             "presentation": { "reveal": "always", "panel": "shared", "clear": true }
         },
         {

@@ -9,10 +9,12 @@
 
 #define FLASH_BASE         0x08000000U
 #define FLASH_SIZE         (32U * 1024U)
-/* Silicon flash page size. */
 #define FLASH_PAGE_SIZE    2048U
+#define FLASH_PAGE_COUNT   (FLASH_SIZE / FLASH_PAGE_SIZE)
 /* Program granule: one 64-bit ECC word. */
 #define FLASH_PROGRAM_SIZE 8U
+/* Value of every byte after an erase. */
+#define FLASH_ERASED_BYTE  0xFFU
 
 #define SRAM_BASE          0x20000000U
 #define SRAM_SIZE          (6U * 1024U)

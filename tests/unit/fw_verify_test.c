@@ -68,7 +68,7 @@ void test_valid_image_populates_handoff(void)
 {
     fw_handoff_t handoff;
 
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     TEST_ASSERT_EQUAL_INT(FW_OK, fw_verify(&handoff));
     TEST_ASSERT_EQUAL_UINT32(SRAM_BASE + SRAM_SIZE, handoff.initial_msp);
     TEST_ASSERT_EQUAL_UINT32(
@@ -78,13 +78,15 @@ void test_valid_image_populates_handoff(void)
 
 void test_valid_image_minimum_size_accepted(void)
 {
-    fw_image_install_valid(test_flash, FW_IMAGE_MIN_SIZE, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, FW_IMAGE_MIN_SIZE,
+                           FW_IMAGE_TEST_VERSION);
     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
 void test_valid_image_maximum_size_accepted(void)
 {
-    fw_image_install_valid(test_flash, FW_IMAGE_MAX_SIZE, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, FW_IMAGE_MAX_SIZE,
+                           FW_IMAGE_TEST_VERSION);
     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
@@ -93,7 +95,7 @@ void test_valid_image_crc_remainder_sizes_accepted(void)
 {
     for (size_t extra = 1U; extra < 4U; extra++) {
         fw_image_install_valid(test_flash, FW_IMAGE_MIN_SIZE + extra,
-                               FW_VERSION_DEFAULT);
+                               FW_IMAGE_TEST_VERSION);
         TEST_ASSERT_EQUAL_INT_MESSAGE(FW_OK, verify_image(),
                                       "size not accepted");
     }
@@ -101,34 +103,34 @@ void test_valid_image_crc_remainder_sizes_accepted(void)
 
 void test_wrong_magic_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_footer(test_flash)->magic ^= 1u;
     TEST_ASSERT_EQUAL_INT(FW_ERR_MAGIC, verify_image());
 }
 
 void test_zero_size_rejected(void)
 {
-    fw_image_write_footer(test_flash, FW_MAGIC, 0, 0, FW_VERSION_DEFAULT);
+    fw_image_write_footer(test_flash, FW_MAGIC, 0, 0, FW_IMAGE_TEST_VERSION);
     TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
 }
 
 void test_oversized_image_rejected(void)
 {
     fw_image_write_footer(test_flash, FW_MAGIC, FW_IMAGE_MAX_SIZE + 1, 0,
-                          FW_VERSION_DEFAULT);
+                          FW_IMAGE_TEST_VERSION);
     TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
 }
 
 void test_crc_mismatch_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_footer(test_flash)->image_crc ^= 1u;
     TEST_ASSERT_EQUAL_INT(FW_ERR_CRC, verify_image());
 }
 
 void test_corrupted_payload_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     /* Flip a payload byte after the vector table so IVT still passes and
        CRC is the check that fails. */
     test_flash[STM32_VECTOR_TABLE_SIZE] ^= 0xFF;
@@ -138,7 +140,7 @@ void test_corrupted_payload_rejected(void)
 /* Bytes past image_size (the 0xFF padding) must not affect the CRC. */
 void test_padding_after_image_ignored(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     memset(test_flash + 256, 0x00, 64);
     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
@@ -149,7 +151,8 @@ void test_image_smaller_than_vector_table_rejected(void)
 {
     fw_footer_t *footer = fw_image_footer(test_flash);
 
-    fw_image_install_valid(test_flash, FW_IMAGE_MIN_SIZE, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, FW_IMAGE_MIN_SIZE,
+                           FW_IMAGE_TEST_VERSION);
     footer->image_size = STM32_VECTOR_TABLE_SIZE - 1U;
     footer->image_crc  = crc_reference_stm32(test_flash, footer->image_size);
     TEST_ASSERT_EQUAL_INT(FW_ERR_SIZE, verify_image());
@@ -157,49 +160,49 @@ void test_image_smaller_than_vector_table_rejected(void)
 
 void test_msp_below_sram_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 0, BOOTDATA_END - 4U);
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_above_sram_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 0, SRAM_BASE + SRAM_SIZE + 4);
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_unaligned_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 0, SRAM_BASE + SRAM_SIZE - 4U);
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_at_bootdata_end_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 0, BOOTDATA_END);
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_msp_at_min_stack_accepted(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 0, BOOTDATA_END + FW_MIN_STACK_SIZE);
     TEST_ASSERT_EQUAL_INT(FW_OK, verify_image());
 }
 
 void test_reset_not_thumb_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 1, (uint32_t)(uintptr_t)(test_flash + 8));
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
 }
 
 void test_reset_outside_image_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 1,
                         (uint32_t)(uintptr_t)(test_flash + FW_SIZE + 4) | 1u);
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());
@@ -209,7 +212,7 @@ void test_reset_at_last_payload_byte_rejected(void)
 {
     size_t image_size = FW_IMAGE_MIN_SIZE + 1U;
 
-    fw_image_install_valid(test_flash, image_size, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, image_size, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 1,
                         (uint32_t)(uintptr_t)(test_flash + image_size - 1U) |
                             1U);
@@ -218,7 +221,7 @@ void test_reset_at_last_payload_byte_rejected(void)
 
 void test_non_thumb_handler_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(
         test_flash, 16,
         (uint32_t)(uintptr_t)(test_flash + STM32_VECTOR_TABLE_SIZE));
@@ -227,7 +230,7 @@ void test_non_thumb_handler_rejected(void)
 
 void test_handler_outside_image_rejected(void)
 {
-    fw_image_install_valid(test_flash, 256, FW_VERSION_DEFAULT);
+    fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
     fw_image_set_vector(test_flash, 16,
                         (uint32_t)(uintptr_t)(test_flash + FW_SIZE + 4) | 1u);
     TEST_ASSERT_EQUAL_INT(FW_ERR_IVT, verify_image());

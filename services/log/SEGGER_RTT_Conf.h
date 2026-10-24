@@ -2,10 +2,10 @@
 #define SEGGER_RTT_CONF_H
 
 /*
- * User configuration for the fetched SEGGER RTT sources. This file shadows
- * the RTT repo's Config/SEGGER_RTT_Conf.h because core/ comes first in the
- * include path of barestm::log_rtt. Anything not defined here falls back to
- * the defaults in SEGGER_RTT_ConfDefaults.h.
+ * User configuration for the fetched SEGGER RTT sources. Used instead of the
+ * RTT repo's Config/SEGGER_RTT_Conf.h, which is not on the include path of
+ * barestm::log_rtt. Anything not defined here falls back to the defaults in
+ * SEGGER_RTT_ConfDefaults.h.
  */
 
 /* Byte-loop copy instead of libc memcpy (the target is freestanding). */

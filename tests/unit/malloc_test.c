@@ -4,7 +4,7 @@
 #include <string.h>
 
 /*
- * Host tests for core/malloc.c.
+ * Host tests for services/malloc/malloc.c.
  *
  * Host setup (mirrors crash_dump_test):
  *   - unit/stubs/{interrupts,system}.h shadow the firmware headers

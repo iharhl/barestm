@@ -27,7 +27,8 @@ files with an F4/G0 pack unless the reference manual matches.
       `linker/ivt.ld`)
     - `layout.h` - flash/RAM/bootloader/footer/boot-data constants,
       `FW_MAGIC`, `FW_MAGIC_SIZE`, `FW_FOOTER_BASE`, `FW_START_PAGE`,
-      `FLASH_PAGE_SIZE`, `FLASH_PROGRAM_SIZE`, `FLASH_ERASED_BYTE`
+      `FLASH_PAGE_SIZE`, `FLASH_PAGE_COUNT`, `FLASH_PROGRAM_SIZE`,
+      `FLASH_ERASED_BYTE`
     - register map (whatever the drivers need), plus the reset-cause
       mapping read by `bootdata_init()`:
       `RESET_FLAGS_REG`, `RESET_FLAGS_RMVF` and one `RESET_FLAG_<cause>`
@@ -63,8 +64,8 @@ files with an F4/G0 pack unless the reference manual matches.
     `interrupts.h`, `exc_isr.h`, `exc_entry.S`, `enter_image.S`. The crash
     record offsets come from `crash_dump.h`, which is assembler-safe.
 
-Core files (`isr_reset`, CRT, crash dump, malloc, `sections.ld`) should
-not name a part. The pack implements a core interface (`ivt_entry_t` stays
+Core and service files (`isr_reset`, CRT, crash dump, malloc, `sections.ld`)
+should not name a part. The pack implements a core interface (`ivt_entry_t` stays
 in `startup.h`; vector count and the IRQ table live in the pack).
 `fw_jump()` clears NVIC from `STM32_IRQ_COUNT`; the pack's register map
 must expose `NVIC_ICER` / `NVIC_ICPR` as indexable, contiguous 32-bit

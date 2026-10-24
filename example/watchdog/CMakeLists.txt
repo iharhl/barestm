@@ -15,7 +15,7 @@ set(BARESTM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH
 # barestm from a checkout or Git repository. See docs/consume.md.
 add_subdirectory("${BARESTM_SOURCE_DIR}" barestm)
 
-add_executable(iwdg_fw iwdg.c)
+add_executable(iwdg_fw iwdg_main.c)
 
 target_link_libraries(iwdg_fw PRIVATE
     barestm::firmware_direct
@@ -24,7 +24,7 @@ target_link_libraries(iwdg_fw PRIVATE
 
 barestm_target_image(iwdg_fw)
 
-add_executable(wwdg_fw wwdg.c)
+add_executable(wwdg_fw wwdg_main.c)
 
 target_link_libraries(wwdg_fw PRIVATE
     barestm::firmware_direct

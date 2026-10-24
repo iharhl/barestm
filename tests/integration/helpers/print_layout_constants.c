@@ -1,5 +1,6 @@
 /*
- * Host helper for tests/integration/test_layout_contract.py.
+ * Host helper for tests/integration/test_layout_contract.py and the artifact
+ * checks (read through tests/helpers/c_constants.py).
  *
  * Compiles against device/stm32c011xx/layout.h with the host gcc, then prints each layout
  * constant as NAME=decimal so the pytest can compare them to tools/layout.py.
@@ -10,7 +11,6 @@
 #include <stdint.h>
 
 #include "layout.h"
-#include "flash.h"
 #include "fw_verify.h"
 
 int main(void)
