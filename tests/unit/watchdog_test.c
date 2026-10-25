@@ -1,5 +1,6 @@
 #include "unity.h"
 #include "device.h"
+#include "interrupts.h"
 
 /* Include the production drivers against register fakes. */
 static volatile uint32_t fake_kr, fake_pr, fake_rlr, fake_sr, fake_winr;

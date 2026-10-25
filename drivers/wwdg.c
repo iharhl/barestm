@@ -2,6 +2,7 @@
 #include "compiler.h"
 #include "device.h"
 #include "exc_isr.h"
+#include "interrupts.h"
 #include "rcc.h"
 
 int wwdg_start(wwdg_prescaler_t prescaler,

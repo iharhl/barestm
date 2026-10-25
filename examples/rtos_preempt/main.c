@@ -6,11 +6,11 @@
 #include "cpu.h"
 #include "crash_dump.h"
 #include "device.h"
+#include "interrupts.h"
 #include "rtos_mutex.h"
 #include "rtos_sem.h"
 #include "rtos_task.h"
 #include "rtos_wdg.h"
-#include "system.h"
 
 #define HARD_WDG_TICKS 20U
 

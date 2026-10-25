@@ -43,6 +43,7 @@ set(CORE_DIR ${PROJECT_ROOT}/core)
 set(LOG_DIR ${PROJECT_ROOT}/services/log)
 set(MALLOC_DIR ${PROJECT_ROOT}/services/malloc)
 set(DEVICE_DIR ${PROJECT_ROOT}/device/stm32c011xx)
+set(ARCH_DIR ${PROJECT_ROOT}/device/arch/armv6m)
 set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
 set(TEST_SANITIZERS -fsanitize=address,undefined -fno-omit-frame-pointer)
 
@@ -65,6 +66,7 @@ target_include_directories(verify_test PRIVATE
     ${CORE_DIR}
     ${LOG_DIR}
     ${DEVICE_DIR}
+    ${ARCH_DIR}
     unit/helpers
 )
 target_compile_options(verify_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
@@ -84,6 +86,7 @@ target_include_directories(flash_test PRIVATE
     ${PROJECT_ROOT}/drivers
     ${CORE_DIR}
     ${DEVICE_DIR}
+    ${ARCH_DIR}
 )
 target_compile_definitions(flash_test PRIVATE FLASH_HOST_TEST=1)
 target_compile_options(flash_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
@@ -103,6 +106,7 @@ target_include_directories(watchdog_test PRIVATE
     ${PROJECT_ROOT}/drivers
     ${CORE_DIR}
     ${DEVICE_DIR}
+    ${ARCH_DIR}
 )
 target_compile_options(watchdog_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(watchdog_test PRIVATE ${TEST_SANITIZERS})
@@ -127,6 +131,7 @@ target_include_directories(iap_test PRIVATE
     ${CORE_DIR}
     ${LOG_DIR}
     ${DEVICE_DIR}
+    ${ARCH_DIR}
     unit/helpers
 )
 target_compile_options(iap_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
@@ -145,6 +150,7 @@ target_include_directories(crash_dump_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${CORE_DIR}
     ${DEVICE_DIR}
+    ${ARCH_DIR}
 )
 target_compile_options(crash_dump_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(crash_dump_test PRIVATE ${TEST_SANITIZERS})
@@ -162,6 +168,7 @@ target_include_directories(bootdata_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
     ${CORE_DIR}
     ${DEVICE_DIR}
+    ${ARCH_DIR}
 )
 target_compile_options(bootdata_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(bootdata_test PRIVATE ${TEST_SANITIZERS})
@@ -249,6 +256,7 @@ target_include_directories(rtos_test PRIVATE
     ${PROJECT_ROOT}/rtos
     ${CORE_DIR}
     ${DEVICE_DIR}
+    ${ARCH_DIR}
 )
 target_compile_definitions(rtos_test PRIVATE
     RTOS_HOST_TEST

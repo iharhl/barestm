@@ -29,7 +29,8 @@ files with an F4/G0 pack unless the reference manual matches.
       `FW_MAGIC`, `FW_MAGIC_SIZE`, `FW_FOOTER_BASE`, `FW_START_PAGE`,
       `FLASH_PAGE_SIZE`, `FLASH_PAGE_COUNT`, `FLASH_PROGRAM_SIZE`,
       `FLASH_ERASED_BYTE`
-    - register map (whatever the drivers need), plus the reset-cause
+    - register map (whatever the drivers need; core registers come from
+      the arch's `scs.h`, which the map includes), plus the reset-cause
       mapping read by `bootdata_init()`:
       `RESET_FLAGS_REG`, `RESET_FLAGS_RMVF` and
       `RESET_CAUSE_FROM_FLAGS(flags)`, which turns the flags into
@@ -54,8 +55,9 @@ files with an F4/G0 pack unless the reference manual matches.
    part. IAP rejects images whose footer magic does not match, so a pack
    that reuses `"C011"` would accept C011 images. Do not derive the magic
    from the CMake `STM32_DEVICE` string.
-9. Host tests: parameterize `DEVICE_DIR` in `tests/CMakeLists.txt` and the
-   pytest helpers that hardcode `device/stm32c011xx`; the ARM tree already
+9. Host tests: parameterize `DEVICE_DIR` / `ARCH_DIR` in `tests/CMakeLists.txt`
+   and the pytest helpers that hardcode `device/stm32c011xx` and
+   `device/arch/armv6m`; the ARM tree already
    follows `STM32_DEVICE`, the host tree does not. Integration tests that
    encode reserved IRQ holes stay next to that pack's facts.
 10. If `STM32_CPU` is not `cortex-m0plus`, add a matching
@@ -63,20 +65,20 @@ files with an F4/G0 pack unless the reference manual matches.
     [`rtos/CMakeLists.txt`](../rtos/CMakeLists.txt).
 11. If the core is not ARMv6-M, add `device/arch/<arch>/` with the same files as
     [`device/arch/armv6m/`](../device/arch/armv6m/): `arch.cmake`, `cpu.h`,
-    `interrupts.h`, `exc_isr.h`, `exc_entry.S`, `enter_image.S`. The crash
+    `interrupts.h`, `scs.h`, `exc_isr.h`, `exc_entry.S`, `enter_image.S`. The crash
     record offsets come from `crash_dump.h`, which is assembler-safe.
 
 Core and service files (`isr_reset`, CRT, crash dump, malloc, `sections.ld`)
 should not name a part. The pack implements a core interface (`ivt_entry_t` stays
 in `startup.h`; vector count and the IRQ table live in the pack).
-`fw_jump()` clears NVIC from `STM32_IRQ_COUNT`; the pack's register map
+`fw_jump()` clears NVIC from `STM32_IRQ_COUNT`; the arch's `scs.h`
 must expose `NVIC_ICER` / `NVIC_ICPR` as indexable, contiguous 32-bit
 word arrays covering that many interrupts (ARMv6-M: 1 word; v7-M:
 8 words, contiguous ICER0-7 / ICPR0-7). A v7-M / v8-M Mainline
 pack must add FPU / BASEPRI / MPU teardown in `jump.c` (CMake refuses
-`STM32_CPU` other than `cortex-m0plus` until those extras exist) and
-define `SCB_CFSR`, `SCB_HFSR`, `SCB_MMFAR`, and `SCB_BFAR`; capture and
-the UART report already include them under `CRASH_DUMP_HAS_FAULT_STATUS`
+`STM32_CPU` other than `cortex-m0plus` until those extras exist), and
+that arch's `scs.h` must define `SCB_CFSR`, `SCB_HFSR`, `SCB_MMFAR`, and
+`SCB_BFAR`; capture and the UART report already include them under `CRASH_DUMP_HAS_FAULT_STATUS`
 (`crash_dump.h`). Those cores can also read DHCSR, so `system_halt()`
 could `bkpt` when a debugger is attached (TODO in
 `system.h`); ARMv6-M and v8-M Baseline stay `wfi` only.

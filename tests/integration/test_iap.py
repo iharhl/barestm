@@ -58,8 +58,10 @@ def test_iap_constants_match_c() -> None:
             REPO_ROOT / "bootloader",
             REPO_ROOT / "core",
             REPO_ROOT / "device" / "stm32c011xx",
-            # Host stand-ins for the arch headers (cpu.h).
+            # Host stand-ins for the arch headers (cpu.h); must precede
+            # the arch dir, which supplies scs.h.
             REPO_ROOT / "tests" / "unit" / "stubs",
+            REPO_ROOT / "device" / "arch" / "armv6m",
         ],
     )
     assert c_values["IAP_ACK"] == iap.ACK[0]

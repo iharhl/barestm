@@ -44,7 +44,7 @@ crash-record offsets from `crash_dump.h` and `BOOTDATA_BASE` from `layout.h`.
 | `services/` | Opt-in allocator (`malloc/`) and `LOG_*` logging with USART or RTT backends (`log/`) |
 | `rtos/` | Optional preemptive kernel (`barestm::rtos_preempt`). Not linked by default |
 | `device/<part>/` | Register map, `layout.h`, IRQ table, MEMORY maps, CPU flags, J-Link name |
-| `device/arch/<arch>/` | CPU-core layer included by the pack's `device.cmake`: `cpu.h` / `interrupts.h` helpers ([consume.md](consume.md#core-helpers)), `exc_isr.h`, and the exception and image entry `.S` files. |
+| `device/arch/<arch>/` | CPU-core layer included by the pack's `device.cmake`: `cpu.h` / `interrupts.h` helpers ([consume.md](consume.md#core-helpers)), `scs.h` (SCB, NVIC, SysTick registers), `exc_isr.h`, and the exception and image entry `.S` files. |
 | `drivers/` | LL (USART, RCC, FLASH, CRC, IWDG, WWDG). Not a portable HAL |
 | `bootloader/` | Verify, jump, optional UART IAP |
 

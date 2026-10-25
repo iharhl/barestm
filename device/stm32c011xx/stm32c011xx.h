@@ -4,12 +4,13 @@
 /*
  * Minimal register map for STM32C011xx (Cortex-M0+).
  * Only the registers needed by the current startup and low-layer
- * drivers are defined.
+ * drivers are defined. Cortex-M core registers (SCB, NVIC, SysTick)
+ * come from the arch layer's scs.h.
  */
 
 #include <stdint.h>
 
-#include "cpu.h"
+#include "scs.h"
 
 /* ------------------------------------------------------------------ */
 /*  Peripheral base addresses                                         */
@@ -25,11 +26,6 @@
 
 /* I/O port registers live on the separate IOPORT bus. */
 #define GPIOA_BASE     0x50000000U
-
-/* Private-peripheral bus (SCB, NVIC, SysTick). */
-#define SCB_BASE       0xE000E000U
-#define NVIC_BASE      0xE000E100U
-#define SYSTICK_BASE   0xE000E010U
 
 /* ------------------------------------------------------------------ */
 /*  RCC - Reset & Clock Control                                       */
@@ -285,6 +281,9 @@
 #define USART_ISR_TC             (1U << 6)
 #define USART_ISR_TXE            (1U << 7)
 
+/* USART_BRR is 16 bits wide. */
+#define USART_BRR_MAX            0xFFFFU
+
 /* USART_ICR write-one-to-clear bits. */
 #define USART_ICR_PECF           (1U << 0)
 #define USART_ICR_FECF           (1U << 1)
@@ -305,19 +304,9 @@
 #define EXTI_IMR1                (*(volatile uint32_t *)(EXTI_BASE + 0x80U))
 
 /* ------------------------------------------------------------------ */
-/*  NVIC - Nested Vectored Interrupt Controller                       */
+/*  Device IRQ numbers                                                */
 /* ------------------------------------------------------------------ */
-/* The M0+ has 1 word per function (ISER/ICER/ISPR/ICPR, covering all
-   32 IRQ lines 0-31 in a single 32-bit register) and 8 IPR registers. */
-#define NVIC_ISER                ((volatile uint32_t *)(NVIC_BASE + 0x000))
-#define NVIC_ICER                ((volatile uint32_t *)(NVIC_BASE + 0x080))
-#define NVIC_ISPR                ((volatile uint32_t *)(NVIC_BASE + 0x100))
-#define NVIC_ICPR                ((volatile uint32_t *)(NVIC_BASE + 0x180))
-
-#define NVIC_ALL_IRQS_MASK       0xFFFFFFFFU
-#define NVIC_IRQS_PER_WORD       32U
-
-/* Device IRQ numbers: bit index in NVIC_ISER/ICER/ISPR/ICPR.
+/* Bit index in NVIC_ISER/ICER/ISPR/ICPR.
  * Same order as IRQ0-IRQ31 in vectors.c. */
 #define WWDG_IRQn                0U
 #define RTC_IRQn                 2U
@@ -340,52 +329,5 @@
 #define SPI1_IRQn                25U
 #define USART1_IRQn              27U
 #define USART2_IRQn              28U
-
-/* Arm device IRQ so the NVIC can take it. */
-static inline void nvic_enable_irq(uint32_t irqn)
-{
-    NVIC_ISER[0] = (1U << irqn);
-}
-
-/* Stop the NVIC taking this device IRQ. */
-static inline void nvic_disable_irq(uint32_t irqn)
-{
-    NVIC_ICER[0] = (1U << irqn);
-    /* DSB waits until the ICER write reaches the NVIC. ISB drops
-     * already-fetched instructions that sampled the line as enabled,
-     * so this IRQ cannot preempt after this method returns. */
-    cpu_dsb();
-    cpu_isb();
-}
-
-/* ------------------------------------------------------------------ */
-/*  SCB - System Control Block                                        */
-/* ------------------------------------------------------------------ */
-#define SCB_VTOR              (*(volatile uint32_t *)(SCB_BASE + 0xD08))
-#define SCB_ICSR              (*(volatile uint32_t *)(SCB_BASE + 0xD04))
-#define SCB_AIRCR             (*(volatile uint32_t *)(SCB_BASE + 0xD0C))
-#define SCB_SHPR2             (*(volatile uint32_t *)(SCB_BASE + 0xD1C))
-#define SCB_SHPR3             (*(volatile uint32_t *)(SCB_BASE + 0xD20))
-
-#define SCB_ICSR_PENDSTCLR    (1U << 25) /* Clear SysTick pending */
-#define SCB_ICSR_PENDSVCLR    (1U << 27) /* Clear PendSV pending  */
-#define SCB_ICSR_PENDSVSET    (1U << 28) /* Set PendSV pending    */
-
-#define SCB_AIRCR_VECTKEY     (0x05FAU << 16)
-#define SCB_AIRCR_SYSRESETREQ (1U << 2)
-
-/* ------------------------------------------------------------------ */
-/*  SysTick - 24-bit system tick timer                                */
-/* ------------------------------------------------------------------ */
-#define STK_RVR_MAX           0x00FFFFFFU
-#define USART_BRR_MAX         0xFFFFU
-#define STK_CSR               (*(volatile uint32_t *)(SYSTICK_BASE + 0x00))
-#define STK_RVR               (*(volatile uint32_t *)(SYSTICK_BASE + 0x04))
-#define STK_CVR               (*(volatile uint32_t *)(SYSTICK_BASE + 0x08))
-
-#define STK_CSR_ENABLE        (1U << 0)
-#define STK_CSR_TICKINT       (1U << 1) /* Interrupt on wraparound */
-#define STK_CSR_CLKSOURCE     (1U << 2) /* 0 = external, 1 = core  */
-#define STK_CSR_COUNTFLAG     (1U << 16)
 
 #endif /* STM32C011XX_H */

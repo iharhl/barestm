@@ -12,8 +12,10 @@ LAYOUT_HELPER_INCLUDES = [
     REPO_ROOT / "device" / "stm32c011xx",
     REPO_ROOT / "bootloader",
     REPO_ROOT / "core",
-    # Host stand-ins for the arch headers.
+    # Host stand-ins for the arch headers; must precede the arch dir.
     REPO_ROOT / "tests" / "unit" / "stubs",
+    # scs.h (register map only, no asm).
+    REPO_ROOT / "device" / "arch" / "armv6m",
 ]
 
 

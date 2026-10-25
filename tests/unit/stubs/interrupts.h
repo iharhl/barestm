@@ -21,4 +21,14 @@ static inline void irq_restore(uint32_t primask)
     (void)primask;
 }
 
+static inline void nvic_enable_irq(uint32_t irqn)
+{
+    (void)irqn;
+}
+
+static inline void nvic_disable_irq(uint32_t irqn)
+{
+    (void)irqn;
+}
+
 #endif /* INTERRUPTS_H */

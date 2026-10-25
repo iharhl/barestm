@@ -262,6 +262,7 @@ extra target.
 | | `cpu_get/set_msp`, `cpu_get/set_psp` | Main and process stack pointers |
 | [`interrupts.h`](../device/arch/armv6m/interrupts.h) | `irq_save`, `irq_restore` | Nest-safe critical sections (PRIMASK) |
 | | `irq_disable`, `irq_enable` | Explicit global mask/unmask |
+| | `nvic_enable_irq`, `nvic_disable_irq` | Gate one device IRQ line (`*_IRQn` from `device.h`) |
 | [`system.h`](../core/system.h) | `system_halt`, `system_reset` | Deliberate stop with IRQs masked; request a system reset |
 | | `system_panic` | Report a detected bug: capture a crash, then halt |
 | [`crash_dump.h`](../core/crash_dump.h) | `crash_dump_capture(type, aux)` | Report a detected failure with the caller's `CRASH_FAULT_*` and `aux`, then halt |
