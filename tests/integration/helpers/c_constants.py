@@ -4,10 +4,8 @@ import functools
 import subprocess
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-LAYOUT_HELPER_SRC = (
-    REPO_ROOT / "tests" / "integration" / "helpers" / "print_layout_constants.c"
-)
+REPO_ROOT = Path(__file__).resolve().parents[3]
+LAYOUT_HELPER_SRC = Path(__file__).resolve().parent / "print_layout_constants.c"
 LAYOUT_HELPER_INCLUDES = [
     REPO_ROOT / "device" / "stm32c011xx",
     REPO_ROOT / "bootloader",

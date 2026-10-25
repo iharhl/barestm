@@ -1,12 +1,11 @@
 #include "flash.h"
 #include "device.h"
 
-#ifdef FLASH_HOST_TEST
-#include <string.h>
-extern uint8_t flash_host_mem[FLASH_SIZE];
-/* OR'd into FLASH_SR after a host-emulated erase/program, before wait. */
-extern uint32_t flash_host_sr_or;
-#endif /* FLASH_HOST_TEST */
+/* Word store into the flash array. Host tests override it before
+   including this file. */
+#ifndef FLASH_WRITE_WORD
+#define FLASH_WRITE_WORD(addr, word) (*(volatile uint32_t *)(addr) = (word))
+#endif
 
 #define FLASH_SR_ERRORS                                                      \
     (FLASH_SR_OPERR | FLASH_SR_PROGERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR | \
@@ -37,13 +36,7 @@ static int flash_wait(void)
 
 static void flash_clear_errors(void)
 {
-#ifdef FLASH_HOST_TEST
-    /* SR error bits are cleared by writing 1 on the MCU. The host
-       test has to do the reverse as it is a plain uint32_t value. */
-    FLASH_SR &= ~(FLASH_SR_ERRORS | FLASH_SR_EOP);
-#else
     FLASH_SR = FLASH_SR_ERRORS | FLASH_SR_EOP;
-#endif
 }
 
 int flash_unlock(void)
@@ -54,11 +47,6 @@ int flash_unlock(void)
 
     FLASH_KEYR = FLASH_KEY1;
     FLASH_KEYR = FLASH_KEY2;
-
-#ifdef FLASH_HOST_TEST
-    /* Fake the HW op for host tests. */
-    FLASH_CR &= ~FLASH_CR_LOCK;
-#endif
 
     return (FLASH_CR & FLASH_CR_LOCK) == 0U;
 }
@@ -87,13 +75,6 @@ int flash_erase_page(uint32_t page)
     /* RM0490 Rev6 p.61: steps 4-5. */
     FLASH_CR = ((page << FLASH_CR_PNB_POS) & FLASH_CR_PNB) | FLASH_CR_PER;
     FLASH_CR |= FLASH_CR_STRT;
-
-#ifdef FLASH_HOST_TEST
-    /* Fake the HW erase op for host tests. */
-    memset(flash_host_mem + page * FLASH_PAGE_SIZE, FLASH_ERASED_BYTE,
-           FLASH_PAGE_SIZE);
-    FLASH_SR |= flash_host_sr_or;
-#endif
 
     /* RM0490 Rev6 p.61: step 6. */
     if (!flash_wait()) {
@@ -131,16 +112,8 @@ int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
 
     /* RM0490 Rev6 p.63: steps 4-5. */
     FLASH_CR |= FLASH_CR_PG;
-#ifdef FLASH_HOST_TEST
-    /* Fake the HW flash write op for host tests. */
-    memcpy(flash_host_mem + (addr - FLASH_BASE), &lo, sizeof lo);
-    memcpy(flash_host_mem + (addr - FLASH_BASE) + sizeof(uint32_t), &hi,
-           sizeof hi);
-    FLASH_SR |= FLASH_SR_EOP | flash_host_sr_or;
-#else
-    *(volatile uint32_t *)addr                      = lo;
-    *(volatile uint32_t *)(addr + sizeof(uint32_t)) = hi;
-#endif
+    FLASH_WRITE_WORD(addr, lo);
+    FLASH_WRITE_WORD(addr + sizeof(uint32_t), hi);
 
     /* RM0490 Rev6 p.63: steps 6-8. */
     if (!flash_wait()) {

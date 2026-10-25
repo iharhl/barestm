@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.c_constants import print_constants
+from tests.integration.helpers.c_constants import print_constants
 from tools import footer, iap
 from tools.layout import FW_FOOTER_SIZE, FW_MAGIC, FW_SIZE
 

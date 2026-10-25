@@ -32,14 +32,4 @@ void rtos_sched_init(const rtos_task_config_t *tasks, uint8_t count);
 uint8_t rtos_initialized(void);
 void rtos_mark_started(void);
 
-#if defined(RTOS_HOST_TEST)
-void rtos_host_reset(void);
-void rtos_host_start(void);
-void rtos_host_switch(void);
-void rtos_host_clear_pend(void);
-uint16_t rtos_ready_bitmap(void);
-rtos_tcb_t *rtos_ready_head(uint8_t prio);
-uint8_t rtos_started(void);
-#endif
-
 #endif /* RTOS_INTERNAL_H */

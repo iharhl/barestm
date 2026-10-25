@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from tests.helpers.c_constants import layout_constants
+from tests.integration.helpers.c_constants import layout_constants
 from tools import layout as py_layout
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

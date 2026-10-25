@@ -47,8 +47,6 @@ set(ARCH_DIR ${PROJECT_ROOT}/device/arch/armv6m)
 set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
 set(TEST_SANITIZERS -fsanitize=address,undefined -fno-omit-frame-pointer)
 
-add_compile_definitions(HOST_TESTS=1)
-
 enable_testing()
 
 # ------------------------------------------------------------------------------
@@ -88,7 +86,6 @@ target_include_directories(flash_test PRIVATE
     ${DEVICE_DIR}
     ${ARCH_DIR}
 )
-target_compile_definitions(flash_test PRIVATE FLASH_HOST_TEST=1)
 target_compile_options(flash_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(flash_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(flash_test PRIVATE unity)
@@ -201,8 +198,8 @@ target_link_libraries(crash_dump_uart_test PRIVATE unity)
 add_test(NAME crash_dump_uart COMMAND crash_dump_uart_test)
 
 # ------------------------------------------------------------------------------
-# CRC known-answer contract: crc_reference.c must match helpers/crc_known_answers.h
-# (same pairs as helpers/crc_known_answers.py vs tools/crc.py in pytest).
+# CRC known-answer contract: crc_reference.c must match crc_known_answers.h
+# (same pairs as tools/crc.py in integration/test_crc_contract.py).
 # ------------------------------------------------------------------------------
 add_executable(crc_contract_test
     unit/crc_contract_test.c
@@ -210,7 +207,6 @@ add_executable(crc_contract_test
 )
 target_include_directories(crc_contract_test PRIVATE
     unit/helpers
-    ${CMAKE_CURRENT_SOURCE_DIR}/helpers
     ${PROJECT_ROOT}/drivers
 )
 target_compile_options(crc_contract_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
@@ -230,16 +226,7 @@ target_include_directories(malloc_test PRIVATE
     ${MALLOC_DIR}
     ${CORE_DIR}
 )
-target_compile_definitions(malloc_test PRIVATE MALLOC_HOST_TEST)
-target_compile_options(malloc_test PRIVATE
-    ${TEST_WARNINGS}
-    ${TEST_SANITIZERS}
-    # Our API uses uint32_t sizes; disable libc builtins that expect size_t.
-    -fno-builtin-malloc
-    -fno-builtin-calloc
-    -fno-builtin-realloc
-    -fno-builtin-free
-)
+target_compile_options(malloc_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
 target_link_options(malloc_test PRIVATE ${TEST_SANITIZERS})
 target_link_libraries(malloc_test PRIVATE unity)
 
@@ -259,7 +246,6 @@ target_include_directories(rtos_test PRIVATE
     ${ARCH_DIR}
 )
 target_compile_definitions(rtos_test PRIVATE
-    RTOS_HOST_TEST
     RTOS_ENABLED
     RTOS_TICK_HZ=1000U
     RTOS_WDG_ENABLED

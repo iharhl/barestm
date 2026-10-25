@@ -1,11 +1,3 @@
-#if defined(MALLOC_HOST_TEST)
-/* Host Unity + ASan/libc must keep the real malloc. */
-#define malloc  malloc_under_test
-#define free    free_under_test
-#define realloc realloc_under_test
-#define calloc  calloc_under_test
-#endif
-
 #include "malloc.h"
 
 #include <stdint.h>
@@ -89,17 +81,6 @@ static block_t *free_list;      /* sorted by address                        */
 static uint8_t *heap_start_ptr; /* first usable byte after static data      */
 static uint8_t *heap_end_ptr;   /* one past last usable byte (stack margin) */
 static int heap_ready;          /* set after first heap_init                */
-
-#if defined(MALLOC_HOST_TEST)
-/* Clear state between test cases. */
-void malloc_host_reset(void)
-{
-    free_list      = NULL;
-    heap_start_ptr = NULL;
-    heap_end_ptr   = NULL;
-    heap_ready     = 0;
-}
-#endif /* MALLOC_HOST_TEST */
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                           */

@@ -23,9 +23,10 @@ are same as C (`SRAM_*`, `BOOTDATA_*`, `FW_FOOTER_SIZE`, ...).
   Enforced by `tests/integration/test_layout_contract.py` and artifact hex/map tests.
 - **Footer size:** `_Static_assert(sizeof(fw_footer_t) == 64)` in C and
   `footer.pack_footer()` in Python.
-- **CRC:** Known-answer pairs in [tests/helpers/crc_known_answers.py](../tests/helpers/crc_known_answers.py)
-  (and the matching `.h`) are checked against `crc.py` (pytest) and
-  `tests/unit/helpers/crc_reference.c` (host unit test).
+- **CRC:** The same known-answer pairs check `crc.py` in
+  [test_crc_contract.py](../tests/integration/test_crc_contract.py) and
+  `tests/unit/helpers/crc_reference.c` against
+  [crc_known_answers.h](../tests/unit/helpers/crc_known_answers.h).
 - **IAP constants:** [bootloader/iap.h](../bootloader/iap.h) `IAP_ACK` /
   `IAP_NAK` must match [iap.py](iap.py).
   Footer width `FW_VERSION_SIZE` must match [footer.py](footer.py).

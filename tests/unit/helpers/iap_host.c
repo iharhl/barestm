@@ -159,7 +159,7 @@ int flash_erase_page(uint32_t page)
     return iap_host.erase_ok;
 }
 
-int flash_program(uint32_t addr, const uint8_t *buf)
+int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
 {
     iap_host.program_calls++;
     if (!iap_host.program_ok) {

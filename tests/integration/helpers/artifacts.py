@@ -4,7 +4,7 @@ import re
 import struct
 
 from intelhex import IntelHex
-from tests.helpers.c_constants import layout_constants
+from tests.integration.helpers.c_constants import layout_constants
 from tools.layout import (
     BOOTDATA_END, BOOTDATA_SIZE, FW_IMAGE_MAX_SIZE, SRAM_END, SRAM_SIZE,
 )

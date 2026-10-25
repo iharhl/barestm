@@ -1,9 +1,16 @@
-"""tools/crc.py must match the shared STM32 CRC known-answer set."""
+"""tools/crc.py must match the STM32 CRC known answers."""
 
 import pytest
 
 from tools import crc as py_crc
-from tests.helpers.crc_known_answers import CRC_KNOWN_ANSWERS
+
+# Same pairs as tests/unit/helpers/crc_known_answers.h (host Unity test).
+CRC_KNOWN_ANSWERS = [
+    (b"", 0xFFFFFFFF),
+    (b"\x00", 0xC704DD7B),
+    (b"\x01\x02\x03\x04", 0x1DABE74F),
+    (b"123456789", 0xAFF19057),
+]
 
 
 @pytest.mark.parametrize("payload,expected", CRC_KNOWN_ANSWERS)

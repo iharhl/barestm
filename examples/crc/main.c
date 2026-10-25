@@ -3,7 +3,7 @@
 #include "system.h"
 
 /* These answers use little-endian words and zero-pad the final word.
- * They match tests/helpers/crc_known_answers.{h,py}. */
+ * They match the known answers in the host and pytest CRC tests. */
 static const uint8_t word[] = { 1U, 2U, 3U, 4U };
 static const uint8_t zero[] = { 0U };
 /* "123456789" at a word-aligned and at an unaligned address, so both

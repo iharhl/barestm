@@ -10,9 +10,9 @@
  *   - unit/stubs/{interrupts,system}.h shadow the firmware headers
  *   - MALLOC_HEAP_START / MALLOC_HEAP_END redirect onto host_ram[]
  *   - system_halt() longjmps out via helpers/halt_trap.h
- *   - malloc_host_reset() clears allocator statics between cases
- *   - malloc.c renames malloc/free/realloc/calloc so this binary does
- *     not replace host libc / ASan (ELF global namespace on Linux CI)
+ *   - setUp() clears the allocator statics between cases
+ *   - malloc/free/realloc/calloc are renamed so this binary does not
+ *     replace host libc / ASan (ELF global namespace on Linux CI)
  *
  * memcpy/memset come from host libc. Do not compile core/mem.c into
  * this binary: libc already provides those strong symbols (and this test
@@ -22,7 +22,11 @@
 #define MALLOC_HOST_HEAP_USABLE 1024U
 
 static uint8_t host_ram[MALLOC_HOST_HEAP_USABLE] __attribute__((aligned(8)));
-void malloc_host_reset(void);
+
+#define malloc            malloc_under_test
+#define free              free_under_test
+#define realloc           realloc_under_test
+#define calloc            calloc_under_test
 
 #define MALLOC_HEAP_START (host_ram)
 #define MALLOC_HEAP_END   (host_ram + MALLOC_HOST_HEAP_USABLE)
@@ -39,7 +43,10 @@ void malloc_host_reset(void);
 
 void setUp(void)
 {
-    malloc_host_reset();
+    free_list      = NULL;
+    heap_start_ptr = NULL;
+    heap_end_ptr   = NULL;
+    heap_ready     = 0;
     memset(host_ram, 0xA5, sizeof(host_ram));
 }
 
