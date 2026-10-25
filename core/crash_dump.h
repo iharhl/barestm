@@ -55,6 +55,17 @@
 #define CRASH_DUMP_FRAME_INVALID 0U
 #define CRASH_DUMP_FRAME_VALID   1U
 
+/*
+ * CFSR, HFSR, MMFAR and BFAR exist on v7-M / v8-M Mainline only. Elsewhere
+ * their record words stay 0 and the UART report omits them.
+ */
+#if defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7EM__) || \
+    defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8_1M_MAIN__)
+#define CRASH_DUMP_HAS_FAULT_STATUS 1
+#else
+#define CRASH_DUMP_HAS_FAULT_STATUS 0
+#endif
+
 #ifndef __ASSEMBLER__
 
 #include <stddef.h>

@@ -58,9 +58,7 @@ void crash_dump_finish(const uint32_t *frame,
 
     crash_dump_store_frame(dump, frame);
 
-/* CFSR..BFAR exist on Mainline cores but reserved on M0+. */
-#if defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7EM__) || \
-    defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8_1M_MAIN__)
+#if CRASH_DUMP_HAS_FAULT_STATUS
     dump->cfsr  = SCB_CFSR;
     dump->hfsr  = SCB_HFSR;
     dump->mmfar = SCB_MMFAR;

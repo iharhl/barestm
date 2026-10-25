@@ -31,8 +31,10 @@ files with an F4/G0 pack unless the reference manual matches.
       `FLASH_ERASED_BYTE`
     - register map (whatever the drivers need), plus the reset-cause
       mapping read by `bootdata_init()`:
-      `RESET_FLAGS_REG`, `RESET_FLAGS_RMVF` and one `RESET_FLAG_<cause>`
-      per `RESET_CAUSE_*` bit (`0U` when the part cannot report it)
+      `RESET_FLAGS_REG`, `RESET_FLAGS_RMVF` and
+      `RESET_CAUSE_FROM_FLAGS(flags)`, which turns the flags into
+      `RESET_CAUSE_*` bits (leave out causes the part cannot report).
+      `bootdata_test.c` checks each flag of the C011 mapping.
 5. `vectors.c` - the `.isr_vector` table, a weak `isr_default` that calls
    `crash_dump_save(0, 0U, cpu_get_ipsr(), 0U)`, and weak `isr_default`
    aliases for SVCall, PendSV, SysTick and every device IRQ. Unused slots that the RM
@@ -73,9 +75,10 @@ word arrays covering that many interrupts (ARMv6-M: 1 word; v7-M:
 8 words, contiguous ICER0-7 / ICPR0-7). A v7-M / v8-M Mainline
 pack must add FPU / BASEPRI / MPU teardown in `jump.c` (CMake refuses
 `STM32_CPU` other than `cortex-m0plus` until those extras exist) and
-define `SCB_CFSR`, `SCB_HFSR`, `SCB_MMFAR`, and `SCB_BFAR`; capture
-already reads them under the arch `#if`. Those cores can also read DHCSR,
-so `system_halt()` could `bkpt` when a debugger is attached (TODO in
+define `SCB_CFSR`, `SCB_HFSR`, `SCB_MMFAR`, and `SCB_BFAR`; capture and
+the UART report already include them under `CRASH_DUMP_HAS_FAULT_STATUS`
+(`crash_dump.h`). Those cores can also read DHCSR, so `system_halt()`
+could `bkpt` when a debugger is attached (TODO in
 `system.h`); ARMv6-M and v8-M Baseline stay `wfi` only.
 
 ## When adding another MCU

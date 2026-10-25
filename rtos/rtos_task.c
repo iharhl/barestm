@@ -54,7 +54,8 @@ static uint8_t task_config_ok(const rtos_tcb_t *tcb,
     if ((stack_bytes & 7U) != 0U) {
         return 0U;
     }
-    /* Reuse of an already-initialized TCB would corrupt the ready FIFOs. */
+    /* Reuse of an already-initialized TCB (repeated init or a duplicate
+       table entry) would corrupt the ready FIFOs. */
     if (tcb->state != RTOS_STATE_INACTIVE) {
         return 0U;
     }
@@ -92,30 +93,23 @@ void rtos_init(const rtos_task_config_t *tasks, size_t count)
     if (tasks == 0 || count == 0U || count > UINT8_MAX ||
         rtos_initialized() != 0U || rtos_port_in_isr() != 0U) {
         system_panic();
-        return;
     }
-    /* Validate the whole table before mutating any TCB or ready queue. */
+    /*
+     * One pass: a bad entry halts, so the entries already set up never run.
+     * task_init leaves each TCB READY, so a TCB listed twice fails the
+     * inactive check on its second entry.
+     */
     for (size_t i = 0U; i < count; i++) {
         const rtos_task_config_t *task = &tasks[i];
         if (task->prio > RTOS_PRIO_USER_LOWEST ||
             task_config_ok(task->tcb, task->fn, task->stack,
                            task->stack_bytes) == 0U) {
             system_panic();
-            return;
         }
-        for (size_t j = 0U; j < i; j++) {
-            if (tasks[j].tcb == task->tcb) {
-                system_panic();
-                return;
-            }
-        }
-    }
-    rtos_sched_init(tasks, (uint8_t)count);
-    for (size_t i = 0U; i < count; i++) {
-        const rtos_task_config_t *task = &tasks[i];
         task_init(task->tcb, task->fn, task->arg, task->stack,
                   task->stack_bytes, task->prio);
     }
+    rtos_sched_init(tasks, (uint8_t)count);
 }
 
 void rtos_start(void)

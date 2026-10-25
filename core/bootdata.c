@@ -8,16 +8,7 @@ void bootdata_init(void)
 {
     volatile bootdata_t *state = BOOTDATA;
     const uint32_t flags       = RESET_FLAGS_REG;
-    uint32_t cause             = 0U;
-
-    cause |= (flags & RESET_FLAG_POR) != 0U ? RESET_CAUSE_POR : 0U;
-    cause |= (flags & RESET_FLAG_BOR) != 0U ? RESET_CAUSE_BOR : 0U;
-    cause |= (flags & RESET_FLAG_PIN) != 0U ? RESET_CAUSE_PIN : 0U;
-    cause |= (flags & RESET_FLAG_SW) != 0U ? RESET_CAUSE_SW : 0U;
-    cause |= (flags & RESET_FLAG_IWDG) != 0U ? RESET_CAUSE_IWDG : 0U;
-    cause |= (flags & RESET_FLAG_WWDG) != 0U ? RESET_CAUSE_WWDG : 0U;
-    cause |= (flags & RESET_FLAG_LPWR) != 0U ? RESET_CAUSE_LPWR : 0U;
-    cause |= (flags & RESET_FLAG_OBL) != 0U ? RESET_CAUSE_OBL : 0U;
+    const uint32_t cause       = RESET_CAUSE_FROM_FLAGS(flags);
 
     /* No cause set means no reset since the last record. */
     if (cause == 0U) {

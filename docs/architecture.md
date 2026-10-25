@@ -182,8 +182,8 @@ give the exception that was active (0 = thread mode).
 To read a record over UART (`CRASH_DUMP_UART_ENABLED`), look for `CRASH`
 followed by one `name=0x...` line per field: `type`, `status` (1 = stacked
 frame valid), `pc`, `lr`, `sp`, `eret`, `r0`-`r3`, `r12`, `xpsr`, `aux`,
-`cfsr`, `hfsr`, `mmfar`, `bfar` (0 on ARMv6-M), `r4`-`r11`, `msp`, `psp`,
-`icsr`, and `reset` (the reset cause). In a debugger,
+`cfsr`, `hfsr`, `mmfar`, `bfar` (v7-M / v8-M Mainline only), `r4`-`r11`,
+`msp`, `psp`, `icsr`, and `reset` (the reset cause). In a debugger,
 `p/x *(bootdata_t *)0x20000000` prints the whole boot data; a report
 clears only `magic`, so the fields stay readable afterwards.
 `arm-none-eabi-addr2line -e <image>.elf <pc>` maps `pc` or `lr` to source.

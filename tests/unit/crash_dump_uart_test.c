@@ -52,7 +52,7 @@ void test_complete_dump_is_labeled_hex(void)
     TEST_ASSERT_NOT_NULL(strstr(out, "r12=0x00001004\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "xpsr=0x00001007\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "aux=0x20000123\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "cfsr=0x00008000\r\n"));
+    TEST_ASSERT_NULL(strstr(out, "cfsr="));
     TEST_ASSERT_NOT_NULL(strstr(out, "r4=0x00000044\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "msp=0x200017F0\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "icsr=0x00000003\r\n"));

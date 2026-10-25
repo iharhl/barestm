@@ -65,8 +65,8 @@ function returns lands in `rtos_task_exit()` and halts. `rtos_start()`
 adds the idle task at priority 15 on a 128 B internal stack; it runs `wfi`
 in a loop and keeps the ready set from ever being empty.
 
-`rtos_init()` validates the whole table (O(N^2) duplicate check) before
-populating TCBs and ready queues. The tick walks the table once, O(N),
+`rtos_init()` validates and populates each entry in one O(N) pass; a bad
+entry halts. The tick walks the table once, O(N),
 skipping idle. Each expired semaphore waiter costs an O(N) queue unlink, so
 a tick in which several waiters time out can take O(N^2). Interrupts stay
 masked throughout; account for this latency when choosing the task count

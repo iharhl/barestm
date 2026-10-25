@@ -44,8 +44,6 @@ target_compile_options(barestm_compile_options INTERFACE
     -ffreestanding
     -ffunction-sections
     -fdata-sections
-    -fno-builtin-memcpy
-    -fno-builtin-memset
     -Wall
     -Wextra
     -Wpedantic

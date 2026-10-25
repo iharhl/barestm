@@ -92,6 +92,28 @@ void test_init_maps_every_flag(void)
                             bootdata_reset_cause());
 }
 
+void test_init_maps_each_flag_alone(void)
+{
+    static const struct {
+        uint32_t flag;
+        uint32_t cause;
+    } map[] = {
+        { RCC_CSR2_OBLRSTF, RESET_CAUSE_OBL },
+        { RCC_CSR2_PINRSTF, RESET_CAUSE_PIN },
+        { RCC_CSR2_PWRRSTF, RESET_CAUSE_POR },
+        { RCC_CSR2_SFTRSTF, RESET_CAUSE_SW },
+        { RCC_CSR2_IWDGRSTF, RESET_CAUSE_IWDG },
+        { RCC_CSR2_WWDGRSTF, RESET_CAUSE_WWDG },
+        { RCC_CSR2_LPWRRSTF, RESET_CAUSE_LPWR },
+    };
+
+    for (size_t i = 0U; i < sizeof(map) / sizeof(map[0]); i++) {
+        fake_reset_flags = map[i].flag;
+        bootdata_init();
+        TEST_ASSERT_EQUAL_HEX32(map[i].cause, bootdata_reset_cause());
+    }
+}
+
 void test_init_keeps_value_without_flags(void)
 {
     /* Firmware after bootloader handoff: flags already cleared. */
@@ -127,6 +149,7 @@ int main(void)
     RUN_TEST(test_iap_consume_ignores_garbage);
     RUN_TEST(test_init_maps_and_clears_flags);
     RUN_TEST(test_init_maps_every_flag);
+    RUN_TEST(test_init_maps_each_flag_alone);
     RUN_TEST(test_init_keeps_value_without_flags);
     RUN_TEST(test_init_power_on_drops_stale_markers);
     return UNITY_END();

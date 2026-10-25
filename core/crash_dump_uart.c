@@ -5,9 +5,20 @@
 #define CRASH_DUMP_WORD(field) \
     (offsetof(crash_dump_t, field) / sizeof(uint32_t))
 
-/* Table mapping register labels to word offsets in the crash dump struct. */
+/* Longest label size without a NUL. */
+#define CRASH_LABEL_SIZE 7U
+
+/*
+ * Table mapping register labels to word offsets in the crash dump struct.
+ *
+ * Labels are stored inline. Shorter ones are zero-filled but a 7-char
+ * label fills the field with no NUL, so we print them with a length limit.
+ * This way we save the most memory.
+ *
+ * ATTR_NONSTRING added to avoid compiler warnings for unterminated labels.
+ */
 static const struct {
-    const char *label;
+    char label[CRASH_LABEL_SIZE] ATTR_NONSTRING;
     uint8_t word;
 } crash_fields[] = {
     { "type=", CRASH_DUMP_WORD(fault_type) },
@@ -23,10 +34,12 @@ static const struct {
     { "r12=", CRASH_DUMP_WORD(frame) + 4U },
     { "xpsr=", CRASH_DUMP_WORD(frame) + 7U },
     { "aux=", CRASH_DUMP_WORD(aux) },
+#if CRASH_DUMP_HAS_FAULT_STATUS
     { "cfsr=", CRASH_DUMP_WORD(cfsr) },
     { "hfsr=", CRASH_DUMP_WORD(hfsr) },
     { "mmfar=", CRASH_DUMP_WORD(mmfar) },
     { "bfar=", CRASH_DUMP_WORD(bfar) },
+#endif
     { "r4=", CRASH_DUMP_WORD(callee) + 0U },
     { "r5=", CRASH_DUMP_WORD(callee) + 1U },
     { "r6=", CRASH_DUMP_WORD(callee) + 2U },
@@ -56,8 +69,8 @@ int crash_dump_uart_report(const volatile crash_dump_t *dump,
 
     for (unsigned i = 0U; i < sizeof(crash_fields) / sizeof(crash_fields[0]);
          i++) {
-        if (!usart_write_str(crash_fields[i].label,
-                             CRASH_DUMP_UART_POLL_LIMIT) ||
+        if (!usart_write_strn(crash_fields[i].label, CRASH_LABEL_SIZE,
+                              CRASH_DUMP_UART_POLL_LIMIT) ||
             !usart_write_hex32(words[crash_fields[i].word],
                                CRASH_DUMP_UART_POLL_LIMIT) ||
             !usart_write_str("\r\n", CRASH_DUMP_UART_POLL_LIMIT)) {

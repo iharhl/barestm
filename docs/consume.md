@@ -15,7 +15,7 @@ CRC-footer packaging requires [uv](https://docs.astral.sh/uv/) on `PATH`.
 The repository's own development presets require CMake 3.25+.
 
 You can use [this toolchain](../cmake/toolchain.cmake) or a compatible one of your
-own. Package targets supply CPU/Thumb, freestanding, and memory-builtin flags;
+own. Package targets supply the CPU/Thumb and freestanding flags;
 firmware targets and `barestm_target_image()` enforce `-nostdlib` and explicitly
 link libgcc. Compiler version and optimization remain consumer choices.
 
@@ -101,7 +101,7 @@ barestm_target_image(app FOOTER)
 
 | Target | What you get |
 | ------ | ------------ |
-| `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, `-fno-builtin-memcpy/memset`, warnings, C11, libgcc |
+| `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, warnings, C11, libgcc |
 | `barestm::device` | `compile_options` + include paths for the device pack and its CPU core |
 | `barestm::startup` | Vector table, `isr_reset`, C runtime, crash dump, `memcpy`/`memset`. **No** linker script |
 | `barestm::firmware_handoff` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |

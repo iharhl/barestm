@@ -12,6 +12,8 @@
 #define ATTR_UNUSED           __attribute__((__unused__))
 #define ATTR_ALIGNED(n)       __attribute__((__aligned__(n)))
 #define ATTR_SECTION(name)    __attribute__((__section__(name)))
+#define ATTR_MAY_ALIAS        __attribute__((__may_alias__))
+#define ATTR_NONSTRING        __attribute__((__nonstring__))
 
 /* Expands a macro before converting it to an assembler string literal. */
 #define ASM_STRINGIFY_(value) #value

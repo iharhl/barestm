@@ -68,37 +68,53 @@
 #define RCC_AHBENR_CRCEN (1U << 12)
 
 /* RCC_IOPENR - I/O port clock enable. */
-#define RCC_IOPENR_GPIOAEN     (1U << 0)
+#define RCC_IOPENR_GPIOAEN   (1U << 0)
 
 /* RCC_APBENR2 - APB peripheral clock enable (USART1 is on APB2). */
-#define RCC_APBENR2_USART1EN   (1U << 14)
+#define RCC_APBENR2_USART1EN (1U << 14)
 
-#define RCC_APBENR1_WWDGEN     (1U << 11)
-#define RCC_APBENR1_DBGEN      (1U << 27)
+#define RCC_APBENR1_WWDGEN   (1U << 11)
+#define RCC_APBENR1_DBGEN    (1U << 27)
 
-#define RCC_CSR2_RMVF          (1U << 23)
-#define RCC_CSR2_OBLRSTF       (1U << 25)
-#define RCC_CSR2_PINRSTF       (1U << 26)
-#define RCC_CSR2_PWRRSTF       (1U << 27)
-#define RCC_CSR2_SFTRSTF       (1U << 28)
-#define RCC_CSR2_IWDGRSTF      (1U << 29)
-#define RCC_CSR2_WWDGRSTF      (1U << 30)
-#define RCC_CSR2_LPWRRSTF      (1U << 31)
-#define RCC_CSR2_RESET_FLAGS   (0x7FU << 25)
+#define RCC_CSR2_RMVF        (1U << 23)
+#define RCC_CSR2_OBLRSTF     (1U << 25)
+#define RCC_CSR2_PINRSTF     (1U << 26)
+#define RCC_CSR2_PWRRSTF     (1U << 27)
+#define RCC_CSR2_SFTRSTF     (1U << 28)
+#define RCC_CSR2_IWDGRSTF    (1U << 29)
+#define RCC_CSR2_WWDGRSTF    (1U << 30)
+#define RCC_CSR2_LPWRRSTF    (1U << 31)
+#define RCC_CSR2_RESET_FLAGS (0x7FU << 25)
 
-/* Portable reset cause flags for crash dump. */
-#define RESET_FLAGS_REG        RCC_CSR2
-#define RESET_FLAGS_RMVF       RCC_CSR2_RMVF
-/* C011 has one flag, PWRRSTF, for power-on, power-down and brownout, so a
- * brownout reports as POR. 0U marks a cause this part cannot report. */
-#define RESET_FLAG_POR         RCC_CSR2_PWRRSTF
-#define RESET_FLAG_BOR         0U
-#define RESET_FLAG_PIN         RCC_CSR2_PINRSTF
-#define RESET_FLAG_SW          RCC_CSR2_SFTRSTF
-#define RESET_FLAG_IWDG        RCC_CSR2_IWDGRSTF
-#define RESET_FLAG_WWDG        RCC_CSR2_WWDGRSTF
-#define RESET_FLAG_LPWR        RCC_CSR2_LPWRRSTF
-#define RESET_FLAG_OBL         RCC_CSR2_OBLRSTF
+/*
+ * Reset-cause interface for bootdata. Every device pack defines these
+ * portable names as the registers behind them are device-specific:
+ *   RESET_FLAGS_REG              register holding the reset flags
+ *   RESET_FLAGS_RMVF             bit that clears all the flags
+ *   RESET_CAUSE_FROM_FLAGS()     flags -> RESET_CAUSE_* bits
+ */
+#define RESET_FLAGS_REG      RCC_CSR2
+#define RESET_FLAGS_RMVF     RCC_CSR2_RMVF
+
+/*
+ *   RCC_CSR2 flag   bit   RESET_CAUSE_*   bit   moved by
+ *   OBLRSTF         25    OBL             7     its own test
+ *   PINRSTF         26    PIN             2     its own test
+ *   PWRRSTF         27    POR             0     its own test
+ *   SFTRSTF         28    SW              3     one shared shift:
+ *   IWDGRSTF        29    IWDG            4     (flags >> 25) & 0x78
+ *   WWDGRSTF        30    WWDG            5     lands all four on
+ *   LPWRRSTF        31    LPWR            6     bits 3-6
+ *   (none)          -     BOR             1     never set
+ *
+ * C011 has no brownout flag: PWRRSTF covers power-on, power-down and
+ * brownout, so a brownout reports as POR.
+ */
+#define RESET_CAUSE_FROM_FLAGS(flags)                              \
+    ((((flags) >> 25) & 0x78U) |                                   \
+     (((flags) & RCC_CSR2_PWRRSTF) != 0U ? RESET_CAUSE_POR : 0U) | \
+     (((flags) & RCC_CSR2_PINRSTF) != 0U ? RESET_CAUSE_PIN : 0U) | \
+     (((flags) & RCC_CSR2_OBLRSTF) != 0U ? RESET_CAUSE_OBL : 0U))
 
 /* ------------------------------------------------------------------ */
 /*  Watchdogs and debug freeze                                        */

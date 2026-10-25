@@ -2,8 +2,8 @@
 #define MEM_H
 
 /*
- * Freestanding memcpy / memset. Compiled into barestm::startup.
- * We force GCC to call these instead of a compiler builtin.
+ * Freestanding memcpy / memset, compiled into barestm::startup. With no C
+ * library, GCC calls these for struct copies and zero-initialization.
  */
 
 #include <stddef.h>

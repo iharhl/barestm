@@ -25,7 +25,6 @@ static uint8_t prio_lowest_set(uint16_t bits)
 
     if (bits == 0U) {
         system_panic();
-        return 0U;
     }
     while ((bits & 1U) == 0U) {
         bits = (uint16_t)(bits >> 1);
@@ -84,7 +83,6 @@ static rtos_tcb_t *ready_pop(uint8_t prio)
 
     if (tail == 0) {
         system_panic();
-        return 0;
     }
     tcb = tail->next;
 
@@ -189,13 +187,11 @@ rtos_tcb_t *rtos_sched_next(void)
     if (s_ready_bitmap == 0U) {
         /* Idle is always ready. An empty bitmap is a kernel bug. */
         system_panic();
-        return g_rtos_current;
     }
     prio = prio_lowest_set(s_ready_bitmap);
     next = ready_pop(prio);
     if (next == 0) {
         system_panic();
-        return g_rtos_current;
     }
     stack_check(next);
     next->state    = RTOS_STATE_RUNNING;

@@ -8,12 +8,10 @@ void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling)
 {
     if (mutex == 0) {
         system_panic();
-        return;
     }
     /* Ceiling is 0-14. Idle never locks, so 15 is not a legal ceiling. */
     if (ceiling > RTOS_PRIO_USER_LOWEST) {
         system_panic();
-        return;
     }
     mutex->ceiling   = ceiling;
     mutex->owner     = 0;
@@ -46,7 +44,6 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
 
     if (mutex == 0) {
         system_panic();
-        return;
     }
     key = rtos_crit_enter();
     rtos_require_running_task();
@@ -71,7 +68,6 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
 
     if (mutex == 0) {
         system_panic();
-        return;
     }
     key = rtos_crit_enter();
     rtos_require_running_task();

@@ -492,8 +492,7 @@ void test_duplicate_tcb_table_halts(void)
     make_task(&tcb_a, stack_a, 0U);
     make_task(&tcb_a, stack_a, 1U);
     EXPECT_HALT(rtos_init(host_tasks, host_task_count));
-    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_INACTIVE, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT16(0U, rtos_ready_bitmap());
+    TEST_ASSERT_EQUAL_UINT8(0U, rtos_initialized());
 }
 
 void test_mutex_ceiling_idle_halts(void)
@@ -798,14 +797,11 @@ void test_init_rejects_stack_below_min_size(void)
     TEST_ASSERT_EQUAL_UINT16((uint16_t)(1U << 0), rtos_ready_bitmap());
 }
 
-void test_init_rejects_invalid_table_without_partial_initialization(void)
+void test_init_rejects_invalid_later_entry(void)
 {
     make_task(&tcb_a, stack_a, 1U);
     make_task(&tcb_b, stack_b, RTOS_PRIO_LOWEST);
     EXPECT_HALT(rtos_init(host_tasks, host_task_count));
-    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_INACTIVE, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_INACTIVE, tcb_b.state);
-    TEST_ASSERT_EQUAL_UINT16(0U, rtos_ready_bitmap());
     TEST_ASSERT_EQUAL_UINT8(0U, rtos_initialized());
 }
 
@@ -1365,7 +1361,7 @@ int main(void)
     RUN_TEST(test_sem_timeout_unlinks_non_head);
     RUN_TEST(test_sem_give_saturates_at_max);
     RUN_TEST(test_init_rejects_stack_below_min_size);
-    RUN_TEST(test_init_rejects_invalid_table_without_partial_initialization);
+    RUN_TEST(test_init_rejects_invalid_later_entry);
     RUN_TEST(test_init_rejects_invalid_count_and_isr);
     RUN_TEST(test_init_rejects_invalid_task_storage);
     RUN_TEST(test_init_accepts_const_table_and_rejects_second_init);
