@@ -3,35 +3,11 @@
 import re
 from pathlib import Path
 
-from tests.integration.helpers.c_constants import layout_constants
+from tests.integration.helpers.c_constants import c_constants
 from tools import layout as py_layout
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEVICE_DIR = REPO_ROOT / "device" / "stm32c011xx"
-
-PY_VALUES = {
-    "FLASH_BASE": py_layout.FLASH_BASE,
-    "FLASH_SIZE": py_layout.FLASH_SIZE,
-    "SRAM_BASE": py_layout.SRAM_BASE,
-    "SRAM_SIZE": py_layout.SRAM_SIZE,
-    "BL_BASE": py_layout.BL_BASE,
-    "BL_SIZE": py_layout.BL_SIZE,
-    "FW_BASE": py_layout.FW_BASE,
-    "FW_SIZE": py_layout.FW_SIZE,
-    "FW_FOOTER_SIZE": py_layout.FW_FOOTER_SIZE,
-    "FW_FOOTER_BASE": py_layout.FW_FOOTER_BASE,
-    "SRAM_END": py_layout.SRAM_END,
-    "BOOTDATA_BASE": py_layout.BOOTDATA_BASE,
-    "BOOTDATA_SIZE": py_layout.BOOTDATA_SIZE,
-    "BOOTDATA_END": py_layout.BOOTDATA_END,
-    "FW_MAGIC": py_layout.FW_MAGIC,
-    "FW_MAGIC_SIZE": py_layout.FW_MAGIC_SIZE,
-    "FW_START_PAGE": py_layout.FW_START_PAGE,
-    "FLASH_PAGE_SIZE": py_layout.FLASH_PAGE_SIZE,
-    "FLASH_PROGRAM_SIZE": py_layout.FLASH_PROGRAM_SIZE,
-    "FLASH_ERASED_BYTE": py_layout.FLASH_ERASED_BYTE,
-    "FW_IMAGE_MAX_SIZE": py_layout.FW_IMAGE_MAX_SIZE,
-}
 
 _CMAKE_SET = re.compile(
     r"set\((STM32_[A-Z_]+)\s+\"?(0x[0-9A-Fa-f]+|\d+)\"?"
@@ -80,8 +56,12 @@ def _ld_memory(path: Path) -> dict[str, tuple[int, int]]:
 
 def test_layout_h_matches_python() -> None:
     # Read actual C macro values through a host helper instead of parsing headers.
-    c_values = layout_constants()
-    for name, py_val in PY_VALUES.items():
+    c_values = c_constants()
+    py_values = {name: value for name, value in vars(py_layout).items()
+                 if name.isupper()}
+    assert py_values
+    for name, py_val in py_values.items():
+        assert name in c_values, f"{name} is not printed by print_constants.c"
         assert c_values[name] == py_val, f"{name}: C={c_values[name]!r} py={py_val!r}"
 
 
@@ -89,7 +69,7 @@ def test_layout_matches_device_cmake() -> None:
     """
     Compare the values CMake uses to configure images with the firmware constants.
     """
-    c_values = layout_constants()
+    c_values = c_constants()
     cmake = _cmake_stm32_values((DEVICE_DIR / "device.cmake").read_text())
 
     assert cmake["STM32_FLASH_BASE"] == c_values["FLASH_BASE"]
@@ -102,7 +82,7 @@ def test_layout_matches_device_cmake() -> None:
 
 def test_layout_matches_linker_memory() -> None:
     # Derive usable RAM once, excluding the retained boot-data region.
-    c_values = layout_constants()
+    c_values = c_constants()
     ram = (c_values["BOOTDATA_END"], c_values["SRAM_SIZE"] - c_values["BOOTDATA_SIZE"])
 
     # Handoff excludes bootloader/footer space; direct and bootloader use their slots.

@@ -8,10 +8,9 @@ from tools.layout import FW_FOOTER_SIZE, FW_MAGIC
 FW_VERSION_DEFAULT = "0.0.1"
 FW_VERSION_SIZE = 8
 
-# magic (4) + image_size (4) + image_crc (4) + version[FW_VERSION_SIZE] (8) +
-# reserved[11] (44) = 64 bytes total
-_FOOTER_FMT = '<III8s11I'
-_FOOTER_RESERVED = 11
+_FOOTER_RESERVED = (FW_FOOTER_SIZE - 3 * 4 - FW_VERSION_SIZE) // 4
+_FOOTER_FMT = f"<III{FW_VERSION_SIZE}s{_FOOTER_RESERVED}I"
+assert struct.calcsize(_FOOTER_FMT) == FW_FOOTER_SIZE
 
 
 def encode_version(version: str) -> bytes:
@@ -46,7 +45,7 @@ def pack_footer(image_size: int, image_crc: int, version: str = FW_VERSION_DEFAU
     """
     Pack a 64-byte fw_footer_t (magic, size, crc, version, reserved).
     """
-    footer = struct.pack(
+    return struct.pack(
         _FOOTER_FMT,
         FW_MAGIC,
         image_size,
@@ -54,8 +53,6 @@ def pack_footer(image_size: int, image_crc: int, version: str = FW_VERSION_DEFAU
         encode_version(version),
         *([0] * _FOOTER_RESERVED),
     )
-    assert len(footer) == FW_FOOTER_SIZE, "Footer must be exactly 64 bytes"
-    return footer
 
 
 def unpack_footer(data: bytes) -> dict[str, object]:

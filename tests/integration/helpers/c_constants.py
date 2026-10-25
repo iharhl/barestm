@@ -1,12 +1,12 @@
-"""Compile a C printer and parse NAME=value lines."""
+"""Compile the C constant printer and parse its NAME=value lines."""
 
 import functools
 import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-LAYOUT_HELPER_SRC = Path(__file__).resolve().parent / "print_layout_constants.c"
-LAYOUT_HELPER_INCLUDES = [
+HELPER_SRC = Path(__file__).resolve().parent / "print_constants.c"
+HELPER_INCLUDES = [
     REPO_ROOT / "device" / "stm32c011xx",
     REPO_ROOT / "bootloader",
     REPO_ROOT / "core",
@@ -17,35 +17,26 @@ LAYOUT_HELPER_INCLUDES = [
 ]
 
 
-def print_constants(src: Path, include_dirs: list[Path]) -> dict[str, int | str]:
+@functools.cache
+def c_constants() -> dict[str, int]:
     """
-    Compile `src` with host gcc and parse stdout as NAME=value lines.
-    Integer values stay ints; anything else is kept as a string.
+    Layout, image-check and IAP constants from the firmware headers.
+    Compiled with host gcc and run once per session.
     """
     out_dir = REPO_ROOT / "build" / "integration"
     out_dir.mkdir(parents=True, exist_ok=True)
-    helper_bin = out_dir / src.stem
+    helper_bin = out_dir / HELPER_SRC.stem
 
     cmd: list[str] = ["gcc", "-std=c11", "-Wall", "-Wextra"]
-    for inc in include_dirs:
+    for inc in HELPER_INCLUDES:
         cmd.extend(["-I", str(inc)])
-    cmd.extend([str(src), "-o", str(helper_bin)])
+    cmd.extend([str(HELPER_SRC), "-o", str(helper_bin)])
 
     subprocess.check_call(cmd, cwd=REPO_ROOT)
     out = subprocess.check_output([str(helper_bin)], text=True, cwd=REPO_ROOT)
 
-    values: dict[str, int | str] = {}
+    values: dict[str, int] = {}
     for line in out.splitlines():
         name, val = line.strip().split("=", 1)
-        try:
-            values[name] = int(val)
-        except ValueError:
-            values[name] = val
+        values[name] = int(val)
     return values
-
-
-@functools.cache
-def layout_constants() -> dict[str, int]:
-    """Layout and image-check constants from layout.h / verify.h, compiled once."""
-    values = print_constants(LAYOUT_HELPER_SRC, LAYOUT_HELPER_INCLUDES)
-    return {name: int(value) for name, value in values.items()}

@@ -34,61 +34,52 @@ jobs:
             \( -name '*.c' -o -name '*.h' \) -print0 \
             | xargs -0 clang-format-22 --dry-run --Werror
 
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build and test
+        run: cmake --workflow --preset host-tests
+
   build:
     name: Build ${{ matrix.preset }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - preset: host-tests
-            directory: host-tests
-          - preset: arm-gcc-debug
-            directory: debug
-          - preset: arm-gcc-debug-o0
-            directory: debug-o0
-          - preset: arm-gcc-debug-diag
-            directory: debug-diag
-          - preset: arm-gcc-debug-diag-rtt
-            directory: debug-diag-rtt
-          - preset: arm-gcc-release
-            directory: release
-          - preset: arm-gcc-release-diag
-            directory: release-diag
-          - preset: arm-gcc-release-diag-rtt
-            directory: release-diag-rtt
-          - preset: arm-gcc-release-iap
-            directory: release-iap
+        preset:
+          - arm-gcc-debug
+          - arm-gcc-debug-o0
+          - arm-gcc-debug-diag
+          - arm-gcc-debug-diag-rtt
+          - arm-gcc-release
+          - arm-gcc-release-diag
+          - arm-gcc-release-diag-rtt
+          - arm-gcc-release-iap
     steps:
       - uses: actions/checkout@v5
 
       - name: Install ARM toolchain and analysis tools
-        if: ${{ matrix.preset != 'host-tests' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi cppcheck ninja-build
 
       - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
-        if: ${{ matrix.preset != 'host-tests' }}
         with:
           enable-cache: true
 
       - name: Sync Python tools
-        if: ${{ matrix.preset != 'host-tests' }}
         run: uv sync --frozen
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
 
       - name: Build
-        run: cmake --build build/${{ matrix.directory }}
-
-      - name: Unit tests
-        if: ${{ matrix.preset == 'host-tests' }}
-        run: ctest --preset host-tests --output-on-failure
+        run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Upload firmware artifacts
-        if: ${{ matrix.preset != 'host-tests' }}
         uses: actions/upload-artifact@v4
         with:
           name: firmware-${{ matrix.preset }}
@@ -165,4 +156,4 @@ jobs:
             --arm-build-dir build/debug \
             --arm-build-dir build/debug-diag-rtt \
             --arm-build-dir build/release \
-            --example-build-root build/examples/debug --expect-iap
+            --example-build-root build/examples/debug

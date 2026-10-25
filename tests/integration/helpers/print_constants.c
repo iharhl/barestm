@@ -1,15 +1,17 @@
 /*
- * Host helper for tests/integration/test_layout_contract.py and the artifact
- * checks (read through c_constants.py).
+ * Host helper for the integration tests (read through c_constants.py).
  *
- * Compiles against device/stm32c011xx/layout.h with the host gcc, then prints each layout
- * constant as NAME=decimal so the pytest can compare them to tools/layout.py.
- * That catches C/Python drift without maintaining a hand-written mirror table.
+ * Compiles against the firmware headers with the host gcc, then prints
+ * layout, image-check and IAP constants as NAME=decimal so pytest can
+ * compare them to tools/. That catches C/Python drift without maintaining
+ * a hand-written mirror table.
  */
 
 #include <stdio.h>
 #include <stdint.h>
 
+#include "fw_footer.h"
+#include "iap.h"
 #include "layout.h"
 #include "verify.h"
 
@@ -37,5 +39,8 @@ int main(void)
     printf("FLASH_ERASED_BYTE=%u\n", (unsigned)FLASH_ERASED_BYTE);
     printf("FW_IMAGE_MAX_SIZE=%u\n", (unsigned)FW_IMAGE_MAX_SIZE);
     printf("FW_MIN_STACK_SIZE=%u\n", (unsigned)FW_MIN_STACK_SIZE);
+    printf("FW_VERSION_SIZE=%u\n", (unsigned)FW_VERSION_SIZE);
+    printf("IAP_ACK=%u\n", (unsigned)IAP_ACK);
+    printf("IAP_NAK=%u\n", (unsigned)IAP_NAK);
     return 0;
 }

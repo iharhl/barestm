@@ -6,7 +6,7 @@ import re
 
 import pytest
 from intelhex import IntelHex
-from tools import crc, footer
+from tools import crc
 from tools.layout import *
 from tests.integration.helpers import artifacts
 
@@ -45,27 +45,25 @@ def test_bootloader_hex_in_partition(bl_hex: IntelHex) -> None:
 def test_fw_total_size(fw_bin: bytes) -> None:
     assert len(fw_bin) == FW_SIZE
 
-def test_footer_magic(fw_bin: bytes) -> None:
-    assert artifacts.footer_u32(fw_bin, 0) == footer.FW_MAGIC
+def test_footer_magic(fw_footer: dict) -> None:
+    assert fw_footer["magic"] == FW_MAGIC
 
-def test_footer_image_size_bounds(fw_bin: bytes) -> None:
+def test_footer_image_size_bounds(fw_footer: dict) -> None:
     """At the very least, an image needs vector table and one complete instruction."""
     assert (
         artifacts.VECTOR_TABLE_SIZE + 2
-        <= artifacts.footer_u32(fw_bin, 4)
+        <= fw_footer["image_size"]
         <= FW_IMAGE_MAX_SIZE
     )
 
-def test_footer_padding(fw_bin: bytes) -> None:
+def test_footer_padding(fw_bin: bytes, fw_footer: dict) -> None:
     """The footer records payload length; bytes between it and the footer stay erased."""
-    image_size = artifacts.footer_u32(fw_bin, 4)
-    padding = fw_bin[image_size:FW_IMAGE_MAX_SIZE]
+    padding = fw_bin[fw_footer["image_size"]:FW_IMAGE_MAX_SIZE]
     assert padding == b"\xFF" * len(padding)
 
-def test_footer_crc(fw_bin: bytes) -> None:
-    image_size = artifacts.footer_u32(fw_bin, 4)
-    image_crc = artifacts.footer_u32(fw_bin, 8)
-    assert crc.crc32_stm32(fw_bin[:image_size]) == image_crc
+def test_footer_crc(fw_bin: bytes, fw_footer: dict) -> None:
+    image = fw_bin[:fw_footer["image_size"]]
+    assert crc.crc32_stm32(image) == fw_footer["image_crc"]
 
 def test_fw_hex_in_region(fw_hex: IntelHex) -> None:
     assert fw_hex.addresses(), "stub_fw.hex is empty"
@@ -124,8 +122,8 @@ def test_bootloader_vector_table_complete(bl_hex: IntelHex) -> None:
     artifacts.assert_complete_vector_table(
         bl_hex, BL_BASE, BL_BASE + BL_SIZE, "bootloader")
 
-def test_fw_vector_table_complete(fw_hex: IntelHex, fw_bin: bytes) -> None:
-    image_end = FW_BASE + artifacts.footer_u32(fw_bin, 4)
+def test_fw_vector_table_complete(fw_hex: IntelHex, fw_footer: dict) -> None:
+    image_end = FW_BASE + fw_footer["image_size"]
     artifacts.assert_complete_vector_table(fw_hex, FW_BASE, image_end, "firmware")
 
 

@@ -128,14 +128,8 @@ add_subdirectory(tests/stub_fw)
 # Integration tests (CTest): verify the built binary artifacts.
 # The test suite lives in tests/integration and runs with pytest under the
 # uv-managed environment (see pyproject.toml at the repository root).
+# UV is already found by stub_fw's FOOTER packaging (cmake/target.cmake).
 # ------------------------------------------------------------------------------
-find_program(UV uv)
-if(NOT UV)
-    message(FATAL_ERROR
-        "uv is required to run the integration tests. Install it via "
-        "`brew install uv` or https://docs.astral.sh/uv/getting-started/installation/")
-endif()
-
 enable_testing()
 add_test(NAME integration_artifacts
     COMMAND ${UV} run --frozen --quiet --project ${CMAKE_SOURCE_DIR} pytest tests/integration

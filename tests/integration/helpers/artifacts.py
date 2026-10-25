@@ -4,7 +4,8 @@ import re
 import struct
 
 from intelhex import IntelHex
-from tests.integration.helpers.c_constants import layout_constants
+from tests.integration.helpers.c_constants import c_constants
+from tools import footer
 from tools.layout import (
     BOOTDATA_END, BOOTDATA_SIZE, FW_IMAGE_MAX_SIZE, SRAM_END, SRAM_SIZE,
 )
@@ -16,9 +17,9 @@ VECTOR_TABLE_SIZE = VECTOR_COUNT * 4
 C011_ZERO_IRQS = (1, 8, 15, 17, 18, 20, 24, 26, 29, 30, 31)
 
 
-def footer_u32(bin_data: bytes, offset: int) -> int:
-    """Read a little-endian word at a byte offset within the fixed footer slot."""
-    return struct.unpack_from("<I", bin_data, FW_IMAGE_MAX_SIZE + offset)[0]
+def slot_footer(slot: bytes) -> dict[str, object]:
+    """Unpack the footer at the end of a full packaged firmware slot."""
+    return footer.unpack_footer(slot[FW_IMAGE_MAX_SIZE:])
 
 
 def mismatches(hexmap: IntelHex, bin_data: bytes, base: int) -> list[tuple]:
@@ -46,7 +47,7 @@ def assert_complete_vector_table(
     words = [read_u32(hexmap, base + offset)
              for offset in range(0, VECTOR_TABLE_SIZE, 4)]
     assert len(words) == VECTOR_COUNT
-    min_stack = layout_constants()["FW_MIN_STACK_SIZE"]
+    min_stack = c_constants()["FW_MIN_STACK_SIZE"]
     assert BOOTDATA_END + min_stack <= words[0] <= SRAM_END, (
         f"{name} MSP overlaps the boot-data region or is outside SRAM")
     assert words[0] & 0x07 == 0, f"{name} MSP is not 8-byte aligned"

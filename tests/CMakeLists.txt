@@ -40,243 +40,110 @@ FetchContent_MakeAvailable(unity)
 
 set(PROJECT_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(CORE_DIR ${PROJECT_ROOT}/core)
+set(DRIVERS_DIR ${PROJECT_ROOT}/drivers)
 set(LOG_DIR ${PROJECT_ROOT}/services/log)
 set(MALLOC_DIR ${PROJECT_ROOT}/services/malloc)
 set(DEVICE_DIR ${PROJECT_ROOT}/device/stm32c011xx)
 set(ARCH_DIR ${PROJECT_ROOT}/device/arch/armv6m)
+set(STUBS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs)
+set(HELPERS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/unit/helpers)
 set(TEST_WARNINGS -Wall -Wextra -Wpedantic)
 set(TEST_SANITIZERS -fsanitize=address,undefined -fno-omit-frame-pointer)
 
 enable_testing()
 
 # ------------------------------------------------------------------------------
-# Compile test (and stubbed production) sources for the host.
+# barestm_unit_test(<name> [SOURCES ...] [INCLUDES ...] [DEFINES ...])
+#
+# Builds <name>_test from unit/<name>_test.c plus SOURCES, with warnings,
+# sanitizers and Unity, and registers it as ctest <name>. INCLUDES keep
+# their order, so stubs listed first shadow the firmware headers.
 # ------------------------------------------------------------------------------
-add_executable(verify_test
-    unit/verify_test.c
-    unit/helpers/crc_reference.c
-    unit/helpers/fw_image.c
-)
-target_include_directories(verify_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${PROJECT_ROOT}/bootloader
-    ${PROJECT_ROOT}/drivers
-    ${CORE_DIR}
-    ${LOG_DIR}
-    ${DEVICE_DIR}
-    ${ARCH_DIR}
-    unit/helpers
-)
-target_compile_options(verify_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(verify_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(verify_test PRIVATE unity)
+function(barestm_unit_test name)
+    cmake_parse_arguments(ARG "" "" "SOURCES;INCLUDES;DEFINES" ${ARGN})
+    if(ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR
+            "barestm_unit_test(${name}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
+    endif()
 
-add_test(NAME verify COMMAND verify_test)
-
-# ------------------------------------------------------------------------------
-# Flash driver tests.
-# ------------------------------------------------------------------------------
-add_executable(flash_test
-    unit/flash_test.c
-)
-target_include_directories(flash_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${PROJECT_ROOT}/drivers
-    ${CORE_DIR}
-    ${DEVICE_DIR}
-    ${ARCH_DIR}
-)
-target_compile_options(flash_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(flash_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(flash_test PRIVATE unity)
-
-add_test(NAME flash COMMAND flash_test)
+    set(_exe ${name}_test)
+    add_executable(${_exe} unit/${name}_test.c ${ARG_SOURCES})
+    target_include_directories(${_exe} PRIVATE ${ARG_INCLUDES})
+    target_compile_definitions(${_exe} PRIVATE ${ARG_DEFINES})
+    target_compile_options(${_exe} PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
+    target_link_options(${_exe} PRIVATE ${TEST_SANITIZERS})
+    target_link_libraries(${_exe} PRIVATE unity)
+    add_test(NAME ${name} COMMAND ${_exe})
+endfunction()
 
 # ------------------------------------------------------------------------------
-# Watchdog driver tests.
+# Unit tests
 # ------------------------------------------------------------------------------
-add_executable(watchdog_test
-    unit/watchdog_test.c
-)
-target_include_directories(watchdog_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${PROJECT_ROOT}/drivers
-    ${CORE_DIR}
-    ${DEVICE_DIR}
-    ${ARCH_DIR}
-)
-target_compile_options(watchdog_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(watchdog_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(watchdog_test PRIVATE unity)
 
-add_test(NAME watchdog COMMAND watchdog_test)
-
-# ------------------------------------------------------------------------------
-# UART IAP protocol tests.
-# ------------------------------------------------------------------------------
-add_executable(iap_test
-    unit/iap_test.c
-    unit/helpers/crc_reference.c
-    unit/helpers/fw_image.c
-    unit/helpers/iap_host.c
-    unit/helpers/usart_host.c
+# Firmware image verification.
+barestm_unit_test(verify
+    SOURCES  ${HELPERS_DIR}/crc_reference.c ${HELPERS_DIR}/fw_image.c
+    INCLUDES ${STUBS_DIR} ${PROJECT_ROOT}/bootloader ${DRIVERS_DIR} ${CORE_DIR}
+             ${LOG_DIR} ${DEVICE_DIR} ${ARCH_DIR} ${HELPERS_DIR}
 )
-target_include_directories(iap_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${PROJECT_ROOT}/bootloader
-    ${PROJECT_ROOT}/drivers
-    ${CORE_DIR}
-    ${LOG_DIR}
-    ${DEVICE_DIR}
-    ${ARCH_DIR}
-    unit/helpers
-)
-target_compile_options(iap_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(iap_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(iap_test PRIVATE unity)
 
-add_test(NAME iap COMMAND iap_test)
-
-# ------------------------------------------------------------------------------
-# Crash-dump tests.
-# ------------------------------------------------------------------------------
-add_executable(crash_dump_test
-    unit/crash_dump_test.c
+# Flash driver.
+barestm_unit_test(flash
+    INCLUDES ${STUBS_DIR} ${DRIVERS_DIR} ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
 )
-target_include_directories(crash_dump_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${CORE_DIR}
-    ${DEVICE_DIR}
-    ${ARCH_DIR}
-)
-target_compile_options(crash_dump_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(crash_dump_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(crash_dump_test PRIVATE unity)
 
-add_test(NAME crash_dump COMMAND crash_dump_test)
-
-# ------------------------------------------------------------------------------
-# Boot-data tests (reset cause, IAP request).
-# ------------------------------------------------------------------------------
-add_executable(bootdata_test
-    unit/bootdata_test.c
+# IWDG / WWDG drivers.
+barestm_unit_test(watchdog
+    INCLUDES ${STUBS_DIR} ${DRIVERS_DIR} ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
 )
-target_include_directories(bootdata_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${CORE_DIR}
-    ${DEVICE_DIR}
-    ${ARCH_DIR}
-)
-target_compile_options(bootdata_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(bootdata_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(bootdata_test PRIVATE unity)
 
-add_test(NAME bootdata COMMAND bootdata_test)
-
-# ------------------------------------------------------------------------------
-# Crash-dump via UART tests.
-# ------------------------------------------------------------------------------
-add_executable(crash_dump_uart_test
-    unit/crash_dump_uart_test.c
-    unit/helpers/usart_host.c
-    ${CORE_DIR}/crash_dump_uart.c
+# UART IAP protocol.
+barestm_unit_test(iap
+    SOURCES  ${HELPERS_DIR}/crc_reference.c ${HELPERS_DIR}/fw_image.c
+             ${HELPERS_DIR}/iap_host.c ${HELPERS_DIR}/usart_host.c
+    INCLUDES ${STUBS_DIR} ${PROJECT_ROOT}/bootloader ${DRIVERS_DIR} ${CORE_DIR}
+             ${LOG_DIR} ${DEVICE_DIR} ${ARCH_DIR} ${HELPERS_DIR}
 )
-target_include_directories(crash_dump_uart_test PRIVATE
-    ${CORE_DIR}
-    ${DEVICE_DIR}
-    ${PROJECT_ROOT}/drivers
-    unit/helpers
-)
-target_compile_definitions(crash_dump_uart_test PRIVATE
-    CRASH_DUMP_UART_ENABLED
-    CRASH_DUMP_UART_POLL_LIMIT=32U
-)
-target_compile_options(crash_dump_uart_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(crash_dump_uart_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(crash_dump_uart_test PRIVATE unity)
 
-add_test(NAME crash_dump_uart COMMAND crash_dump_uart_test)
+# Crash dump capture.
+barestm_unit_test(crash_dump
+    INCLUDES ${STUBS_DIR} ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
+)
 
-# ------------------------------------------------------------------------------
+# Boot data (reset cause, IAP request).
+barestm_unit_test(bootdata
+    INCLUDES ${STUBS_DIR} ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
+)
+
+# Crash dump report over UART.
+barestm_unit_test(crash_dump_uart
+    SOURCES  ${HELPERS_DIR}/usart_host.c ${CORE_DIR}/crash_dump_uart.c
+    INCLUDES ${CORE_DIR} ${DEVICE_DIR} ${DRIVERS_DIR} ${HELPERS_DIR}
+    DEFINES  CRASH_DUMP_UART_ENABLED CRASH_DUMP_UART_POLL_LIMIT=32U
+)
+
 # CRC known-answer contract: crc_reference.c must match crc_known_answers.h
 # (same pairs as tools/crc.py in integration/test_crc_contract.py).
-# ------------------------------------------------------------------------------
-add_executable(crc_contract_test
-    unit/crc_contract_test.c
-    unit/helpers/crc_reference.c
+barestm_unit_test(crc_contract
+    SOURCES  ${HELPERS_DIR}/crc_reference.c
+    INCLUDES ${HELPERS_DIR} ${DRIVERS_DIR}
 )
-target_include_directories(crc_contract_test PRIVATE
-    unit/helpers
-    ${PROJECT_ROOT}/drivers
-)
-target_compile_options(crc_contract_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(crc_contract_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(crc_contract_test PRIVATE unity)
 
-add_test(NAME crc_contract COMMAND crc_contract_test)
-
-# ------------------------------------------------------------------------------
-# Heap allocator tests.
-# ------------------------------------------------------------------------------
-add_executable(malloc_test
-    unit/malloc_test.c
+# Heap allocator.
+barestm_unit_test(malloc
+    INCLUDES ${STUBS_DIR} ${MALLOC_DIR} ${CORE_DIR}
 )
-target_include_directories(malloc_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${MALLOC_DIR}
-    ${CORE_DIR}
-)
-target_compile_options(malloc_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(malloc_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(malloc_test PRIVATE unity)
 
-add_test(NAME malloc COMMAND malloc_test)
-
-# ------------------------------------------------------------------------------
-# Preemptive RTOS scheduler tests (portable core, stubbed ARM port).
-# ------------------------------------------------------------------------------
-add_executable(rtos_test
-    unit/rtos_test.c
+# Preemptive RTOS scheduler.
+barestm_unit_test(rtos
+    INCLUDES ${STUBS_DIR} ${PROJECT_ROOT}/rtos ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
+    DEFINES  RTOS_ENABLED RTOS_TICK_HZ=1000U RTOS_WDG_ENABLED
 )
-target_include_directories(rtos_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${PROJECT_ROOT}/rtos
-    ${CORE_DIR}
-    ${DEVICE_DIR}
-    ${ARCH_DIR}
-)
-target_compile_definitions(rtos_test PRIVATE
-    RTOS_ENABLED
-    RTOS_TICK_HZ=1000U
-    RTOS_WDG_ENABLED
-)
-target_compile_options(rtos_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(rtos_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(rtos_test PRIVATE unity)
 
-add_test(NAME rtos COMMAND rtos_test)
-
-# ------------------------------------------------------------------------------
-# SEGGER RTT log backend tests.
-# ------------------------------------------------------------------------------
+# SEGGER RTT log backend.
 include(${PROJECT_ROOT}/cmake/segger_rtt.cmake)
-
-add_executable(log_rtt_test
-    unit/log_rtt_test.c
-    ${LOG_DIR}/log_rtt.c
-    ${SEGGER_RTT_SOURCE_DIR}/RTT/SEGGER_RTT.c
+barestm_unit_test(log_rtt
+    SOURCES  ${LOG_DIR}/log_rtt.c ${SEGGER_RTT_SOURCE_DIR}/RTT/SEGGER_RTT.c
+    INCLUDES ${STUBS_DIR} ${LOG_DIR} ${SEGGER_RTT_SOURCE_DIR}/RTT
+    DEFINES  LOG_RTT_ENABLED RTT_BUFFER_SIZE=${RTT_BUFFER_SIZE}
 )
-target_include_directories(log_rtt_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/unit/stubs
-    ${LOG_DIR}
-    ${SEGGER_RTT_SOURCE_DIR}/RTT
-)
-target_compile_options(log_rtt_test PRIVATE ${TEST_WARNINGS} ${TEST_SANITIZERS})
-target_link_options(log_rtt_test PRIVATE ${TEST_SANITIZERS})
-target_link_libraries(log_rtt_test PRIVATE unity)
-target_compile_definitions(log_rtt_test PRIVATE
-    LOG_RTT_ENABLED
-    RTT_BUFFER_SIZE=${RTT_BUFFER_SIZE}
-)
-
-add_test(NAME log_rtt COMMAND log_rtt_test)
