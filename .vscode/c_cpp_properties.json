@@ -1,0 +1,33 @@
+{
+    "version": 4,
+    "configurations": [
+        {
+            "name": "STM32C011 (CMake)",
+            "configurationProvider": "ms-vscode.cmake-tools",
+            "compileCommands": [
+                "${workspaceFolder}/compile_commands.json",
+                "${workspaceFolder}/build/host-tests/compile_commands.json"
+            ],
+            "compilerPath": "arm-none-eabi-gcc",
+            "compilerArgs": ["-mcpu=cortex-m0plus", "-mthumb", "-ffreestanding"],
+            "intelliSenseMode": "gcc-arm",
+            "cStandard": "c11",
+            "includePath": [
+                "${workspaceFolder}/core",
+                "${workspaceFolder}/drivers",
+                "${workspaceFolder}/device/stm32c011xx",
+                "${workspaceFolder}/device/arch/armv6m",
+                "${workspaceFolder}/bootloader",
+                "${workspaceFolder}/rtos",
+                "${workspaceFolder}/services/log",
+                "${workspaceFolder}/services/malloc"
+            ],
+            "defines": [
+                "DEBUG",
+                "SYSTEM_CORE_CLOCK_HZ=12000000U",
+                "CONSOLE_USART_BRR=104U",
+                "CRASH_DUMP_UART_POLL_LIMIT=100000U"
+            ]
+        }
+    ]
+}

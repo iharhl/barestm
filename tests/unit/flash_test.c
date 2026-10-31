@@ -28,7 +28,6 @@ static uint32_t fake_sr_out;
 static uint32_t fake_cr;
 static int fake_key_stage;
 
-
 static void fake_sync(void)
 {
     /* A W1C write equal to the value last read is not detected; the

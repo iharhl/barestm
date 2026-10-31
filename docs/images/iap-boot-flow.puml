@@ -1,0 +1,20 @@
+@startuml
+' Rendered to iap-boot-flow.svg: plantuml -tsvg docs/images/iap-boot-flow.puml
+skinparam shadowing false
+hide empty description
+
+state "Listen for host\n(200 ms)" as listen
+state "Wait for host\n(no time limit)" as wait
+state "Update firmware" as update
+state "Check firmware" as check
+state "Run firmware" as run
+
+[*] --> listen : reset
+listen --> check : no host
+listen --> update : host connects
+wait --> update : host connects
+update --> check : update finished,\nrejected or failed
+check --> run : valid
+check --> wait : missing or damaged
+run --> wait : firmware requests\nan update
+@enduml
