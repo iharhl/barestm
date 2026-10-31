@@ -1,101 +1,128 @@
-# Consuming this package
+# User guide consuming this package
 
 This repo is a **source-tree** CMake package (`FetchContent` or
 `add_subdirectory`). There is no `find_package` install. The ARM toolchain
 must be set **before** the consumer's `project()`.
 
-Supported device: **STM32C011F6** (`STM32_DEVICE=stm32c011xx`, the default).
+Supported devices:
+- **STM32C011F6** (`STM32_DEVICE=stm32c011xx`, the default).
 
-Runnable projects and hardware checks: [Examples](../examples/README.md).
 
 ## Requirements
 
-Use CMake 3.20+ and an ARM GCC toolchain. The example presets use Ninja;
-CRC-footer packaging requires [uv](https://docs.astral.sh/uv/) on `PATH`.
+Use CMake 3.20+ and an ARM GCC toolchain. The example presets use Ninja.
+Firmware footer packaging requires [uv](https://docs.astral.sh/uv/) on `PATH`.
 The repository's own development presets require CMake 3.25+.
 
-You can use [this toolchain](../cmake/toolchain.cmake) or a compatible one of your
-own. Package targets supply the CPU/Thumb and freestanding flags;
-firmware targets and `barestm_target_image()` enforce `-nostdlib` and explicitly
-link libgcc. Compiler version and optimization remain consumer choices.
+A CMake toolchain file tells CMake to use the ARM cross compiler instead of
+your host compiler. You can use [this toolchain](../cmake/toolchain.cmake) or a
+compatible one of your own. Your toolchain does not need any chip-specific
+flags, because the package targets add them for you:
 
-## Starting from an example
+- `-mcpu` and `-mthumb` select the CPU core and its instruction set.
+- `-ffreestanding` tells the compiler there is no operating system or full C
+  library behind the code.
 
-Copy the example's sources and CMakeLists; `custom_fw` also needs `linker.ld`.
-Configure with `-DBARESTM_SOURCE_DIR=/path/to/barestm` to select your checkout or
-submodule. Update `CMAKE_TOOLCHAIN_FILE` in the copied preset, or supply it on
-the command line as shown below.
+The package also does not use the standard C library; startup provides the few
+functions it needs, such as `memcpy` and `memset`. Firmware targets and
+`barestm_target_image()` therefore link with `-nostdlib`. That flag also drops
+libgcc, the compiler's own helper routines (for example, integer division on
+cores without a hardware divider), so the package links libgcc back in
+explicitly.
 
-## Submodule (recommended)
+The compiler version and optimization level are up to you.
 
-Add barestm at `external/barestm`, then create `CMakeLists.txt`:
+## Setting up a project
+
+Every project needs the barestm source and the ARM toolchain. Copy an example
+to begin with working code, or start from scratch to add barestm to a project
+of your own.
+
+### Starting from an example
+
+Each [example](../examples/README.md) is a standalone project with its own
+preset.
+
+1. Copy the example's directory, then add barestm to the copy. A submodule at
+   `external/barestm` is recommended.
+2. In the copied `CMakePresets.json`, point the preset at that checkout:
+
+   ```json
+   "cacheVariables": {
+       "BARESTM_SOURCE_DIR": "${sourceDir}/external/barestm",
+       "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/external/barestm/cmake/toolchain.cmake",
+       "CMAKE_BUILD_TYPE": "Debug"
+   }
+   ```
+
+3. Configure and build:
+
+   ```bash
+   cmake --preset debug
+   cmake --build --preset debug
+   ```
+
+### Starting from scratch
+
+1. Add barestm as a submodule, which pins its version in your repository:
+
+   ```bash
+   git submodule add https://github.com/iharhl/barestm.git external/barestm
+   ```
+
+2. Create `CMakeLists.txt`. This image runs directly from reset, with no
+   bootloader:
+
+   ```cmake
+   cmake_minimum_required(VERSION 3.20)
+   project(my_fw C ASM)
+
+   add_subdirectory(external/barestm)
+
+   add_executable(app src/main.c)
+   target_link_libraries(app PRIVATE barestm::firmware_direct)
+   barestm_target_image(app)
+   ```
+
+3. Configure with the ARM toolchain and build:
+
+   ```bash
+   cmake -S . -B build/debug -G Ninja \
+       -DCMAKE_TOOLCHAIN_FILE="$PWD/external/barestm/cmake/toolchain.cmake" \
+       -DCMAKE_BUILD_TYPE=Debug
+   cmake --build build/debug
+   ```
+
+To have the [bootloader](#bootloader-opt-in) start the image instead, use:
 
 ```cmake
-cmake_minimum_required(VERSION 3.20)
-project(my_fw C ASM)
-
+set(BARESTM_BUILD_BOOTLOADER ON CACHE BOOL "")
 add_subdirectory(external/barestm)
 
 add_executable(app src/main.c)
-target_link_libraries(app PRIVATE barestm::firmware_direct)
-barestm_target_image(app)
-```
-
-Select the toolchain when configuring:
-
-```bash
-cmake -S . -B build/debug -G Ninja \
-    -DCMAKE_TOOLCHAIN_FILE="$PWD/external/barestm/cmake/toolchain.cmake" \
-    -DCMAKE_BUILD_TYPE=Debug
-cmake --build build/debug
-```
-
-For bootloader handoff, replace the link/image calls with:
-
-```cmake
 target_link_libraries(app PRIVATE barestm::firmware_handoff)
 barestm_target_image(app FOOTER)
 ```
 
-Enable the [bootloader](#bootloader-opt-in) if it is not already provided.
-For a custom MEMORY map:
+### Using FetchContent
+
+FetchContent downloads barestm during configure, so it stays out of your
+repository. Replace `add_subdirectory(external/barestm)` with:
 
 ```cmake
-target_link_libraries(app PRIVATE barestm::startup)
-barestm_target_image(app LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/linker.ld)
-```
-
-The custom script must `INCLUDE sections.ld` (and, for C011, `INCLUDE ivt.ld`).
-RAM origin is `0x20000080` so the 128-byte boot-data region at SRAM base
-([architecture](architecture.md#boot-data)) is never part of `.data`/`.bss`. See [examples/custom_fw/linker.ld](../examples/custom_fw/linker.ld).
-
-## FetchContent
-
-`FetchContent_MakeAvailable` usually runs **after** `project()`, so you cannot
-discover `cmake/toolchain.cmake` from the fetched tree on the first configure.
-Give the consumer its own Generic `arm-none-eabi` toolchain (this repo's
-[cmake/toolchain.cmake](../cmake/toolchain.cmake) is MCU-agnostic; `-mcpu`
-comes from `barestm::compile_options`), then:
-
-```cmake
-cmake_minimum_required(VERSION 3.20)
-project(my_fw C ASM)
-
 include(FetchContent)
-# Set cache options BEFORE MakeAvailable.
-set(STM32_DEVICE stm32c011xx CACHE STRING "")
-set(BARESTM_BUILD_BOOTLOADER ON CACHE BOOL "")
-
 FetchContent_Declare(barestm
     GIT_REPOSITORY https://github.com/iharhl/barestm.git
     GIT_TAG        master
 )
 FetchContent_MakeAvailable(barestm)
-
-add_executable(app src/main.c)
-target_link_libraries(app PRIVATE barestm::firmware_handoff)
-barestm_target_image(app FOOTER)
 ```
+
+Keep any package options above this block.
+
+The toolchain must be set before barestm is downloaded, so it cannot come from
+the fetched source. Copy [cmake/toolchain.cmake](../cmake/toolchain.cmake) into
+your project and pass that copy as `CMAKE_TOOLCHAIN_FILE`.
 
 ## Targets
 
@@ -104,74 +131,77 @@ barestm_target_image(app FOOTER)
 | `barestm::compile_options` | `-mcpu`, `-mthumb`, `-ffreestanding`, warnings, C11, libgcc |
 | `barestm::device` | `compile_options` + include paths for the device pack and its CPU core |
 | `barestm::startup` | Vector table, `isr_reset`, C runtime, crash dump, `memcpy`/`memset`. **No** linker script |
-| `barestm::firmware_handoff` | `startup` + handoff MEMORY (`0x08001000`, footer hole) |
-| `barestm::firmware_direct` | `startup` + full-flash MEMORY (`0x08000000`) |
-| `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` (`"malloc.h"`) |
-| `barestm::rtos_preempt` | Opt-in preemptive kernel (static tasks, ceiling mutex, ISR sem) |
+| `barestm::firmware_handoff` | `startup` + linker script for an image at `0x08001000`, after the bootloader |
+| `barestm::firmware_direct` | `startup` + linker script for an image at `0x08000000`, using all of flash |
+| `barestm::malloc` | Opt-in `malloc`/`free`/`realloc`/`calloc` |
+| `barestm::rtos_preempt` | Opt-in preemptive kernel |
 | `barestm::drivers` | USART, RCC, FLASH, CRC, IWDG, WWDG |
-| `barestm::log` | `"log.h"` only: `LOG_*` compile to nothing until a backend below is linked |
-| `barestm::log_usart` | Opt-in `LOG_*` debug logging over USART1 (`"log.h"`) |
-| `barestm::log_rtt` | Opt-in `LOG_*` debug logging over SEGGER RTT channel 0 (`"log.h"`, `"log_rtt.h"`); fetches the SEGGER RTT sources at configure time |
+| `barestm::log_usart` | Opt-in `LOG_*` debug logging over USART1 |
+| `barestm::log_rtt` | Opt-in `LOG_*` debug logging over SEGGER RTT channel 0; fetches the SEGGER RTT sources at configure time |
 
 ## Images and flashing
 
-`barestm_target_image(<name> [LINKER_SCRIPT ...] [FOOTER] [PAD_TO ...] [DISASM] [SIZE_REPORT ...])`
-generates `.hex` / `.bin` next to the ELF, using its load addresses.
-`PAD_TO` / `FOOTER` also generate `_packaged.bin` and `_packaged.hex`, at
-`STM32_FLASH_BASE` / `STM32_FW_BASE` respectively. Program the packaged images
-when using padding or a CRC footer.
-
-Handoff images (`barestm::firmware_handoff`) **require** `FOOTER`. Without the CRC
-footer the bootloader will not jump. `barestm_target_image` fails configure
-if that target is linked, directly or through another target, without `FOOTER`. Direct-reset
-(`barestm::firmware_direct`) does not use a footer.
-
-Footer packaging uses the package's uv environment, including when fetched.
-Manual packaging: [tools/README.md](../tools/README.md#packaging).
-
-Use the ELF for symbols and the HEX/BIN with your flash tool. Optional J-Link
-targets ([`cmake/jlink.cmake`](../cmake/jlink.cmake)) require `JLinkExe` on `PATH`.
-Add these calls after creating the targets:
+`barestm_target_image()` turns a linked target into files you can flash:
 
 ```cmake
-barestm_jlink_load(app ${STM32_FLASH_BASE})       # direct-reset image
+barestm_target_image(<name> [LINKER_SCRIPT <path>] [FOOTER] [PAD_TO <bytes>]
+                     [DISASM] [SIZE_REPORT <bytes>])
 ```
 
-For a bootloader/handoff pair:
+| Option | Effect |
+| ------ | ------ |
+| `LINKER_SCRIPT` | Linker script to use. Not needed with `barestm::firmware_handoff` or `barestm::firmware_direct` |
+| `FOOTER` | Add the CRC footer the [bootloader](#bootloader-opt-in) checks and write `_packaged.bin` and `_packaged.hex` |
+| `PAD_TO` | Pad the image to this size with `0xFF` and write the same `_packaged` files. Cannot be combined with `FOOTER` |
+| `DISASM` | Write a disassembly to `<name>.dis` |
+| `SIZE_REPORT` | Print a size report after linking, for a flash partition of this size |
+
+Every image gets `.elf`, `.hex` and `.bin` files in the build directory. Use the
+ELF for symbols and the HEX or BIN with your flash tool. If an image has
+`_packaged` files, flash those instead.
+
+Optional J-Link targets ([`cmake/jlink.cmake`](../cmake/jlink.cmake)) require
+`JLinkExe` on `PATH`. Add this call after creating the target to get a
+`flash_app` build target:
 
 ```cmake
-barestm_jlink_load(bootloader ${STM32_FLASH_BASE} PACKAGED)
-barestm_jlink_load(app ${STM32_FW_BASE} PACKAGED)
+barestm_jlink_load(app ${STM32_FLASH_BASE})
 ```
-
-Each call creates a `flash_<target>` build target.
 
 ## Bootloader (opt-in)
 
-FetchContent / `add_subdirectory` does **not** build the bootloader unless:
+The bootloader sits in the first 4 KB of flash, at `0x08000000`. It checks the
+firmware at `0x08001000` and starts it. Firmware linked with
+`barestm::firmware_handoff` is only useful with **this** bootloader.
+
+Set this before adding the package:
 
 ```cmake
 set(BARESTM_BUILD_BOOTLOADER ON CACHE BOOL "")
 ```
 
 That creates the `bootloader` executable ([`bootloader/CMakeLists.txt`](../bootloader/CMakeLists.txt)).
-Handoff firmware at `0x08001000` is only useful with **this** 4 KB image at
-`0x08000000`.
 
-When this repo **is** CMake root, the bootloader is always built. The option
-only applies to FetchContent / `add_subdirectory` consumers.
+Handoff images **require** `FOOTER`. Without the footer the bootloader will not
+jump, so `barestm_target_image()` fails configure if `barestm::firmware_handoff`
+is linked, directly or through another target, without it. Direct-reset images do
+not use a footer.
 
-IAP (UART update): also set `BL_IAP_ENABLED=ON` before adding the
-package. Pins, protocol, and recovery: [iap.md](iap.md).
-Updater commands: [tools/README.md](../tools/README.md#uart-update-iap).
+Footer packaging uses the package's uv environment, including when fetched.
+Manual packaging: [tools/README.md](../tools/README.md#packaging).
 
-Firmware can request the bootloader IAP listen loop without a fault:
+To flash both images with J-Link, use their packaged files:
 
-```c
-#include "bootdata.h"
-
-bootdata_iap_enter(); /* writes BOOTDATA_IAP_MAGIC, then system_reset() */
+```cmake
+barestm_jlink_load(bootloader ${STM32_FLASH_BASE} PACKAGED)
+barestm_jlink_load(app ${STM32_FW_BASE} PACKAGED)
 ```
+
+### UART updates (IAP)
+
+Set `BL_IAP_ENABLED=ON` before adding the package. Pins, protocol, and recovery:
+[iap.md](iap.md). Updater commands:
+[tools/README.md](../tools/README.md#uart-update-iap).
 
 ## IRQ overrides
 
@@ -184,29 +214,24 @@ void isr_usart1(void)
 }
 ```
 
-C011 IRQ names live in [device/stm32c011xx/vectors.c](../device/stm32c011xx/vectors.c).
-An enabled IRQ without a handler lands in `isr_default`, which captures a
-crash whose fault type is the exception number (16 + IRQ number).
-`isr_hardfault` and `isr_nmi` from the crash-dump entry are **weak**; a
+IRQ names live in `device/<device>/vectors.c`. An enabled IRQ without a handler
+lands in `isr_default`, which captures a crash whose fault type is the exception
+number. `isr_hardfault` and `isr_nmi` from the crash-dump entry are **weak**; a
 consumer strong `isr_hardfault` replaces the dump capture. See
 [crash capture](architecture.md#crash-capture) for every capture path.
 
 ## Reset cause
 
-`isr_reset` records why the chip reset before the C runtime starts:
-`bootdata_init()` maps the device flags to portable
-`RESET_CAUSE_*` bits, stores them in the [boot data](architecture.md#boot-data)
-and clears the flags. With a bootloader, the bootloader records them and
-the firmware keeps that value. Read it with `bootdata_reset_cause()` from
-`"bootdata.h"`; read the crash record with `crash_dump_present()` from
-`"crash_dump.h"`.
+Read why the chip reset with `bootdata_reset_cause()` from `"bootdata.h"`, and
+check for a crash record with `crash_dump_present()` from `"crash_dump.h"`.
+Together they tell you what happened:
 
 | Dump present | Cause | Meaning |
 | --- | --- | --- |
 | yes | `IWDG` / `WWDG` | Crash captured and halted, then reset by the hardware watchdog |
 | yes | `PIN` only | Crash captured and halted, then reset by NRST or a debugger |
 | no | `WWDG` | WWDG timeout without capture: EWI off, IRQs masked, or a higher-priority handler stuck |
-| no | `IWDG` | Hang caught by the IWDG (no early interrupt on C011) |
+| no | `IWDG` | Hang caught by the IWDG |
 | no | `SW` | Deliberate `system_reset()`, e.g. `bootdata_iap_enter()` |
 | - | `POR` | Power-on: the dump and IAP request are invalidated |
 
@@ -217,12 +242,6 @@ Internal resets also drive NRST, so `PIN` usually accompanies the others.
 Supply options as `-DNAME=VALUE` when configuring, or through `cacheVariables`
 in your preset. Set package cache options before FetchContent / `add_subdirectory`.
 
-With the supplied toolchain, `CMAKE_BUILD_TYPE=Debug` uses `-Og` and `Release`
-uses `-Os` with link-time optimization (`BARESTM_LTO`);
-`DEBUG_OPTIMIZATION=-O0` enables full line stepping in Debug.
-`CMAKE_EXPORT_COMPILE_COMMANDS=ON` generates an editor compilation database.
-Use separate build directories to retain multiple configurations.
-
 | Variable | Default | Effect |
 | -------- | ------- | ------ |
 | `STM32_DEVICE` | `stm32c011xx` | Device pack under `device/` |
@@ -230,7 +249,7 @@ Use separate build directories to retain multiple configurations.
 | `BARESTM_BUILD_BOOTLOADER` | OFF (consumers) | Build `bootloader`; ignored when this repo is CMake root |
 | `CRASH_DUMP_UART_ENABLED` | OFF | UART crash dump on the [console](#usart); links `barestm::drivers` into startup. Without a running console the record waits in boot data for the bootloader |
 | `CONSOLE_BAUD_RATE` | 115200 | USART1 console baud rate (crash dump, `log_usart`, IAP); BRR is precomputed from `SYSTEM_CORE_CLOCK_HZ` |
-| `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS (HSI48 / 4 on C011). Single source for USART BRR, IAP SysTick, and firmware SysTick |
+| `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS. Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `CRASH_DUMP_UART_POLL_LIMIT` | 100000 | Per-wait UART poll budget for crash-dump output |
 | `STACK_MARGIN` | 256 | Bytes below `_estack` reserved for MSP; the heap ends there (`_eheap`, [malloc.md](malloc.md)) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
@@ -294,9 +313,6 @@ IAP / crash-dump / debug UART (USART1 on PA0/PA1). Nothing starts it at
 reset: call `usart_console_init(CONSOLE_USART_BRR)` in `main()` before
 `LOG_*` output or a crash report; the bootloader does this itself. `LOG_*`
 writes wait without limit, so they hang if the console was never started.
-`usart_enable` sets USART1 to 8-N-1 poll + FIFO and leaves pinmux
-to the caller.
-`usart_write_*` / `usart_read_byte` / `usart_flush` talk to USART1.
 
 ### WWDG early warning
 

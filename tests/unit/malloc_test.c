@@ -148,8 +148,8 @@ void test_realloc_corrupted_magic_halts(void)
     block_t *b;
 
     TEST_ASSERT_NOT_NULL(p);
-    b      = block_from_data(p);
-    b->hdr = (b->hdr & ~MALLOC_MAGIC_MASK) | 0xDEAD0000U;
+    b        = block_from_data(p);
+    b->magic = 0xDEADU;
 
     EXPECT_HALT((void)realloc(p, 64));
 }
@@ -283,8 +283,8 @@ void test_corrupted_magic_halts(void)
     block_t *b;
 
     TEST_ASSERT_NOT_NULL(p);
-    b      = block_from_data(p);
-    b->hdr = (b->hdr & ~MALLOC_MAGIC_MASK) | 0xDEAD0000U;
+    b        = block_from_data(p);
+    b->magic = 0xDEADU;
 
     EXPECT_HALT(free(p));
 }
@@ -297,9 +297,21 @@ void test_corrupted_size_halts(void)
     TEST_ASSERT_NOT_NULL(p);
     b = block_from_data(p);
     /* Zero the size field; keep magic and used bit so magic check passes. */
-    b->hdr = (b->hdr & ~MALLOC_SIZE_MASK) | MALLOC_USED_FLAG;
+    b->size = 0U;
 
     EXPECT_HALT(free(p));
+}
+
+void test_header_bit_layout(void)
+{
+    uint8_t *p = malloc(16);
+    uint32_t word;
+
+    TEST_ASSERT_NOT_NULL(p);
+    memcpy(&word, block_from_data(p), sizeof(word));
+    /* magic 31:16, size 15:1 (bytes, unshifted in the word), used bit 0. */
+    TEST_ASSERT_EQUAL_HEX32(0xCAFE0000U | 20U | 1U, word);
+    free(p);
 }
 
 int main(void)
@@ -327,5 +339,6 @@ int main(void)
     RUN_TEST(test_realloc_already_freed_halts);
     RUN_TEST(test_corrupted_magic_halts);
     RUN_TEST(test_corrupted_size_halts);
+    RUN_TEST(test_header_bit_layout);
     return UNITY_END();
 }

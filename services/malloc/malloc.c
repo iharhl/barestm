@@ -33,14 +33,10 @@ extern uint8_t _eheap[];
 #define MALLOC_MIN_BLOCK_SIZE (MALLOC_HEADER_SIZE + MALLOC_LINK_SIZE)
 #define MALLOC_LINK_NONE      0xFFFFFFFFU
 
-typedef struct {
-    uint32_t hdr; /* packed word: magic | block-size | used-flag */
-} block_t;
-
 /*
- * Bit layout of block->hdr:
+ * Bit layout of block_t:
  *   31 ........................................ 16 15 ........ 1 0
- *   |<--------------- MAGIC_VALUE -------------->| |<- SIZE ->| |U|
+ *   |<----------------- magic ------------------>| |<- size ->| |U|
  *
  * Block layout in memory (SIZE includes the header):
  *
@@ -52,25 +48,29 @@ typedef struct {
  *
  *   free_list -> [free A] -> [free B] -> [free C] -> MALLOC_LINK_NONE
  */
-#define MALLOC_USED_FLAG  0x00000001U /* bit 0      - used / free  */
-#define MALLOC_SIZE_MASK  0x0000FFFEU /* bits 15:1  - block size */
-#define MALLOC_MAGIC_MASK 0xFFFF0000U /* bits 31:16 */
-#define MALLOC_HEAP_MAGIC 0xCAFEU     /* 16-bit signature */
-#define MALLOC_MAGIC_VALUE \
-    ((uint32_t)MALLOC_HEAP_MAGIC << 16U) /* MALLOC_HEAP_MAGIC in position */
+typedef struct {
+    uint32_t used : 1;
+    uint32_t size : 15;
+    uint32_t magic : 16;
+} block_t;
 
-/* Extract fields from packed hdr field. */
-#define MALLOC_BLOCK_SIZE(b) ((b)->hdr & MALLOC_SIZE_MASK)
-#define MALLOC_BLOCK_USED(b) ((b)->hdr & MALLOC_USED_FLAG)
-#define MALLOC_BLOCK_FREE(b) (!MALLOC_BLOCK_USED(b))
-#define MALLOC_BLOCK_MAGIC_OK(b) \
-    (((b)->hdr & MALLOC_MAGIC_MASK) == MALLOC_MAGIC_VALUE)
+_Static_assert(sizeof(block_t) == MALLOC_HEADER_SIZE,
+               "block header must stay one word");
+
+#define MALLOC_HEAP_MAGIC     0xCAFEU /* 16-bit signature */
+#define MALLOC_MAX_BLOCK_SIZE 0xFFFEU /* largest size the field can encode */
+
+/* Block size in bytes. Sizes are even, so the field stores them halved. */
+#define MALLOC_BLOCK_SIZE(b)  ((uint32_t)(b)->size << 1U)
 
 /* Encode a new header value. */
-static uint32_t block_encode(uint32_t size, int used)
+static block_t block_encode(uint32_t size, int used)
 {
-    return MALLOC_MAGIC_VALUE | (size & MALLOC_SIZE_MASK) |
-           (used ? MALLOC_USED_FLAG : 0U);
+    return (block_t) {
+        .used  = used != 0,
+        .size  = size >> 1U,
+        .magic = MALLOC_HEAP_MAGIC,
+    };
 }
 
 /* ------------------------------------------------------------------ */
@@ -181,7 +181,7 @@ static void coalesce(block_t *b)
     block_t *next = free_list;
 
     while (next != NULL && (uint8_t *)next < (uint8_t *)b) {
-        if (!MALLOC_BLOCK_MAGIC_OK(next)) {
+        if (next->magic != MALLOC_HEAP_MAGIC) {
             system_panic();
         }
         prev = next;
@@ -199,11 +199,10 @@ static void coalesce(block_t *b)
      *   after:   [####### free b (b+next) #######]
      */
     if (next != NULL && next_phys(b) == next) {
-        if (!MALLOC_BLOCK_MAGIC_OK(next) || !malloc_block_size_sane(next)) {
+        if (next->magic != MALLOC_HEAP_MAGIC || !malloc_block_size_sane(next)) {
             system_panic();
         }
-        b->hdr =
-            block_encode(MALLOC_BLOCK_SIZE(b) + MALLOC_BLOCK_SIZE(next), 0);
+        *b   = block_encode(MALLOC_BLOCK_SIZE(b) + MALLOC_BLOCK_SIZE(next), 0);
         next = free_list_get_next(next);
     }
 
@@ -212,8 +211,7 @@ static void coalesce(block_t *b)
      *   after:   [###### free prev (prev+b) ######]
      */
     if (prev != NULL && next_phys(prev) == b) {
-        prev->hdr =
-            block_encode(MALLOC_BLOCK_SIZE(prev) + MALLOC_BLOCK_SIZE(b), 0);
+        *prev = block_encode(MALLOC_BLOCK_SIZE(prev) + MALLOC_BLOCK_SIZE(b), 0);
         free_list_set_next(prev, next);
         return;
     }
@@ -252,7 +250,7 @@ static void heap_init(void)
     /* Carve a single free block spanning the entire heap. */
     if (total >= MALLOC_MIN_BLOCK_SIZE) {
         block_t *initial = (block_t *)heap_start_ptr;
-        initial->hdr     = block_encode(total, 0); /* 0 = free */
+        *initial         = block_encode(total, 0); /* 0 = free */
         free_list_set_next(initial, NULL);
         free_list = initial;
     }
@@ -274,16 +272,16 @@ void *malloc(size_t size)
 
     heap_init();
 
-    /* No block holds more than MALLOC_SIZE_MASK bytes. Rejecting larger
+    /* No block holds more than MALLOC_MAX_BLOCK_SIZE bytes. Rejecting larger
        requests first keeps the uint32_t block math below from overflowing. */
-    if (size > MALLOC_SIZE_MASK) {
+    if (size > MALLOC_MAX_BLOCK_SIZE) {
         irq_restore(primask);
         return NULL;
     }
 
     /* Total block size needed: header + aligned user request. */
     uint32_t needed = align_up((uint32_t)size) + MALLOC_HEADER_SIZE;
-    if (needed > MALLOC_SIZE_MASK) {
+    if (needed > MALLOC_MAX_BLOCK_SIZE) {
         irq_restore(primask);
         return NULL;
     }
@@ -298,7 +296,7 @@ void *malloc(size_t size)
     block_t *cur  = free_list;
 
     while (cur != NULL) {
-        if (!MALLOC_BLOCK_MAGIC_OK(cur)) {
+        if (cur->magic != MALLOC_HEAP_MAGIC) {
             system_panic();
         }
 
@@ -314,13 +312,13 @@ void *malloc(size_t size)
                  *            |<-- needed -->|<-- remaining ---->|
                  */
                 block_t *split = (block_t *)((uint8_t *)cur + needed);
-                split->hdr     = block_encode(remaining, 0);
+                *split         = block_encode(remaining, 0);
                 /* Hand free-list successor of cur to split; cur's
                    payload becomes user data. */
                 free_list_set_next(split, free_list_get_next(cur));
 
-                /* Update hdr of cur with the needed size. */
-                cur->hdr = block_encode(needed, 1);
+                /* Update header of cur with the needed size. */
+                *cur = block_encode(needed, 1);
 
                 /* split takes cur place in the free list. */
                 if (prev == NULL) {
@@ -337,10 +335,10 @@ void *malloc(size_t size)
                  *   before:  [-------- free cur --------]
                  *   after:   [######## used cur ########]
                  *
-                 * Magic and size in hdr are already correct - only the
-                 * used bit needs flipping.
+                 * Magic and size in the header are already correct - only
+                 * the used bit needs flipping.
                  */
-                cur->hdr |= MALLOC_USED_FLAG;
+                cur->used = 1U;
 
                 /* Unlink cur from the free list (prev -> cur's next). */
                 if (prev == NULL) {
@@ -386,13 +384,13 @@ void free(void *ptr)
     }
 
     /* Halt on corrupt header or double-free. */
-    if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) ||
-        MALLOC_BLOCK_FREE(b)) {
+    if (b->magic != MALLOC_HEAP_MAGIC || !malloc_block_size_sane(b) ||
+        !b->used) {
         system_panic();
     }
 
-    /* Clear the used flag (bit 0). Magic and size bits stay intact. */
-    b->hdr &= ~MALLOC_USED_FLAG;
+    /* Clear the used flag. Magic and size bits stay intact. */
+    b->used = 0U;
     coalesce(b);
 
     irq_restore(primask);
@@ -425,13 +423,13 @@ void *realloc(void *ptr, size_t size)
     }
 
     /* Halt on corrupt header or double-free. */
-    if (!MALLOC_BLOCK_MAGIC_OK(b) || !malloc_block_size_sane(b) ||
-        MALLOC_BLOCK_FREE(b)) {
+    if (b->magic != MALLOC_HEAP_MAGIC || !malloc_block_size_sane(b) ||
+        !b->used) {
         system_panic();
     }
 
     /* Too large for any block; also keeps align_up from overflowing. */
-    if (size > MALLOC_SIZE_MASK) {
+    if (size > MALLOC_MAX_BLOCK_SIZE) {
         irq_restore(primask);
         return NULL;
     }

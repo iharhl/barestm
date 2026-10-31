@@ -14,7 +14,7 @@ That pulls in `malloc.c` (`malloc` / `free` / `realloc` / `calloc`).
 Firmware that does not link this target has no heap and no dynamic
 allocation symbols.
 
-## Where the heap lives
+## Memory location
 
 RAM layout (simplified):
 
@@ -29,7 +29,7 @@ RAM layout (simplified):
 - `_estack` is the top of RAM (initial MSP).
 - The heap is `[_sheap, _eheap)`. [`sections.ld`](../core/linker/sections.ld)
   places `_sheap` after `.noinit` and sets `_eheap = _estack - _stack_margin`
-  (`STACK_MARGIN`, default **256 bytes**).
+  (`STACK_MARGIN` defaults to **256 bytes**).
 - At link time, `sections.ld` asserts `_sheap <= _eheap`, rejecting static RAM
   usage that leaves less than the reserved stack margin. This does not check
   actual stack usage or guarantee any usable heap space.
@@ -39,7 +39,7 @@ RAM layout (simplified):
 Init (`heap_init`) runs on the first `malloc` (including via `calloc` or
 `realloc(NULL, ...)`) and carves **one** free block covering that whole range.
 `free` / `realloc` of a live pointer require an already-initialized heap;
-calling them beforehand is a silent no-op / `NULL`.
+calling them beforehand is a silent no-op.
 
 
 ## Block format
@@ -55,19 +55,19 @@ payload. The size field **includes** the header.
              user pointer when used
 ```
 
-### Header bit packing (`hdr`)
+### Header bit packing
 
 ```
- 31                    16 15             1 0
+ 31                   16 15              1 0
  +----------------------+----------------+-+
- | Magic                | Size (bytes)   |U|
+ | Magic                | Size / 2       |U|
  +----------------------+----------------+-+
 ```
 
 | Field | Bits | Meaning |
 |-------|------|---------|
 | Magic | 31:16 | `0xCAFE` - corruption guard |
-| Size | 15:1 | Total block size in bytes (always 4-byte aligned, bit 0 of size is unused) |
+| Size | 15:1 | Total block size divided by 2 (sizes are 4-byte aligned, so no bits are lost) |
 | Used | 0 | `1` = allocated, `0` = free |
 
 Minimum block size is **8 bytes**: 4-byte header + 4-byte freelist offset
