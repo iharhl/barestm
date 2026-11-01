@@ -14,8 +14,8 @@ and choose the components it uses:
 - **Optional bootloader:** verifies firmware before launching it and can receive
   firmware updates over a serial connection.
 
-Firmware can boot directly, run after the bootloader, or use a custom memory layout.
-Add the package to your own CMake project through a git submodule or FetchContent;
+Firmware can boot directly, run after the bootloader, or use a custom memory layout
+([boot options](#boot-options)). Add the package to your own CMake project through a git submodule or FetchContent;
 the examples demonstrate standalone applications using its public targets.
 
 Currently supports **STM32C011F6** (Cortex-M0+, 32 KB flash, 6 KB SRAM).
@@ -24,13 +24,94 @@ Currently supports **STM32C011F6** (Cortex-M0+, 32 KB flash, 6 KB SRAM).
 | --- | --- |
 | [Examples](examples/README.md) | Runnable consumer projects and expected hardware results |
 | [Consuming the package](docs/consume.md) | Toolchains, dependency setup, targets, and configuration options |
-| [Architecture](docs/architecture.md) | Layers, memory layout, and reset/handoff |
+| [Boot and crash handling](docs/boot.md) | Boot sequence, boot data, and crash capture |
 | [Memory usage](docs/memory-usage.md) | Flash and SRAM of every image and build option |
 | [Allocator](docs/malloc.md) / [RTOS](docs/rtos.md) ([design](docs/rtos-design.md)) | APIs and design |
 | [UART IAP](docs/iap.md) | Update protocol, version policy, and recovery |
 | [Host tools](tools/README.md) | Packaging, updater commands, and test contracts |
 | [VS Code tooling](docs/vscode.md) | Repository presets, tasks, flashing, and debugging |
 | [Porting](docs/porting.md) | Adding a device pack |
+
+## Architecture
+
+The implementation is kept lightweight and MCU-agnostic, so new MCUs can be
+added later.
+
+| Directory | Role |
+| --------- | ---- |
+| `core/` | Startup code that prepares memory before `main`, plus crash reporting and the shared linker layout |
+| `services/` | Optional extras: a heap allocator and logging over a serial port or debugger |
+| `rtos/` | Optional multitasking kernel |
+| `device/<part>/` | Everything specific to one MCU: registers, memory sizes, interrupt list, build flags |
+| `device/arch/<arch>/` | Code shared by all MCUs with the same CPU core: interrupt and CPU helpers ([consume.md](docs/consume.md#core-helpers)) and core startup |
+| `drivers/` | Thin, chip-specific drivers for the serial port, clocks, flash, CRC and watchdogs |
+| `bootloader/` | Checks the application image, starts it, and can optionally update it over a serial port |
+
+### Boot options
+
+An image is a single program linked to run from a fixed flash address. After a
+reset, the chip starts the image at the beginning of flash, e.g. `0x08000000` on
+the C011. That can be a firmware directly, or a bootloader that executes things
+like firmware image validation, update, etc. and jumps to the firmware image.
+
+You choose by linking one of the targets below. All of them include the same
+startup code, which prepares memory and calls `main()`, so your application
+code stays the same. They differ in where the image sits in flash, what starts
+it, and whether it carries a footer with some metadata.
+
+| | Direct reset | Bootloader handoff | Custom |
+| --- | --- | --- | --- |
+| Target | `barestm::firmware_direct` | `barestm::firmware_handoff` | `barestm::startup` |
+| Linker script | `direct.ld` | `handoff.ld` | Yours, passed as `LINKER_SCRIPT` |
+| Flash (on C011) | `0x08000000`, 32 KB | `0x08001000`, 28 KB minus 64 B | Whatever you set |
+| Footer | None | Required | Not required |
+| Started by | Hardware reset | Bootloader, after verification | Depends on placement |
+
+Direct reset leaves all flash to the firmware but nothing checks it before it
+runs. Bootloader handoff gives up some flash so that a damaged or partly
+written image never runs, and it can add firmware updates. Setup:
+[consume.md](docs/consume.md#bootloader-opt-in). What happens at each boot:
+[boot.md](docs/boot.md#bootloader-handoff).
+
+Custom only changes the memory map, for example to reserve flash for your own
+data. An image at `0x08000000` boots like direct reset
+([example](examples/custom_fw/)). Anywhere else, something else has to start it.
+
+### Memory layout
+
+Example memory layout for STM32C011F6 in bootloader handoff mode.
+
+```
+                    Flash (32 KB)
+  0x08000000  +-------------------------+
+              | Bootloader (4 KB)       |
+  0x08000FFF  |                         |
+  0x08001000  +-------------------------+
+              | Firmware                |
+              | (up to 28 KB - 64 B)    |
+              |                         |
+  0x08007FBF  |                         |
+  0x08007FC0  +-------------------------+
+              | Footer (64 B)           |
+  0x08007FFF  +-------------------------+
+
+
+                    SRAM (6 KB)
+  0x20000000  +-----------------------+
+              | Boot data (128 B)     |
+  0x20000080  +-----------------------+
+              | .data, .bss, .noinit  |
+              +-----------------------+
+              | Heap (if malloc)      |
+              +-----------------------+
+              | Stack                 |
+  0x20001800  +-----------------------+
+```
+
+Every MEMORY map that defines RAM starts at `0x20000080` so `.data`/`.bss`
+never touch the [boot data](docs/boot.md#boot-data). The bootloader and firmware
+each use the rest of SRAM for themselves, so only the boot data carries across
+the handoff.
 
 ## Development
 

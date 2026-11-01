@@ -218,7 +218,7 @@ IRQ names live in `device/<device>/vectors.c`. An enabled IRQ without a handler
 lands in `isr_default`, which captures a crash whose fault type is the exception
 number. `isr_hardfault` and `isr_nmi` from the crash-dump entry are **weak**; a
 consumer strong `isr_hardfault` replaces the dump capture. See
-[crash capture](architecture.md#crash-capture) for every capture path.
+[crash capture](boot.md#crash-capture) for every capture path.
 
 ## Reset cause
 

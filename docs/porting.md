@@ -1,13 +1,11 @@
 # Adding a device pack
 
-Only `device/stm32c011xx/` exists today. A second STM32 part is a new
-directory plus CMake registration - not a portable HAL. FLASH, RCC, and
-USART register layouts diverge across families; do not share those `.c`
-files with an F4/G0 pack unless the reference manual matches.
+Only `device/stm32c011xx/` exists today. This is a rough guide on
+how to add another device pack.
 
 ## Checklist
 
-1. Create `device/<part>/` (example name: `stm32g031xx`).
+1. Create `device/<part>/`.
 2. Add to `_STM32_KNOWN_DEVICES` in the root `CMakeLists.txt`.
 3. `device.cmake` must set:
    - `STM32_DEVICE_DIR`, `STM32_DEVICE_LINKER_DIR`
@@ -44,16 +42,18 @@ files with an F4/G0 pack unless the reference manual matches.
    - `linker/handoff.ld` / `linker/direct.ld` / `linker/bootloader.ld` -
      MEMORY only, then `INCLUDE sections.ld` and `INCLUDE ivt.ld`
    - `linker/ivt.ld` — VTOR alignment and `SIZEOF(.isr_vector)`
-7. Drivers: if FLASH, RCC, or USART differ from C0, add
-   `drivers/<family>/` and select it from the pack; the C0 drivers stay as
-   they are for C011. Console UART pins stay in `usart_console_init`
+7. Drivers: `drivers/CMakeLists.txt` lists the C0 sources directly, with no
+   per-family selection yet. If FLASH, RCC, or USART differ from C0, add
+   `drivers/<family>/` and make that list depend on the pack; the C0 drivers
+   stay as they are for C011. Console UART pins stay in `usart_console_init`
    (C011: PA0/PA1), not in the register map. The flash driver implements
-   `flash_program()` for the pack's `FLASH_PROGRAM_SIZE` (C0: 64-bit
-   words, G0/L4: double words, F1: halfwords); the bootloader's `iap.c`
-   programs exactly one granule per call and is granule-agnostic.
-8. `layout.h` / `tools/layout.py` must set a new `FW_MAGIC` for this
-   part. IAP rejects images whose footer magic does not match, so a pack
-   that reuses `"C011"` would accept C011 images. Do not derive the magic
+   `flash_program()` for the pack's `FLASH_PROGRAM_SIZE` (C0, G0, L4: 8 bytes;
+   F1: 2 bytes); the bootloader's `iap.c` programs exactly one granule per
+   call and is granule-agnostic.
+8. `layout.h` and the Python tools must set a new `FW_MAGIC` for this part.
+   `tools/layout.py` only holds the C011 values, so it needs per-device
+   layouts first. IAP rejects images whose footer magic does not match, so a
+   pack that reuses `"C011"` would accept C011 images. Do not derive the magic
    from the CMake `STM32_DEVICE` string.
 9. Host tests: parameterize `DEVICE_DIR` / `ARCH_DIR` in `tests/CMakeLists.txt`
    and the pytest helpers that hardcode `device/stm32c011xx` and
@@ -74,7 +74,8 @@ in `startup.h`; vector count and the IRQ table live in the pack).
 `fw_jump()` clears NVIC from `STM32_IRQ_COUNT`; the arch's `scs.h`
 must expose `NVIC_ICER` / `NVIC_ICPR` as indexable, contiguous 32-bit
 word arrays covering that many interrupts (ARMv6-M: 1 word; v7-M:
-8 words, contiguous ICER0-7 / ICPR0-7). A v7-M / v8-M Mainline
+8 words, contiguous ICER0-7 / ICPR0-7), plus `NVIC_IRQS_PER_WORD` and
+`NVIC_ALL_IRQS_MASK`. A v7-M / v8-M Mainline
 pack must add FPU / BASEPRI / MPU teardown in `jump.c` (CMake refuses
 `STM32_CPU` other than `cortex-m0plus` until those extras exist), and
 that arch's `scs.h` must define `SCB_CFSR`, `SCB_HFSR`, `SCB_MMFAR`, and

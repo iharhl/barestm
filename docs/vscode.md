@@ -85,12 +85,12 @@ run **ARM: Build** first; select the preset matching their ELF paths.
 | --- | --- | --- | --- |
 | **Debug stub_fw via bootloader (J-Link)** | Both packaged HEX files | Stub `main` | `arm-gcc-debug` |
 | **Debug bootloader (J-Link)** | Packaged bootloader HEX | Bootloader `main` | `arm-gcc-debug` |
-| **Debug bootloader w/ RTT (J-Link)** | Packaged bootloader HEX | Bootloader `main` | `arm-gcc-debug-diag-rtt` |
+| **Debug bootloader w/ RTT (J-Link)** | Both packaged HEX files | Bootloader `main` | `arm-gcc-debug-diag-rtt` |
 | **Attach (J-Link)** | Nothing; no reset | Current location | Existing Debug build |
 
 Reset enters the bootloader; stub `main` runs after verification and handoff.
 To debug a HardFault, add a function breakpoint on `isr_hardfault`. It stops
-before [crash capture](architecture.md#crash-capture) moves SP to its own
+before [crash capture](boot.md#crash-capture) moves SP to its own
 stack, so the backtrace still reaches the faulting code.
 For `-O0` stepping, build `arm-gcc-debug-o0` and point a custom launch
 configuration at `build/debug-o0`.
