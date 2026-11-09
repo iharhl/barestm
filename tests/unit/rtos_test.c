@@ -65,7 +65,6 @@ static void host_sched_reset(void)
     s_ready_bitmap = 0U;
     s_tasks        = 0;
     s_task_count   = 0U;
-    s_started      = 0U;
     for (uint8_t i = 0U; i < RTOS_PRIO_COUNT; i++) {
         s_ready_tail[i] = 0;
     }
@@ -73,7 +72,6 @@ static void host_sched_reset(void)
 
 static void host_start(void)
 {
-    s_started      = 1U;
     g_rtos_current = 0;
     (void)rtos_sched_next();
 }

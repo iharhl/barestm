@@ -2,11 +2,10 @@
 #define RTOS_SEM_H
 
 /*
- * Counting semaphore. take with timeout 0 tries once.
- * RTOS_WAIT_FOREVER waits without a tick countdown.
+ * Counting semaphore.
+ *
  * Waiters are ordered by run_prio (smaller first); same prio stays FIFO.
- * Shared data uses a mutex.
- * rtos_sem_give_from_isr may run from IRQ; it only pends PendSV.
+ *
  * Do not wait on a semaphore while holding a mutex.
  * Do not delay, yield, or wait inside rtos_crit_enter.
  */
@@ -20,9 +19,22 @@ typedef struct {
     rtos_tcb_t *wait_head; /* prio order; same prio = FIFO */
 } rtos_sem_t;
 
+/* Initialize with a starting count and no waiters. */
 void rtos_sem_init(rtos_sem_t *sem, uint32_t initial);
+
+/* Take one count, waiting up to timeout_ticks. Timeout of 0
+ * tries once; RTOS_WAIT_FOREVER waits without a countdown.
+ *
+ * Returns 1 if taken, 0 on timeout or a failed try.
+ */
 int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks);
+
+/* Wake the first waiter (if any), else add one count. */
 void rtos_sem_give(rtos_sem_t *sem);
+
+/* Wake the first waiter (if any) for ISR context.
+ * Halts if called from a task.
+ */
 void rtos_sem_give_from_isr(rtos_sem_t *sem);
 
 #endif /* RTOS_SEM_H */

@@ -1,0 +1,18 @@
+@startuml
+' Rendered to rtos-task-states.svg: plantuml -tsvg docs/images/rtos-task-states.puml
+skinparam shadowing false
+hide empty description
+
+state "READY" as ready
+state "RUNNING" as running
+state "DELAYED" as delayed
+state "WAITING" as waiting
+
+[*] --> ready : initialize
+ready --> running : PendSV pops\nhighest FIFO
+running --> ready : preempted to head\nor yield to tail
+running --> delayed : rtos_delay(n)
+running --> waiting : rtos_sem_take
+delayed --> ready : tick counts down
+waiting --> ready : give or timeout
+@enduml

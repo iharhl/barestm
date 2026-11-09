@@ -30,13 +30,14 @@
 #define RTOS_STATE_DELAYED    3U
 #define RTOS_STATE_WAITING    4U
 
+/* Forward declaration as rtos_mutex.h also includes this header. */
 struct rtos_mutex;
 
 typedef struct rtos_tcb {
     uint32_t *sp;          /* saved PSP; PendSV loads this from offset 0 */
-    uint32_t *stack_low;   /* lowest word is the 0xA5A5A5A5 overflow guard */
-    struct rtos_tcb *next; /* ready FIFO or semaphore queue, never both */
-    struct rtos_tcb **wait_head; /* so tick timeout can unlink this TCB */
+    uint32_t *stack_low;   /* stack's lowest word is the overflow guard */
+    struct rtos_tcb *next; /* ready FIFO queue or semaphore wait queue */
+    struct rtos_tcb **wait_head; /* used for tick timeout to unlink this TCB */
     struct rtos_mutex *held;     /* mutexes this task owns, most-recent first */
     uint32_t delay_ticks;
 #ifdef RTOS_WDG_ENABLED
@@ -44,7 +45,7 @@ typedef struct rtos_tcb {
     uint32_t wdg_remaining; /* 0 = stopped; elapsed tick countdown */
 #endif
     uint8_t prio;     /* base; 0 = most urgent, 14 = lowest user */
-    uint8_t run_prio; /* prio, or the most urgent held mutex ceiling */
+    uint8_t run_prio; /* runtime prio (can be higher due to mutex ceiling) */
     uint8_t state;
     uint8_t wait_result; /* 1 = woken by give, 0 = timeout */
 } rtos_tcb_t;
@@ -61,14 +62,24 @@ typedef struct {
     uint8_t prio;
 } rtos_task_config_t;
 
-/* Call once, from main before enabling task-producing interrupts.
- * 1..255 entries; TCBs must initially be zeroed. No create/delete API.
+/* Setup the tasks from the config (1..255 entries). Call once, from main
+ * before enabling task-producing interrupts. TCBs must initially be zeroed.
  */
 void rtos_init(const rtos_task_config_t *tasks, size_t count);
 
+/* Add the idle task and switch to the first task. Call from main after
+ * rtos_init. Never returns.
+ */
 void rtos_start(void) ATTR_NORETURN;
 
+/* Block the running task for ticks. Zero yields; RTOS_WAIT_FOREVER halts.
+ * Task context only, with no mutex held and no crit nested.
+ */
 void rtos_delay(uint32_t ticks);
+
+/* Requeue behind tasks of the same priority and reschedule. Same rules as
+ * rtos_delay.
+ */
 void rtos_yield(void);
 
 #endif /* RTOS_TASK_H */

@@ -18,6 +18,7 @@ void rtos_mutex_init(rtos_mutex_t *mutex, uint8_t ceiling)
     mutex->held_next = 0;
 }
 
+/* Make tcb the owner, push on its held stack, and boost to the ceiling. */
 static void mutex_take(rtos_mutex_t *mutex, rtos_tcb_t *tcb)
 {
     mutex->saved_prio = tcb->run_prio;
@@ -30,6 +31,7 @@ static void mutex_take(rtos_mutex_t *mutex, rtos_tcb_t *tcb)
     }
 }
 
+/* Clear the owner, pop from tcb's held stack, and restore its run_prio. */
 static void mutex_drop(rtos_mutex_t *mutex, rtos_tcb_t *tcb)
 {
     tcb->held        = mutex->held_next;
@@ -48,12 +50,10 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
     key = rtos_crit_enter();
     rtos_require_running_task();
     /*
-     * Check two halt conditions (ceiling or config bug):
-     * 1) Legal lock is a free mutex whose ceiling is at least as urgent
-     *    as this task's base prio, so if prio < ceiling - this task
+     * Check two halt conditions:
+     * 1) Prio of the task is lower than the ceiling - this task
      *    is too urgent.
-     * 2) Busy mutex is a double-lock or a contender that ran while the
-     *    holder still owned it.
+     * 2) Double-lock or another condender took the mutex.
      */
     if (g_rtos_current->prio < mutex->ceiling || mutex->owner != 0) {
         system_panic();
@@ -71,6 +71,7 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
     }
     key = rtos_crit_enter();
     rtos_require_running_task();
+    /* Verify the task that unlocks owns the mutex. */
     if (mutex->owner != g_rtos_current || g_rtos_current->held != mutex) {
         system_panic();
     }

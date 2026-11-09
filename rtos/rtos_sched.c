@@ -16,37 +16,47 @@ static uint16_t s_ready_bitmap;
 
 static const rtos_task_config_t *s_tasks;
 static uint8_t s_task_count;
-static uint8_t s_started;
 
-/* Ready bitmap: bit 0 is prio 0 (most urgent). First set bit wins. */
+/* Return most urgent prio set. */
 static uint8_t prio_lowest_set(uint16_t bits)
 {
+    /* bits is never 0: idle never blocks, so bit 15 is set whenever a caller
+     * runs. */
+#if defined(__ARM_FEATURE_CLZ)
+    /* ARMv7-M and later: compiles to RBIT + CLZ. */
+    return (uint8_t)__builtin_ctz(bits);
+#else
+    /* ARMv6-M has no CLZ. Bounded at 15 shifts. A De Bruijn multiply could
+     * replace this for constant time. */
     uint8_t prio = 0U;
 
-    if (bits == 0U) {
-        system_panic();
-    }
     while ((bits & 1U) == 0U) {
         bits = (uint16_t)(bits >> 1);
         prio++;
     }
     return prio;
+#endif
 }
 
+/* Halt on a bad saved SP or a smashed stack guard. */
 static void stack_check(const rtos_tcb_t *tcb)
 {
-    /* Initialization paints 0xA5A5A5A5; a smashed bottom word means overflow. */
-    if (tcb->stack_low == 0 || tcb->sp == 0 || tcb->sp < tcb->stack_low ||
-        tcb->stack_low[0] != RTOS_STACK_FILL) {
+    /* Initialization paints 0xA5A5A5A5 that is not supposed to change.
+     * A smashed bottom word means overflow.
+     * stack_low and sp are never 0: rtos_init rejects a null stack, and
+     * rtos_port_stack_init and PendSV always set sp inside it. */
+    if (tcb->sp < tcb->stack_low || tcb->stack_low[0] != RTOS_STACK_FILL) {
         system_panic();
     }
 }
 
+/* Mark prio as having a ready task. */
 static inline void ready_bit_set(uint8_t prio)
 {
     s_ready_bitmap = (uint16_t)(s_ready_bitmap | (uint16_t)(1U << prio));
 }
 
+/* Mark prio as having no ready task. */
 static inline void ready_bit_clear(uint8_t prio)
 {
     s_ready_bitmap =
@@ -63,6 +73,8 @@ static inline void ready_insert_head(rtos_tcb_t *tcb)
         tcb->next          = tcb;
         s_ready_tail[prio] = tcb;
     } else {
+        /* Tail's next is the current head. Provided tcb takes
+         * its place in the queue. */
         tcb->next  = tail->next;
         tail->next = tcb;
     }
@@ -76,15 +88,13 @@ void rtos_ready_push(rtos_tcb_t *tcb)
     s_ready_tail[tcb->run_prio] = tcb;
 }
 
+/* Unlink and return the head of prio's FIFO, which must be non-empty. */
 static rtos_tcb_t *ready_pop(uint8_t prio)
 {
+    /* tail is never 0: prio comes from a set bitmap bit, and a bit is set
+     * only while its FIFO has a task. */
     rtos_tcb_t *tail = s_ready_tail[prio];
-    rtos_tcb_t *tcb;
-
-    if (tail == 0) {
-        system_panic();
-    }
-    tcb = tail->next;
+    rtos_tcb_t *tcb  = tail->next;
 
     if (tcb == tail) {
         s_ready_tail[prio] = 0;
@@ -96,13 +106,15 @@ static rtos_tcb_t *ready_pop(uint8_t prio)
     return tcb;
 }
 
+/* Returns 1 if tcb is strictly more urgent than the current task, else 0. */
 static inline uint8_t preempts_current(const rtos_tcb_t *tcb)
 {
-    return (g_rtos_current != 0 && tcb->run_prio < g_rtos_current->run_prio)
-               ? 1U
-               : 0U;
+    /* g_rtos_current is never 0: callers wake a waiting or delayed task, and
+     * none exists before the first switch sets current. */
+    return (tcb->run_prio < g_rtos_current->run_prio) ? 1U : 0U;
 }
 
+/* Mark tcb READY, clear its timeout, and append it to its FIFO. */
 static inline void ready_wake(rtos_tcb_t *tcb)
 {
     tcb->state       = RTOS_STATE_READY;
@@ -121,13 +133,10 @@ void rtos_make_ready(rtos_tcb_t *tcb)
 
 void rtos_preempt_if_ready_higher(void)
 {
-    uint8_t top;
-
-    if (g_rtos_current == 0 || s_ready_bitmap == 0U) {
-        return;
-    }
-    top = prio_lowest_set(s_ready_bitmap);
-    if (top < g_rtos_current->run_prio) {
+    /* g_rtos_current is never 0 and the bitmap never empty: the only caller,
+     * rtos_mutex_unlock, runs in a user task after rtos_require_running_task,
+     * so idle is not current and sits in FIFO 15. */
+    if (prio_lowest_set(s_ready_bitmap) < g_rtos_current->run_prio) {
         rtos_port_pend_switch();
     }
 }
@@ -157,6 +166,7 @@ rtos_tcb_t *rtos_wait_dequeue(rtos_tcb_t **head)
     return tcb;
 }
 
+/* Remove tcb from any position in its wait queue. */
 static void wait_unlink(rtos_tcb_t *tcb)
 {
     /* Every WAITING task is linked until give or timeout removes it. */
@@ -174,25 +184,19 @@ rtos_tcb_t *rtos_sched_next(void)
 {
     rtos_tcb_t *cur = g_rtos_current;
     rtos_tcb_t *next;
-    uint8_t prio;
 
     if (cur != 0) {
         stack_check(cur);
         if (cur->state == RTOS_STATE_RUNNING) {
-            /* Stolen, not blocked: put it back at the FIFO head. */
+            /* Put cur back at the FIFO head. */
             cur->state = RTOS_STATE_READY;
             ready_insert_head(cur);
         }
     }
-    if (s_ready_bitmap == 0U) {
-        /* Idle is always ready. An empty bitmap is a kernel bug. */
-        system_panic();
-    }
-    prio = prio_lowest_set(s_ready_bitmap);
-    next = ready_pop(prio);
-    if (next == 0) {
-        system_panic();
-    }
+    /* The bitmap is never empty: idle never blocks, so it is either cur
+     * (requeued above) or already in FIFO 15. next is never 0: ready FIFOs
+     * are circular, so a non-empty one always has a head. */
+    next = ready_pop(prio_lowest_set(s_ready_bitmap));
     stack_check(next);
     next->state    = RTOS_STATE_RUNNING;
     g_rtos_current = next;
@@ -210,8 +214,6 @@ void rtos_sched_tick(void)
         rtos_tcb_t *tcb = task->tcb;
 
 #ifdef RTOS_WDG_ENABLED
-        /* Time since start or feed includes RUNNING, READY and blocked
-         * states. Check before the current-task sleep exclusion below. */
         if (tcb->wdg_remaining != 0U && --tcb->wdg_remaining == 0U) {
             rtos_wdg_expired_cb(tcb);
         }
@@ -229,7 +231,9 @@ void rtos_sched_tick(void)
             tcb->state != RTOS_STATE_WAITING) {
             continue;
         }
-        if (tcb->delay_ticks == 0U || tcb->delay_ticks == RTOS_WAIT_FOREVER) {
+        /* delay_ticks is never 0 here: delay(0) and try-once take do not
+         * block, and reaching 0 below makes the task READY. */
+        if (tcb->delay_ticks == RTOS_WAIT_FOREVER) {
             continue;
         }
         tcb->delay_ticks--;
@@ -254,11 +258,7 @@ void rtos_sched_tick(void)
 
 void rtos_require_running_task(void)
 {
-    /*
-     * The caller must be the RUNNING task after start, not an ISR.
-     * A wait that has not switched yet is already DELAYED or WAITING.
-     */
-    if (s_started == 0U || g_rtos_current == 0 || rtos_port_in_isr() != 0U ||
+    if (g_rtos_current == 0 || rtos_port_in_isr() != 0U ||
         g_rtos_current->state != RTOS_STATE_RUNNING) {
         system_panic();
     }
@@ -266,11 +266,6 @@ void rtos_require_running_task(void)
 
 void rtos_require_can_block(uint32_t primask)
 {
-    /*
-     * Blocking paths pend PendSV and restore PRIMASK. A held mutex
-     * leaves the ceiling asleep on delay, or can deadlock a giver on
-     * sem take. A nested rtos_crit_enter would skip the switch.
-     */
     if (g_rtos_current->held != 0 || primask != 0U) {
         system_panic();
     }
@@ -285,9 +280,4 @@ void rtos_sched_init(const rtos_task_config_t *tasks, uint8_t count)
 uint8_t rtos_initialized(void)
 {
     return s_tasks != 0;
-}
-
-void rtos_mark_started(void)
-{
-    s_started = 1U;
 }

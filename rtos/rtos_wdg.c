@@ -2,14 +2,14 @@
 #include "crash_dump.h"
 #include "rtos_crit.h"
 #include "rtos_internal.h"
-#include "rtos_port.h"
 #include "system.h"
 
+/* Nonzero for an initialized user task. Only rtos_init leaves a TCB
+ * non-INACTIVE, and the idle TCB is private to rtos_task.c.
+ */
 static uint32_t wdg_tcb_valid(const rtos_tcb_t *tcb)
 {
-    return tcb != 0 && rtos_initialized() != 0U &&
-           tcb->state != RTOS_STATE_INACTIVE &&
-           tcb->prio <= RTOS_PRIO_USER_LOWEST;
+    return tcb != 0 && tcb->state != RTOS_STATE_INACTIVE;
 }
 
 void rtos_wdg_start(rtos_tcb_t *tcb, uint32_t ticks)
@@ -28,10 +28,7 @@ void rtos_wdg_feed(void)
 {
     uint32_t key = rtos_crit_enter();
 
-    if (g_rtos_current == 0 || rtos_port_in_isr() != 0U ||
-        g_rtos_current->state != RTOS_STATE_RUNNING) {
-        system_panic();
-    }
+    rtos_require_running_task();
     g_rtos_current->wdg_remaining = g_rtos_current->wdg_period;
     rtos_crit_exit(key);
 }

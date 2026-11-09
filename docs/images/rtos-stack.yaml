@@ -1,0 +1,51 @@
+# A switched-out task's stack: an example 384 B stack at 0x2000_0400.
+# The saved context sits wherever PSP was; here the task's calls were using 96 B.
+# Render: memmap render docs/images/rtos-stack.yaml -o docs/images/rtos-stack.svg --strict
+version: 1
+figure: { title: "Task stack, switched out" }
+
+memory:
+  regions:
+    - id: stack
+      name: Task stack
+      start: 0x20000400
+      size: 384
+      children:
+        - { id: guard, name: "Guard\n(0xA5A5A5A5)", size: 4, color: "#e07a5f", note: "tcb->stack_low" }
+        - { id: free, name: "Free\n(painted 0xA5A5A5A5)", size: auto, color: "#eeeeee" }
+        - id: context
+          name: Saved context
+          size: 64
+          color: "#81b29a"
+          children:
+            - { id: r4,   name: r4,   size: 4, color: "#a8d5ba", note: "tcb->sp" }
+            - { id: r5,   name: r5,   size: 4, color: "#a8d5ba" }
+            - { id: r6,   name: r6,   size: 4, color: "#a8d5ba" }
+            - { id: r7,   name: r7,   size: 4, color: "#a8d5ba" }
+            - { id: r8,   name: r8,   size: 4, color: "#a8d5ba" }
+            - { id: r9,   name: r9,   size: 4, color: "#a8d5ba" }
+            - { id: r10,  name: r10,  size: 4, color: "#a8d5ba" }
+            - { id: r11,  name: r11,  size: 4, color: "#a8d5ba", note: "software frame: saved by PendSV" }
+            - { id: r0,   name: r0,   size: 4, color: "#f2cc8f" }
+            - { id: r1,   name: r1,   size: 4, color: "#f2cc8f" }
+            - { id: r2,   name: r2,   size: 4, color: "#f2cc8f" }
+            - { id: r3,   name: r3,   size: 4, color: "#f2cc8f" }
+            - { id: r12,  name: r12,  size: 4, color: "#f2cc8f" }
+            - { id: lr,   name: LR,   size: 4, color: "#f2cc8f" }
+            - { id: pc,   name: PC,   size: 4, color: "#f2cc8f" }
+            - { id: xpsr, name: xPSR, size: 4, color: "#f2cc8f", note: "hardware frame: pushed on exception entry" }
+        - { id: frames, name: "In use by the task\n(call frames, locals)", size: 96, color: "#cfd8e3" }
+
+view:
+  defaults:
+    labels: { size: true }
+    scale: { mode: linear, min_height: 30 }
+  columns:
+    - { id: stack_col, root: stack, width: 150 }
+  expand:
+    - { region: context, title: Saved context }
+  overrides:
+    - { region: frames, top_label: start_of_next }
+    - { region: xpsr, top_label: start_of_next }
+
+style: { palette: color }

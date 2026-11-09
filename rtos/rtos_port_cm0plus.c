@@ -23,12 +23,19 @@
 #error "SysTick reload does not fit in 24 bits"
 #endif
 
-#define RTOS_EXC_PRIO_PENDSV  0xC0U /* least urgent: runs the switch */
-#define RTOS_EXC_PRIO_SYSTICK 0x80U /* above PendSV; tick only pends it */
+/*
+ * M0+ implements the top 2 priority bits: 0x00, 0x40, 0x80, 0xC0.
+ * Device IRQs stay at reset prio 0, giving device IRQs > SysTick > PendSV.
+ * PendSV runs the context switch, so it is the least urgent: it runs only
+ * after every other handler has returned, and its MSP reset cannot clobber
+ * a nested frame. SysTick only counts down timers and pends PendSV.
+ */
+#define RTOS_EXC_PRIO_PENDSV  0xC0U
+#define RTOS_EXC_PRIO_SYSTICK 0x80U
+
 #define RTOS_XPSR_THUMB       0x01000000U
 #define RTOS_PORT_FRAME_WORDS 16U
 
-/* First PSP frame so PendSV can "return" into fn as if from an exception. */
 // cppcheck-suppress-begin funcArgNamesDifferentUnnamed
 void rtos_port_stack_init(rtos_tcb_t *tcb,
                           void (*fn)(void *),
@@ -53,7 +60,7 @@ void rtos_port_stack_init(rtos_tcb_t *tcb,
 
 void rtos_port_pend_switch(void)
 {
-    SCB_ICSR = SCB_ICSR_PENDSVSET; /* request; switch runs in PendSV */
+    SCB_ICSR = SCB_ICSR_PENDSVSET;
 }
 
 void rtos_port_idle(void)
@@ -63,19 +70,16 @@ void rtos_port_idle(void)
 
 uint32_t rtos_port_in_isr(void)
 {
-    /* Non-zero IPSR means handler mode. give_from_isr uses this. */
     return cpu_get_ipsr();
 }
 
+/* Write the SysTick and PendSV priorities to SHPR3. */
 static void exception_priority_init(void)
 {
-    /*
-     * If the switch ran inside SysTick, a device IRQ could preempt it
-     * and mutate the ready queues mid-move. Tick only pends PendSV.
-     */
     SCB_SHPR3 = (RTOS_EXC_PRIO_SYSTICK << 24) | (RTOS_EXC_PRIO_PENDSV << 16);
 }
 
+/* Run SysTick from the core clock, interrupting at RTOS_TICK_HZ. */
 static void systick_init(void)
 {
     STK_CSR = 0U;
@@ -89,16 +93,15 @@ void rtos_port_start(void)
     exception_priority_init();
     systick_init();
     rtos_port_pend_switch();
-    /*
-     * rtos_start() entered a crit and never exits. Arm the tick and first
-     * PendSV first, then unmask so that PendSV can run.
-     */
+    /* rtos_start() entered a crit and never exits. Arm the tick and first
+       PendSV first, then unmask so that PendSV can run. */
     irq_enable();
     for (;;) {
         cpu_wfi();
     }
 }
 
+/* Overrides the weak vector table entry. */
 void isr_systick(void)
 {
     rtos_sched_tick();

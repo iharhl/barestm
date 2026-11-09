@@ -9,12 +9,12 @@ static rtos_tcb_t s_idle_tcb;
 /* 128 B: idle call frames + 64 B saved context + guard/alignment headroom. */
 static uint32_t s_idle_stack[32] ATTR_ALIGNED(8);
 
-/* Task functions must not return. The initial PSP frame's LR points here. */
 void rtos_task_exit(void)
 {
     system_panic();
 }
 
+/* Idle task: runs when nothing else is ready. */
 static void idle_fn(void *arg)
 {
     (void)arg;
@@ -23,6 +23,7 @@ static void idle_fn(void *arg)
     }
 }
 
+/* Paint the stack with RTOS_STACK_FILL. The lowest word is the guard. */
 static void stack_fill(void *stack, uint32_t stack_bytes)
 {
     uint32_t *p = (uint32_t *)stack;
@@ -34,6 +35,9 @@ static void stack_fill(void *stack, uint32_t stack_bytes)
     }
 }
 
+/* Return 1 if the task's pointers, stack size and alignment are valid and
+ * the TCB is unused, else 0.
+ */
 static uint8_t task_config_ok(const rtos_tcb_t *tcb,
                               void (*fn)(void *),
                               const void *stack,
@@ -54,14 +58,15 @@ static uint8_t task_config_ok(const rtos_tcb_t *tcb,
     if ((stack_bytes & 7U) != 0U) {
         return 0U;
     }
-    /* Reuse of an already-initialized TCB (repeated init or a duplicate
-       table entry) would corrupt the ready FIFOs. */
+    /* A TCB listed twice in the table would be queued twice and corrupt
+       the ready FIFOs. */
     if (tcb->state != RTOS_STATE_INACTIVE) {
         return 0U;
     }
     return 1U;
 }
 
+/* Set up the TCB and first stack frame, then queue the task as READY. */
 static void task_init(rtos_tcb_t *tcb,
                       void (*fn)(void *),
                       void *arg,
@@ -125,17 +130,14 @@ void rtos_start(void)
     (void)rtos_crit_enter();
     task_init(&s_idle_tcb, idle_fn, 0, s_idle_stack, sizeof(s_idle_stack),
               RTOS_PRIO_LOWEST);
-    rtos_mark_started();
-    /* No running task yet; PendSV skips the save and just pops the first. */
-    g_rtos_current = 0;
+    /* g_rtos_current is 0 (checked above), so the first PendSV skips the
+     * save and just pops the first task. */
     rtos_port_start();
 }
 
 void rtos_delay(uint32_t ticks)
 {
-    uint32_t key;
-
-    key = rtos_crit_enter();
+    uint32_t key = rtos_crit_enter();
     rtos_require_running_task();
     /* Delay FOREVER: task has no wake path. */
     if (ticks == RTOS_WAIT_FOREVER) {
@@ -151,7 +153,8 @@ void rtos_delay(uint32_t ticks)
         g_rtos_current->delay_ticks = ticks;
     }
     rtos_port_pend_switch();
-    rtos_crit_exit(key);
+    /* Sync to take PendSV before returning to the caller. */
+    rtos_crit_exit_sync(key);
 }
 
 void rtos_yield(void)

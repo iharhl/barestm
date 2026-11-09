@@ -1,0 +1,33 @@
+# rtos_tcb_t field layout (rtos/rtos_task.h). Grey fields exist only with RTOS_WDG_ENABLED.
+# Render: memmap render docs/images/rtos-tcb.yaml -o docs/images/rtos-tcb.svg --strict
+version: 1
+figure: { title: "rtos_tcb_t (28-36 B)" }
+
+memory:
+  regions:
+    - id: tcb
+      name: rtos_tcb_t
+      start: 0x00000000
+      size: 36
+      children:
+        - { id: sp,            name: sp,            size: 4, note: "saved context on the task stack" }
+        - { id: stack_low,     name: stack_low,     size: 4, note: "guard word at the stack base" }
+        - { id: next,          name: next,          size: 4, note: "next TCB in a ready FIFO or wait queue" }
+        - { id: wait_head,     name: wait_head,     size: 4, note: "&sem.wait_head while WAITING, else 0" }
+        - { id: held,          name: held,          size: 4, note: "last locked mutex, older ones via held_next" }
+        - { id: delay_ticks,   name: delay_ticks,   size: 4, note: "ticks left of a delay or timeout" }
+        - { id: wdg_period,    name: wdg_period,    size: 4, color: "#d9d9d9", note: "watchdog reload value" }
+        - { id: wdg_remaining, name: wdg_remaining, size: 4, color: "#d9d9d9", note: "watchdog countdown" }
+        - { id: prio,          name: prio,          size: 1, note: "base priority" }
+        - { id: run_prio,      name: run_prio,      size: 1, note: "prio or a mutex ceiling" }
+        - { id: state,         name: state,         size: 1, note: "READY, RUNNING, DELAYED, ..." }
+        - { id: wait_result,   name: wait_result,   size: 1, note: "1 = give, 0 = timeout" }
+
+view:
+  defaults:
+    labels: { size: true }
+    scale: { mode: linear, min_height: 22 }
+  columns:
+    - { id: tcb_col, root: tcb, width: 130 }
+
+style: { palette: datasheet }

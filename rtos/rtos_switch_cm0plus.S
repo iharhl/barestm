@@ -2,7 +2,7 @@
  * Cortex-M0+ context switch for barestm::rtos_preempt.
  *
  * Kept next to the RTOS rather than in device/arch/: it depends on the kernel's
- * TCB layout (saved PSP at offset 0, see rtos_task.h) and g_rtos_current.
+ * TCB layout and g_rtos_current.
  */
 
 /* Privileged Thread mode, PSP, no FPU state. */

@@ -1,0 +1,20 @@
+@startuml
+' Rendered to rtos-preempt-sequence.svg: plantuml -tsvg docs/images/rtos-preempt-sequence.puml
+skinparam shadowing false
+hide footbox
+
+participant "Background\n(prio 5)" as bg
+participant "Control\n(prio 0)" as ctl
+participant "USART ISR" as isr
+participant "PendSV" as sw
+
+note over bg : RUNNING
+/ note over ctl : WAITING
+isr -> ctl : rtos_sem_give_from_isr
+note over ctl : READY
+isr -> sw : pend: 0 is more urgent than 5
+sw -> bg : save, back to head of prio 5
+note over bg : READY
+sw -> ctl : pop prio 0
+note over ctl : RUNNING
+@enduml
