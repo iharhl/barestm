@@ -15,6 +15,13 @@
 
 set(STACK_MARGIN 256 CACHE STRING
     "Bytes reserved below _estack for MSP")
+if(NOT STACK_MARGIN MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR "STACK_MARGIN must be a positive multiple of 8")
+endif()
+math(EXPR _stack_margin_alignment "${STACK_MARGIN} % 8")
+if(NOT _stack_margin_alignment EQUAL 0)
+    message(FATAL_ERROR "STACK_MARGIN must be a positive multiple of 8")
+endif()
 
 # ------------------------------------------------------------------------------
 # USART1 console and optional UART crash-dump diagnostics

@@ -174,6 +174,7 @@
 #define FLASH_CR_PNB_POS       3U
 #define FLASH_CR_PNB           (0x7FU << FLASH_CR_PNB_POS)
 #define FLASH_CR_STRT          (1U << 16)
+#define FLASH_CR_EOPIE         (1U << 24)
 #define FLASH_CR_LOCK          (1U << 31)
 
 /* ------------------------------------------------------------------ */

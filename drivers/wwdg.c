@@ -22,15 +22,14 @@ int wwdg_start(wwdg_prescaler_t prescaler,
     if ((WWDG_CR & WWDG_CR_WDGA) != 0U) {
         return 0;
     }
-    /* Clear any old EWI before enabling the source. */
-    wwdg_clear_ewi();
     WWDG_CFR = ((uint32_t)prescaler << WWDG_CFR_WDGTB_POS) | window |
                (ewi ? WWDG_CFR_EWI : 0U);
+    WWDG_CR  = WWDG_CR_WDGA | reload;
     if (ewi) {
-        /* Enable watchdog interrupt. */
+        wwdg_clear_ewi();
+        nvic_clear_pending_irq(WWDG_IRQn);
         nvic_enable_irq(WWDG_IRQn);
     }
-    WWDG_CR = WWDG_CR_WDGA | reload;
     return 1;
 }
 

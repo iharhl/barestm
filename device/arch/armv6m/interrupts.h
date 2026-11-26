@@ -41,10 +41,26 @@ static ATTR_INLINE void irq_restore(uint32_t primask)
     cpu_set_primask(primask);
 }
 
+/*
+ * Restore IRQs and call ISB. Interrupt that unmask restores is
+ * taken immediately.
+ */
+static ATTR_INLINE void irq_restore_sync(uint32_t primask)
+{
+    cpu_set_primask(primask);
+    cpu_isb();
+}
+
 /* Arm device IRQ so the NVIC can take it. */
 static ATTR_INLINE void nvic_enable_irq(uint32_t irqn)
 {
     NVIC_ISER[0] = (1U << irqn);
+}
+
+/* Drop a request the NVIC is holding for this device IRQ. */
+static ATTR_INLINE void nvic_clear_pending_irq(uint32_t irqn)
+{
+    NVIC_ICPR[0] = (1U << irqn);
 }
 
 /* Stop the NVIC taking this device IRQ. */
