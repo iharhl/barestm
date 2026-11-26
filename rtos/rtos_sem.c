@@ -24,11 +24,11 @@ static void sem_wake_or_count(rtos_sem_t *sem)
         }
         return;
     }
-    waiter->wait_result = 1U;
+    waiter->wait_result = true;
     rtos_make_ready(waiter);
 }
 
-int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
+bool rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
 {
     if (sem == 0) {
         system_panic();
@@ -38,12 +38,12 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     if (sem->count > 0U) {
         sem->count--;
         rtos_crit_exit(key);
-        return 1;
+        return true;
     }
     if (timeout_ticks == 0U) {
         /* Try-once does not wait, so a held mutex or nested crit is fine. */
         rtos_crit_exit(key);
-        return 0;
+        return false;
     }
     rtos_require_can_block(key);
     g_rtos_current->state       = RTOS_STATE_WAITING;
@@ -53,7 +53,7 @@ int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     /* Sync to take PendSV before reading wait_result. A give or timeout sets
        it while this task is switched out. */
     rtos_crit_exit_sync(key);
-    return (int)g_rtos_current->wait_result;
+    return g_rtos_current->wait_result;
 }
 
 void rtos_sem_give(rtos_sem_t *sem)

@@ -53,18 +53,18 @@ static const struct {
     { "icsr=", CRASH_DUMP_WORD(icsr) },
 };
 
-int crash_dump_uart_report(const volatile crash_dump_t *dump,
-                           uint32_t reset_cause)
+bool crash_dump_uart_report(const volatile crash_dump_t *dump,
+                            uint32_t reset_cause)
 {
     /* Treat the struct as an array of words for indexed access. */
     const volatile uint32_t *words = (const volatile uint32_t *)dump;
 
     if (dump == 0) {
-        return 0;
+        return false;
     }
 
     if (!usart_write_str("CRASH\r\n", CRASH_DUMP_UART_POLL_LIMIT)) {
-        return 0;
+        return false;
     }
 
     for (unsigned i = 0U; i < sizeof(crash_fields) / sizeof(crash_fields[0]);
@@ -74,14 +74,14 @@ int crash_dump_uart_report(const volatile crash_dump_t *dump,
             !usart_write_hex32(words[crash_fields[i].word],
                                CRASH_DUMP_UART_POLL_LIMIT) ||
             !usart_write_str("\r\n", CRASH_DUMP_UART_POLL_LIMIT)) {
-            return 0; /* Abort if any UART transfer times out. */
+            return false; /* Abort if any UART transfer times out. */
         }
     }
 
     if (!usart_write_str("reset=", CRASH_DUMP_UART_POLL_LIMIT) ||
         !usart_write_hex32(reset_cause, CRASH_DUMP_UART_POLL_LIMIT) ||
         !usart_write_str("\r\n", CRASH_DUMP_UART_POLL_LIMIT)) {
-        return 0;
+        return false;
     }
 
     /* Ensure final UART bytes clear the HW transmission buffer. */

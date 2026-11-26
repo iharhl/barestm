@@ -245,12 +245,12 @@ void test_sem_try_give_and_isr_wake(void)
     rtos_sem_init(&sem, 1U);
     start_tasks();
 
-    TEST_ASSERT_EQUAL_INT(1, rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_TRUE(rtos_sem_take(&sem, 0U));
     TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 0U));
     TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
 
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 4U));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 4U));
     TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     TEST_ASSERT_EQUAL_UINT32(4U, tcb_a.delay_ticks);
@@ -262,7 +262,7 @@ void test_sem_try_give_and_isr_wake(void)
     rtos_sem_give_from_isr(&sem);
     host_in_isr = 0U;
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT8(1U, tcb_a.wait_result);
+    TEST_ASSERT_TRUE(tcb_a.wait_result);
     host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
 }
@@ -282,7 +282,7 @@ void test_sem_timeout_unlinks_waiter(void)
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     rtos_sched_tick();
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
+    TEST_ASSERT_FALSE(tcb_a.wait_result);
     TEST_ASSERT_NULL(sem.wait_head);
 }
 
@@ -459,7 +459,7 @@ void test_sem_try_while_holding_mutex_ok(void)
     start_tasks();
 
     rtos_mutex_lock(&mutex);
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 0U));
     TEST_ASSERT_EQUAL_PTR(&tcb_a, mutex.owner);
 }
 
@@ -509,7 +509,7 @@ void test_block_inside_crit_halts(void)
     start_tasks();
 
     (void)rtos_crit_enter();
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 0U));
 }
 
 void test_duplicate_tcb_table_halts(void)
@@ -517,7 +517,7 @@ void test_duplicate_tcb_table_halts(void)
     make_task(&tcb_a, stack_a, 0U);
     make_task(&tcb_a, stack_a, 1U);
     EXPECT_HALT(rtos_init(host_tasks, host_task_count));
-    TEST_ASSERT_EQUAL_UINT8(0U, rtos_initialized());
+    TEST_ASSERT_FALSE(rtos_initialized());
 }
 
 void test_mutex_ceiling_idle_halts(void)
@@ -649,7 +649,7 @@ void test_sem_urgent_waiter_wakes_first(void)
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
 
     /* A blocks forever. Alone on the list -> wait_head == A. */
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
 
@@ -664,7 +664,7 @@ void test_sem_urgent_waiter_wakes_first(void)
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
 
     /* B blocks forever. B is more urgent, so insert puts B ahead of A: B -> A. */
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_b.state);
     TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, tcb_b.next);
@@ -680,9 +680,9 @@ void test_sem_urgent_waiter_wakes_first(void)
      * - wait_head == A.
      */
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_b.state);
-    TEST_ASSERT_EQUAL_UINT8(1U, tcb_b.wait_result);
+    TEST_ASSERT_TRUE(tcb_b.wait_result);
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
+    TEST_ASSERT_FALSE(tcb_a.wait_result);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
 }
 
@@ -703,13 +703,13 @@ void test_sem_same_prio_waiters_fifo(void)
     /* A starts (same prio as B; A was created first, so A runs first).
        Then blocks -> wait_head == A. */
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 8U));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 8U));
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
 
     /* Switch to B. B blocks. Same prio, so B goes after A: A -> B. */
     host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 8U));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 8U));
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
     TEST_ASSERT_EQUAL_PTR(&tcb_b, tcb_a.next);
 
@@ -749,7 +749,7 @@ void test_sem_timeout_unlinks_non_head(void)
 
     /* A blocks on the empty sem with timeout 4.
        A is the only waiter -> wait_head == A. */
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, 4U));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 4U));
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
 
     /* Switch to C. */
@@ -766,7 +766,7 @@ void test_sem_timeout_unlinks_non_head(void)
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
 
     /* B blocks with RTOS_WAIT_FOREVER. B is more urgent, so the list is B -> A. */
-    TEST_ASSERT_EQUAL_INT(0, rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, RTOS_WAIT_FOREVER));
     TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, tcb_b.next);
 
@@ -783,7 +783,7 @@ void test_sem_timeout_unlinks_non_head(void)
      * - list is only B (wait_head == B, next == NULL).
      */
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
+    TEST_ASSERT_FALSE(tcb_a.wait_result);
     TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
     TEST_ASSERT_NULL(tcb_b.next);
 }
@@ -827,7 +827,7 @@ void test_init_rejects_invalid_later_entry(void)
     make_task(&tcb_a, stack_a, 1U);
     make_task(&tcb_b, stack_b, RTOS_PRIO_LOWEST);
     EXPECT_HALT(rtos_init(host_tasks, host_task_count));
-    TEST_ASSERT_EQUAL_UINT8(0U, rtos_initialized());
+    TEST_ASSERT_FALSE(rtos_initialized());
 }
 
 void test_init_rejects_invalid_count_and_isr(void)
@@ -839,7 +839,7 @@ void test_init_rejects_invalid_count_and_isr(void)
     host_in_isr = 1U;
     EXPECT_HALT(rtos_init(host_tasks, host_task_count));
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_INACTIVE, tcb_a.state);
-    TEST_ASSERT_EQUAL_UINT8(0U, rtos_initialized());
+    TEST_ASSERT_FALSE(rtos_initialized());
 }
 
 void test_init_rejects_invalid_task_storage(void)
@@ -865,7 +865,7 @@ void test_init_rejects_invalid_task_storage(void)
     tcb_a.state      = RTOS_STATE_READY;
     EXPECT_HALT(rtos_init(&task, 1U));
     TEST_ASSERT_EQUAL_UINT16(0U, s_ready_bitmap);
-    TEST_ASSERT_EQUAL_UINT8(0U, rtos_initialized());
+    TEST_ASSERT_FALSE(rtos_initialized());
 }
 
 void test_init_accepts_const_table_and_rejects_second_init(void)
@@ -906,10 +906,10 @@ void test_shared_queue_link_survives_repeated_wait_and_wake(void)
         host_switch();
         if ((i & 1U) == 0U) {
             rtos_sched_tick();
-            TEST_ASSERT_EQUAL_UINT8(0U, tcb_a.wait_result);
+            TEST_ASSERT_FALSE(tcb_a.wait_result);
         } else {
             rtos_sem_give(&sem);
-            TEST_ASSERT_EQUAL_UINT8(1U, tcb_a.wait_result);
+            TEST_ASSERT_TRUE(tcb_a.wait_result);
         }
         TEST_ASSERT_NULL(sem.wait_head);
         TEST_ASSERT_NULL(tcb_a.wait_head);
@@ -945,8 +945,8 @@ void test_isr_wake_before_switch_preserves_shared_queues(void)
     host_in_isr = 0U;
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_b.state);
-    TEST_ASSERT_EQUAL_UINT8(1U, tcb_a.wait_result);
-    TEST_ASSERT_EQUAL_UINT8(1U, tcb_b.wait_result);
+    TEST_ASSERT_TRUE(tcb_a.wait_result);
+    TEST_ASSERT_TRUE(tcb_b.wait_result);
     TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
     TEST_ASSERT_NULL(sem.wait_head);
     TEST_ASSERT_NULL(tcb_b.wait_head);

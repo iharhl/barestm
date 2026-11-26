@@ -35,35 +35,35 @@ static void stack_fill(void *stack, uint32_t stack_bytes)
     }
 }
 
-/* Return 1 if the task's pointers, stack size and alignment are valid and
- * the TCB is unused, else 0.
+/* Return true if the task's pointers, stack size and alignment are valid and
+ * the TCB is unused.
  */
-static uint8_t task_config_ok(const rtos_tcb_t *tcb,
-                              void (*fn)(void *),
-                              const void *stack,
-                              uint32_t stack_bytes)
+static bool task_config_ok(const rtos_tcb_t *tcb,
+                           void (*fn)(void *),
+                           const void *stack,
+                           uint32_t stack_bytes)
 {
     /* Invalid pointers. */
     if (tcb == 0 || fn == 0 || stack == 0) {
-        return 0U;
+        return false;
     }
     /* Stack size too small. */
     if (stack_bytes < RTOS_STACK_MIN_SIZE) {
-        return 0U;
+        return false;
     }
     /* AAPCS: PSP frames are 8-byte aligned. */
     if ((((uintptr_t)stack) & 7U) != 0U) {
-        return 0U;
+        return false;
     }
     if ((stack_bytes & 7U) != 0U) {
-        return 0U;
+        return false;
     }
     /* A TCB listed twice in the table would be queued twice and corrupt
        the ready FIFOs. */
     if (tcb->state != RTOS_STATE_INACTIVE) {
-        return 0U;
+        return false;
     }
-    return 1U;
+    return true;
 }
 
 /* Set up the TCB and first stack frame, then queue the task as READY. */
@@ -86,7 +86,7 @@ static void task_init(rtos_tcb_t *tcb,
     tcb->prio        = prio;
     tcb->run_prio    = prio;
     tcb->state       = RTOS_STATE_READY;
-    tcb->wait_result = 0U;
+    tcb->wait_result = false;
 
     stack_fill(stack, stack_bytes);
     rtos_port_stack_init(tcb, fn, arg, stack, stack_bytes);
@@ -95,8 +95,8 @@ static void task_init(rtos_tcb_t *tcb,
 
 void rtos_init(const rtos_task_config_t *tasks, size_t count)
 {
-    if (tasks == 0 || count == 0U || count > UINT8_MAX ||
-        rtos_initialized() != 0U || rtos_port_in_isr() != 0U) {
+    if (tasks == 0 || count == 0U || count > UINT8_MAX || rtos_initialized() ||
+        rtos_port_in_isr() != 0U) {
         system_panic();
     }
     /*
@@ -107,8 +107,8 @@ void rtos_init(const rtos_task_config_t *tasks, size_t count)
     for (size_t i = 0U; i < count; i++) {
         const rtos_task_config_t *task = &tasks[i];
         if (task->prio > RTOS_PRIO_USER_LOWEST ||
-            task_config_ok(task->tcb, task->fn, task->stack,
-                           task->stack_bytes) == 0U) {
+            !task_config_ok(task->tcb, task->fn, task->stack,
+                            task->stack_bytes)) {
             system_panic();
         }
         task_init(task->tcb, task->fn, task->arg, task->stack,
@@ -119,7 +119,7 @@ void rtos_init(const rtos_task_config_t *tasks, size_t count)
 
 void rtos_start(void)
 {
-    if (rtos_initialized() == 0U || g_rtos_current != 0 ||
+    if (!rtos_initialized() || g_rtos_current != 0 ||
         rtos_port_in_isr() != 0U) {
         system_panic();
     }

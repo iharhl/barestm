@@ -80,7 +80,7 @@ void test_flush_failure_is_reported(void)
 
     memset(&dump, 0, sizeof(dump));
     dump.magic          = CRASH_DUMP_MAGIC;
-    usart_host.flush_ok = 0;
+    usart_host.flush_ok = false;
 
     TEST_ASSERT_FALSE(
         crash_dump_uart_report((const volatile crash_dump_t *)&dump, 0U));

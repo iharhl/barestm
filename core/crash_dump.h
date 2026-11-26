@@ -68,6 +68,7 @@
 
 #ifndef __ASSEMBLER__
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -144,7 +145,7 @@ void crash_dump_finish(const uint32_t *frame,
 extern uint64_t crash_dump_stack[CRASH_STACK_SIZE / sizeof(uint64_t)];
 
 /* A committed crash record is present. */
-int crash_dump_present(void);
+bool crash_dump_present(void);
 
 /*
  * Invalidate the dump so a subsequent reset does not report it again.
@@ -156,10 +157,10 @@ void crash_dump_clear(void);
 /*
  * Transmit one complete record, plus the reset cause, on the console the
  * image started. Without a running console the first write times out and
- * this returns 0, so the record stays in boot data for the bootloader.
+ * this returns false, so the record stays in boot data for the bootloader.
  */
-int crash_dump_uart_report(const volatile crash_dump_t *dump,
-                           uint32_t reset_cause);
+bool crash_dump_uart_report(const volatile crash_dump_t *dump,
+                            uint32_t reset_cause);
 #endif
 
 #endif /* __ASSEMBLER__ */

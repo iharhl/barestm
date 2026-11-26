@@ -318,22 +318,22 @@ writes wait without limit, so they hang if the console was never started.
 
 ### WWDG early warning
 
-With `ewi = 1`, the driver's own `isr_wwdg` handles the early-warning
+With `ewi = true`, the driver's own `isr_wwdg` handles the early-warning
 interrupt; the application must not define `isr_wwdg`. The handler clears
 the flag, feeds once with `WWDG_EWI_FEED` (17 ticks until reset), then calls
 `wwdg_ewi_cb()`:
 
 ```c
-int wwdg_ewi_cb(void)
+bool wwdg_ewi_cb(void)
 {
     motor_off();  /* put outputs into a safe state */
-    return 0;     /* 0: capture a crash; nonzero: resume */
+    return false; /* false: capture a crash; true: resume */
 }
 ```
 
-The weak default returns 0, so the early warning is captured as a crash
+The weak default returns false, so the early warning is captured as a crash
 (WWDG exception number, `aux` = `WWDG_CRASH_EWI`, with the interrupted PC
-and registers) and the CPU halts until the WWDG resets it. Return nonzero to
+and registers) and the CPU halts until the WWDG resets it. Return true to
 resume; the application must then keep feeding inside the window, and the
 window must be at least `WWDG_EWI_FEED`, or its next regular feed lands too
 early and resets.

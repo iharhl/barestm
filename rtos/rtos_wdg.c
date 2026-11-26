@@ -4,10 +4,10 @@
 #include "rtos_internal.h"
 #include "system.h"
 
-/* Nonzero for an initialized user task. Only rtos_init leaves a TCB
+/* True for an initialized user task. Only rtos_init leaves a TCB
  * non-INACTIVE, and the idle TCB is private to rtos_task.c.
  */
-static uint32_t wdg_tcb_valid(const rtos_tcb_t *tcb)
+static bool wdg_tcb_valid(const rtos_tcb_t *tcb)
 {
     return tcb != 0 && tcb->state != RTOS_STATE_INACTIVE;
 }
@@ -16,7 +16,7 @@ void rtos_wdg_start(rtos_tcb_t *tcb, uint32_t ticks)
 {
     uint32_t key = rtos_crit_enter();
 
-    if (wdg_tcb_valid(tcb) == 0U || ticks == 0U) {
+    if (!wdg_tcb_valid(tcb) || ticks == 0U) {
         system_panic();
     }
     tcb->wdg_period    = ticks;
@@ -37,7 +37,7 @@ void rtos_wdg_stop(rtos_tcb_t *tcb)
 {
     uint32_t key = rtos_crit_enter();
 
-    if (wdg_tcb_valid(tcb) == 0U) {
+    if (!wdg_tcb_valid(tcb)) {
         system_panic();
     }
     tcb->wdg_period    = 0U;

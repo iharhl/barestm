@@ -224,13 +224,12 @@ static void test_iwdg_feed_preserves_configuration(void)
 
 static void test_wwdg_invalid_input_writes_nothing(void)
 {
-    TEST_ASSERT_FALSE(wwdg_start((wwdg_prescaler_t)-1, 127U, 96U, 0));
-    TEST_ASSERT_FALSE(wwdg_start((wwdg_prescaler_t)8U, 127U, 96U, 0));
-    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 63U, 96U, 0));
-    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 128U, 96U, 0));
-    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 127U, 63U, 0));
-    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 127U, 128U, 0));
-    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 127U, 96U, 2));
+    TEST_ASSERT_FALSE(wwdg_start((wwdg_prescaler_t)-1, 127U, 96U, false));
+    TEST_ASSERT_FALSE(wwdg_start((wwdg_prescaler_t)8U, 127U, 96U, false));
+    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 63U, 96U, false));
+    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 128U, 96U, false));
+    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 127U, 63U, false));
+    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_8, 127U, 128U, false));
     TEST_ASSERT_EQUAL_HEX32(0U, fake_apb1);
     TEST_ASSERT_EQUAL_HEX32(0U, fake_cr);
     TEST_ASSERT_EQUAL_HEX32(0U, fake_cfr);
@@ -242,7 +241,7 @@ static void test_wwdg_c0_prescalers_and_ewi(void)
         setUp();
         fake_apb1    = 1U << 17; /* preserve another peripheral gate */
         fake_wwdg_sr = 1U;
-        TEST_ASSERT_TRUE(wwdg_start((wwdg_prescaler_t)p, 127U, 96U, 1));
+        TEST_ASSERT_TRUE(wwdg_start((wwdg_prescaler_t)p, 127U, 96U, true));
         TEST_ASSERT_EQUAL_HEX32((1U << 17) | 0x800U, fake_apb1);
         TEST_ASSERT_EQUAL_HEX32((p << 11) | 0x200U | 96U, fake_cfr);
         TEST_ASSERT_EQUAL_HEX32(0xFFU, fake_cr);
@@ -255,7 +254,7 @@ static void test_wwdg_c0_prescalers_and_ewi(void)
 
 static void test_wwdg_ewi_not_taken_on_activation(void)
 {
-    TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_8, 0x7FU, 0x60U, 1));
+    TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_8, 0x7FU, 0x60U, true));
     TEST_ASSERT_TRUE(wwdg_activated);
     TEST_ASSERT_FALSE(wwdg_ewi_pending());
     TEST_ASSERT_EQUAL_HEX32(0U, nvic_pending);
@@ -265,12 +264,12 @@ static void test_wwdg_ewi_not_taken_on_activation(void)
 
 static void test_wwdg_start_without_ewi_and_range_endpoints(void)
 {
-    TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_1, 0x40U, 0x40U, 0));
+    TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_1, 0x40U, 0x40U, false));
     TEST_ASSERT_EQUAL_HEX32(0x40U, fake_cfr);
     TEST_ASSERT_EQUAL_HEX32(0xC0U, fake_cr);
     TEST_ASSERT_EQUAL_HEX32(0U, nvic_enabled);
     setUp();
-    TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_128, 0x7FU, 0x7FU, 0));
+    TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_128, 0x7FU, 0x7FU, false));
     TEST_ASSERT_EQUAL_HEX32(0x387FU, fake_cfr);
 }
 
@@ -279,7 +278,7 @@ static void test_wwdg_rejects_reconfiguration_while_running(void)
     fake_cr      = 0xF0U;
     fake_cfr     = 0x1234U;
     fake_wwdg_sr = 1U;
-    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_1, 0x7FU, 0x60U, 0));
+    TEST_ASSERT_FALSE(wwdg_start(WWDG_DIV_1, 0x7FU, 0x60U, false));
     TEST_ASSERT_EQUAL_HEX32(0xF0U, fake_cr);
     TEST_ASSERT_EQUAL_HEX32(0x1234U, fake_cfr);
     TEST_ASSERT_EQUAL_HEX32(1U, fake_wwdg_sr);
@@ -313,19 +312,19 @@ static void test_debug_freeze_preserves_other_peripherals(void)
 {
     fake_dbg  = 2U;
     fake_apb1 = 1U << 17;
-    iwdg_debug_freeze(1);
-    wwdg_debug_freeze(1);
+    iwdg_debug_freeze(true);
+    wwdg_debug_freeze(true);
     TEST_ASSERT_EQUAL_HEX32(0x1802U, fake_dbg);
     TEST_ASSERT_EQUAL_HEX32((1U << 17) | (1U << 27), fake_apb1);
-    iwdg_debug_freeze(0);
+    iwdg_debug_freeze(false);
     TEST_ASSERT_EQUAL_HEX32(0x802U, fake_dbg);
-    wwdg_debug_freeze(0);
+    wwdg_debug_freeze(false);
     TEST_ASSERT_EQUAL_HEX32(2U, fake_dbg);
 }
 
 static void test_wwdg_default_ewi_cb_requests_capture(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, wwdg_ewi_cb());
+    TEST_ASSERT_FALSE(wwdg_ewi_cb());
 }
 
 static void test_wwdg_ewi_service_clears_feeds_and_requests_capture(void)

@@ -5,22 +5,21 @@
 #include "interrupts.h"
 #include "rcc.h"
 
-int wwdg_start(wwdg_prescaler_t prescaler,
-               uint32_t reload,
-               uint32_t window,
-               int ewi)
+bool wwdg_start(wwdg_prescaler_t prescaler,
+                uint32_t reload,
+                uint32_t window,
+                bool ewi)
 {
     if ((uint32_t)prescaler > (WWDG_CFR_WDGTB_MASK >> WWDG_CFR_WDGTB_POS) ||
         reload < WWDG_COUNTER_MIN || reload > WWDG_COUNTER_MAX ||
-        window < WWDG_COUNTER_MIN || window > WWDG_COUNTER_MAX ||
-        (ewi != 0 && ewi != 1)) {
-        return 0;
+        window < WWDG_COUNTER_MIN || window > WWDG_COUNTER_MAX) {
+        return false;
     }
 
     rcc_enable_wwdg_clock();
     /* Verify watchdog enabled by checking the WDGA bit. */
     if ((WWDG_CR & WWDG_CR_WDGA) != 0U) {
-        return 0;
+        return false;
     }
     WWDG_CFR = ((uint32_t)prescaler << WWDG_CFR_WDGTB_POS) | window |
                (ewi ? WWDG_CFR_EWI : 0U);
@@ -30,19 +29,19 @@ int wwdg_start(wwdg_prescaler_t prescaler,
         nvic_clear_pending_irq(WWDG_IRQn);
         nvic_enable_irq(WWDG_IRQn);
     }
-    return 1;
+    return true;
 }
 
-int wwdg_feed(uint32_t reload)
+bool wwdg_feed(uint32_t reload)
 {
     if (reload < WWDG_COUNTER_MIN || reload > WWDG_COUNTER_MAX) {
-        return 0;
+        return false;
     }
     WWDG_CR = WWDG_CR_WDGA | reload;
-    return 1;
+    return true;
 }
 
-int wwdg_ewi_pending(void)
+bool wwdg_ewi_pending(void)
 {
     return (WWDG_SR & WWDG_SR_EWIF) != 0U;
 }
@@ -56,7 +55,7 @@ void wwdg_clear_ewi(void)
     (void)WWDG_SR;
 }
 
-void wwdg_debug_freeze(int freeze)
+void wwdg_debug_freeze(bool freeze)
 {
     rcc_enable_debug_clock();
     if (freeze) {
@@ -66,9 +65,9 @@ void wwdg_debug_freeze(int freeze)
     }
 }
 
-ATTR_WEAK int wwdg_ewi_cb(void)
+ATTR_WEAK bool wwdg_ewi_cb(void)
 {
-    return 0; /* Treat the early warning as a crash. */
+    return false; /* Treat the early warning as a crash. */
 }
 
 uint32_t wwdg_ewi_service(void)

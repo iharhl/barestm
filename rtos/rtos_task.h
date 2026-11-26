@@ -9,6 +9,7 @@
  * Link barestm::rtos_preempt. Do not link barestm::malloc in the same image.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -47,7 +48,7 @@ typedef struct rtos_tcb {
     uint8_t prio;     /* base; 0 = most urgent, 14 = lowest user */
     uint8_t run_prio; /* runtime prio (can be higher due to mutex ceiling) */
     uint8_t state;
-    uint8_t wait_result; /* 1 = woken by give, 0 = timeout */
+    bool wait_result; /* true = woken by give, false = timeout */
 } rtos_tcb_t;
 
 _Static_assert(offsetof(rtos_tcb_t, sp) == 0,

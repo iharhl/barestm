@@ -3,19 +3,21 @@
 #include "verify.h"
 #include "log.h"
 
-static int fw_handler_address_valid(uint32_t handler,
-                                    uint32_t code_base,
-                                    uint32_t image_end)
+#include <stdbool.h>
+
+static bool fw_handler_address_valid(uint32_t handler,
+                                     uint32_t code_base,
+                                     uint32_t image_end)
 {
     /* The handler must be Thumb code (bit 0 set). */
     if ((handler & 0x01U) == 0U) {
-        return 0;
+        return false;
     }
 
     /* The handler's target must lie inside the firmware image. */
     const uint32_t target = handler & ~0x01U;
     if (target < code_base || target >= image_end) {
-        return 0;
+        return false;
     }
 
     /* A Thumb handler must have a complete 16-bit instruction in the image. */

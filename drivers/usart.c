@@ -14,22 +14,22 @@
 #define USART_HEX_NIBBLE_BITS       4U
 #define USART_HEX_HIGH_NIBBLE_SHIFT 28U
 
-static int usart_wait_for(uint32_t flag, uint32_t poll_limit)
+static bool usart_wait_for(uint32_t flag, uint32_t poll_limit)
 {
     for (;;) {
         if ((USART1_ISR & flag) != 0U) {
-            return 1;
+            return true;
         }
         if (poll_limit != 0U && --poll_limit == 0U) {
-            return 0;
+            return false;
         }
     }
 }
 
-int usart_enable(uint32_t brr)
+bool usart_enable(uint32_t brr)
 {
     if (brr == 0U || brr > USART_BRR_MAX) {
-        return 0;
+        return false;
     }
 
     rcc_enable_usart1_clock();
@@ -55,13 +55,13 @@ int usart_enable(uint32_t brr)
     USART1_CR1 = USART_CR1_FIFOEN;
     USART1_CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE | USART_CR1_FIFOEN;
 
-    return 1;
+    return true;
 }
 
-int usart_console_init(uint32_t brr)
+bool usart_console_init(uint32_t brr)
 {
     if (brr == 0U || brr > USART_BRR_MAX) {
-        return 0;
+        return false;
     }
 
     rcc_enable_gpioa_clock();
@@ -100,27 +100,27 @@ void usart_console_deinit(void)
     rcc_disable_usart1_clock();
 }
 
-int usart_write_byte(uint8_t byte, uint32_t poll_limit)
+bool usart_write_byte(uint8_t byte, uint32_t poll_limit)
 {
     if (!usart_wait_for(USART_ISR_TXE, poll_limit)) {
-        return 0;
+        return false;
     }
 
     USART1_TDR = byte;
-    return 1;
+    return true;
 }
 
-int usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit)
+bool usart_write(const uint8_t *data, size_t byte_count, uint32_t poll_limit)
 {
     size_t i;
 
     for (i = 0U; i < byte_count; i++) {
         if (!usart_write_byte(data[i], poll_limit)) {
-            return 0;
+            return false;
         }
     }
 
-    return 1;
+    return true;
 }
 
 usart_rx_status_t usart_read_byte(uint8_t *byte)
@@ -149,52 +149,52 @@ usart_rx_status_t usart_read_byte(uint8_t *byte)
     return USART_RX_DATA;
 }
 
-int usart_write_str(const char *text, uint32_t poll_limit)
+bool usart_write_str(const char *text, uint32_t poll_limit)
 {
     /* ~(size_t)0 == SIZE_MAX */
     return usart_write_strn(text, ~(size_t)0, poll_limit);
 }
 
-int usart_write_strn(const char *text, size_t max_len, uint32_t poll_limit)
+bool usart_write_strn(const char *text, size_t max_len, uint32_t poll_limit)
 {
     size_t i;
 
     if (text == 0) {
-        return 0;
+        return false;
     }
 
     for (i = 0U; i < max_len && text[i] != '\0'; i++) {
         if (!usart_write_byte((uint8_t)text[i], poll_limit)) {
-            return 0;
+            return false;
         }
     }
 
-    return 1;
+    return true;
 }
 
-int usart_write_hex32(uint32_t value, uint32_t poll_limit)
+bool usart_write_hex32(uint32_t value, uint32_t poll_limit)
 {
     static const char hex[] = "0123456789ABCDEF";
     unsigned shift;
 
     if (!usart_write_str("0x", poll_limit)) {
-        return 0;
+        return false;
     }
 
     for (shift = USART_HEX_HIGH_NIBBLE_SHIFT;; shift -= USART_HEX_NIBBLE_BITS) {
         if (!usart_write_byte((uint8_t)hex[(value >> shift) & 0x0FU],
                               poll_limit)) {
-            return 0;
+            return false;
         }
         if (shift == 0U) {
             break;
         }
     }
 
-    return 1;
+    return true;
 }
 
-int usart_flush(uint32_t poll_limit)
+bool usart_flush(uint32_t poll_limit)
 {
     return usart_wait_for(USART_ISR_TC, poll_limit);
 }

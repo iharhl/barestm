@@ -1,6 +1,7 @@
 #ifndef IAP_HOST_H
 #define IAP_HOST_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -19,8 +20,8 @@ typedef struct {
     int erase_calls;
     int program_calls;
     int erase_calls_at_ack;
-    int unlock_ok;
-    int erase_ok;
+    bool unlock_ok;
+    bool erase_ok;
     int program_ok;
     int fail_program_after;
     /* Chattering RX line before the erase ACK. */

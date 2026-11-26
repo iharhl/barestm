@@ -10,6 +10,7 @@
  * Do not delay, yield, or wait inside rtos_crit_enter.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "rtos_task.h"
@@ -25,9 +26,9 @@ void rtos_sem_init(rtos_sem_t *sem, uint32_t initial);
 /* Take one count, waiting up to timeout_ticks. Timeout of 0
  * tries once; RTOS_WAIT_FOREVER waits without a countdown.
  *
- * Returns 1 if taken, 0 on timeout or a failed try.
+ * Returns true if taken, false on timeout or a failed try.
  */
-int rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks);
+bool rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks);
 
 /* Wake the first waiter (if any), else add one count. */
 void rtos_sem_give(rtos_sem_t *sem);

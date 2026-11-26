@@ -1,6 +1,7 @@
 #ifndef IWDG_H
 #define IWDG_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef enum {
@@ -35,14 +36,14 @@ typedef enum {
  * Example: IWDG_DIV_32, reload 0xFFF with a 32 kHz LSI -> 1 ms tick,
  *   feed within 4096 ms. LSI is imprecise, so leave margin.
  *
- * Returns 1 on success, 0 for invalid input or if register updates time out.
+ * Returns true on success, false for invalid input or if register updates time out.
  */
-int iwdg_start(iwdg_prescaler_t prescaler, uint32_t reload);
+bool iwdg_start(iwdg_prescaler_t prescaler, uint32_t reload);
 
 /* Reload the running watchdog counter using the configured reload value. */
 void iwdg_feed(void);
 
-/* Set watchdog behavior on debugger halt: nonzero pauses, zero keeps running. */
-void iwdg_debug_freeze(int freeze);
+/* Set watchdog behavior on debugger halt: true pauses, false keeps running. */
+void iwdg_debug_freeze(bool freeze);
 
 #endif /* IWDG_H */

@@ -106,12 +106,12 @@ static rtos_tcb_t *ready_pop(uint8_t prio)
     return tcb;
 }
 
-/* Returns 1 if tcb is strictly more urgent than the current task, else 0. */
-static inline uint8_t preempts_current(const rtos_tcb_t *tcb)
+/* True if tcb is strictly more urgent than the current task. */
+static inline bool preempts_current(const rtos_tcb_t *tcb)
 {
     /* g_rtos_current is never 0: callers wake a waiting or delayed task, and
      * none exists before the first switch sets current. */
-    return (tcb->run_prio < g_rtos_current->run_prio) ? 1U : 0U;
+    return tcb->run_prio < g_rtos_current->run_prio;
 }
 
 /* Mark tcb READY, clear its timeout, and append it to its FIFO. */
@@ -126,7 +126,7 @@ void rtos_make_ready(rtos_tcb_t *tcb)
 {
     ready_wake(tcb);
     /* Preempt only if strictly more urgent. Same run_prio stays FIFO. */
-    if (preempts_current(tcb) != 0U) {
+    if (preempts_current(tcb)) {
         rtos_port_pend_switch();
     }
 }
@@ -242,10 +242,10 @@ void rtos_sched_tick(void)
         }
         if (tcb->state == RTOS_STATE_WAITING) {
             wait_unlink(tcb);
-            tcb->wait_result = 0U; /* timeout */
+            tcb->wait_result = false; /* timeout */
         }
         ready_wake(tcb);
-        if (preempts_current(tcb) != 0U) {
+        if (preempts_current(tcb)) {
             need_switch = 1U;
         }
     }
@@ -277,7 +277,7 @@ void rtos_sched_init(const rtos_task_config_t *tasks, uint8_t count)
     s_task_count = count;
 }
 
-uint8_t rtos_initialized(void)
+bool rtos_initialized(void)
 {
     return s_tasks != 0;
 }
