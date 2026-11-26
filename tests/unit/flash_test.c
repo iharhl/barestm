@@ -12,8 +12,9 @@
  *   - KEY1 then KEY2 written to KEYR clears CR.LOCK
  *   - CR.STRT with CR.PER erases page CR.PNB, then clears STRT
  *   - SR bits written as 1 are cleared (write-1-to-clear)
- * The second word of a doubleword sets SR.EOP. fake_sr_inject is OR'd into
- * SR whenever an erase or program completes.
+ * The second word of a doubleword sets SR.EOP, but only while CR.EOPIE is
+ * set, as on the C0. fake_sr_inject is OR'd into SR whenever an erase or
+ * program completes.
  */
 
 #include "device.h"
@@ -74,7 +75,10 @@ static void fake_write_word(uint32_t addr, uint32_t word)
     TEST_ASSERT_TRUE((fake_cr & FLASH_CR_PG) != 0U);
     memcpy(&fake_flash[addr - FLASH_BASE], &word, sizeof word);
     if ((addr % FLASH_PROGRAM_SIZE) != 0U) {
-        fake_sr_hw |= FLASH_SR_EOP | fake_sr_inject;
+        fake_sr_hw |= fake_sr_inject;
+        if ((fake_cr & FLASH_CR_EOPIE) != 0U) {
+            fake_sr_hw |= FLASH_SR_EOP;
+        }
     }
 }
 
@@ -137,6 +141,20 @@ void test_program_writes_flash_base(void)
     for (uint32_t i = 0U; i < FLASH_PROGRAM_SIZE; i++) {
         TEST_ASSERT_EQUAL_UINT8(pattern[i], fake_flash[i]);
     }
+}
+
+void test_program_drops_pg_and_eopie(void)
+{
+    const uint8_t buf[FLASH_PROGRAM_SIZE] = { 0 };
+
+    TEST_ASSERT_TRUE(flash_unlock());
+    TEST_ASSERT_TRUE(flash_erase_page(0U));
+    TEST_ASSERT_TRUE(flash_program(FLASH_BASE, buf));
+    TEST_ASSERT_EQUAL_UINT32(0U, fake_cr & (FLASH_CR_PG | FLASH_CR_EOPIE));
+
+    fake_sr_inject = FLASH_SR_PROGERR;
+    TEST_ASSERT_FALSE(flash_program(FLASH_BASE + FLASH_PROGRAM_SIZE, buf));
+    TEST_ASSERT_EQUAL_UINT32(0U, fake_cr & (FLASH_CR_PG | FLASH_CR_EOPIE));
 }
 
 void test_program_unaligned_rejected(void)
@@ -224,6 +242,7 @@ int main(void)
     RUN_TEST(test_erase_page_zero_clears_bootloader_page);
     RUN_TEST(test_erase_page_past_array_rejected);
     RUN_TEST(test_program_writes_flash_base);
+    RUN_TEST(test_program_drops_pg_and_eopie);
     RUN_TEST(test_program_unaligned_rejected);
     RUN_TEST(test_program_past_flash_end_rejected);
     RUN_TEST(test_program_while_locked_rejected);

@@ -25,7 +25,7 @@ Currently supports **STM32C011F6** (Cortex-M0+, 32 KB flash, 6 KB SRAM).
 | [Examples](examples/README.md) | Runnable consumer projects and expected hardware results |
 | [Consuming the package](docs/consume.md) | Toolchains, dependency setup, targets, and configuration options |
 | [Boot and crash handling](docs/boot.md) | Boot sequence, boot data, and crash capture |
-| [Memory usage](docs/memory-usage.md) | Flash and SRAM of every image and build option |
+| [Footprint and performance](docs/footprint-and-performance.md) | Flash, SRAM, and RTOS timing of every image and build option |
 | [Allocator](docs/malloc.md) / [RTOS](docs/rtos.md) ([design](docs/rtos-design.md)) | APIs and design |
 | [UART IAP](docs/iap.md) | Update protocol, version policy, and recovery |
 | [Host tools](tools/README.md) | Packaging, updater commands, and test contracts |

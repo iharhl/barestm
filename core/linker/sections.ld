@@ -65,11 +65,11 @@ SECTIONS
         _sheap = .;
     } > RAM
 
-    /* Bytes below _estack reserved for MSP. Passed as --defsym=_stack_margin
+    /* MSP reserve [_eheap, _estack). Passed as --defsym=_stack_margin
        (STACK_MARGIN). The malloc heap is [_sheap, _eheap). */
     _eheap = _estack - _stack_margin;
     ASSERT(_sheap <= _eheap,
-           "static RAM leaves no room for the handler stack")
+           "SRAM overlaps the MSP reserve (_stack_margin)")
 
     /* Remove metadata that isn't needed on the target. */
     /DISCARD/ :

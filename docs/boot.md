@@ -20,7 +20,7 @@ If verification fails, the bootloader halts, or with IAP waits for a new image.
 
 The base bootloader only verifies and jumps. IAP, logging and UART crash
 reports are [build options](consume.md#cache-options), each with a
-[flash cost](memory-usage.md#bootloader).
+[flash cost](footprint-and-performance.md#bootloader).
 
 ## Boot data
 
@@ -51,8 +51,9 @@ a debugger.
 | `isr_hardfault`, `isr_nmi` | 3, 2 (exception number) | 0 | yes |
 | Checked ISR (`EXC_CHECKED_ISR`) when its service returns nonzero, e.g. `isr_wwdg` | Exception number from IPSR (16 + IRQn) | Service's reason, e.g. `WWDG_CRASH_EWI` | yes |
 | `isr_default` (unhandled exception or IRQ) | Exception number from IPSR (16 + IRQn) | 0 | no |
-| `system_panic()` | `CRASH_FAULT_PANIC` | Caller address | no |
+| `system_panic()` | `CRASH_FAULT_PANIC` | Caller address; if the panic call is its function's last instruction, this is the next function's first instruction, so look up `aux - 2` | no |
 | `crash_dump_capture(type, aux)` (software-detected failure) | Caller's choice, e.g. `CRASH_FAULT_RTOS_WDG` | Caller's choice, e.g. RTOS task | no |
 
 `fault_type` values below `CRASH_FAULT_SW_BASE` (0x200) are exception
-numbers; software codes start there.
+numbers; software codes start there: `CRASH_FAULT_RTOS_WDG` (0x200, aux =
+task TCB) and `CRASH_FAULT_PANIC` (0x201, aux = caller address).

@@ -14,6 +14,11 @@
 /* This driver is the C0 family implementation of the granule contract. */
 _Static_assert(FLASH_PROGRAM_SIZE == 8U, "C0 flash programs 64-bit words");
 
+/* PG enables programming while EOPIE is set only because the C0 raises
+   SR.EOP only while EOPIE is set. The program checks EOP to confirm the
+   write finished. */
+#define FLASH_CR_PROGRAM (FLASH_CR_PG | FLASH_CR_EOPIE)
+
 /* Software hang guard for flash wait. */
 #define FLASH_WAIT_SPINS 1000000U
 
@@ -111,23 +116,23 @@ int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
     }
 
     /* RM0490 Rev6 p.63: steps 4-5. */
-    FLASH_CR |= FLASH_CR_PG;
+    FLASH_CR |= FLASH_CR_PROGRAM;
     FLASH_WRITE_WORD(addr, lo);
     FLASH_WRITE_WORD(addr + sizeof(uint32_t), hi);
 
     /* RM0490 Rev6 p.63: steps 6-8. */
     if (!flash_wait()) {
-        FLASH_CR &= ~FLASH_CR_PG;
+        FLASH_CR &= ~FLASH_CR_PROGRAM;
         return 0;
     }
     if ((FLASH_SR & FLASH_SR_EOP) == 0U) {
-        FLASH_CR &= ~FLASH_CR_PG;
+        FLASH_CR &= ~FLASH_CR_PROGRAM;
         return 0;
     }
     flash_clear_errors();
 
     /* RM0490 Rev6 p.63: step 9. */
-    FLASH_CR &= ~FLASH_CR_PG;
+    FLASH_CR &= ~FLASH_CR_PROGRAM;
 
     return 1;
 }

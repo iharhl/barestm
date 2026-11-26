@@ -4,10 +4,10 @@
 /*
  * Nest-safe kernel lock.
  *
- * Enter/exit are thin wrappers around irq_save/irq_restore
- * so the kernel keeps its own lock API. rtos_crit_exit_sync is the only
- * kernel-specific extra - it restores PRIMASK with an ISB so a pended
- * PendSV runs before the blocking call returns (delay, yield, sem take).
+ * Thin wrappers around irq_save/irq_restore/irq_restore_sync so the kernel
+ * keeps its own lock API. rtos_crit_exit_sync restores PRIMASK with an ISB
+ * so a pended PendSV runs before the blocking call returns (delay, yield,
+ * sem take).
  *
  * Do not delay, yield, or wait on a semaphore while holding the lock.
  */
@@ -35,8 +35,7 @@ static ATTR_INLINE void rtos_crit_exit(uint32_t primask)
  */
 static ATTR_INLINE void rtos_crit_exit_sync(uint32_t primask)
 {
-    cpu_set_primask(primask);
-    cpu_isb();
+    irq_restore_sync(primask);
 }
 
 #endif /* RTOS_CRIT_H */

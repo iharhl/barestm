@@ -251,7 +251,7 @@ in your preset. Set package cache options before FetchContent / `add_subdirector
 | `CONSOLE_BAUD_RATE` | 115200 | USART1 console baud rate (crash dump, `log_usart`, IAP); BRR is precomputed from `SYSTEM_CORE_CLOCK_HZ` |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS. Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `CRASH_DUMP_UART_POLL_LIMIT` | 100000 | Per-wait UART poll budget for crash-dump output |
-| `STACK_MARGIN` | 256 | Bytes below `_estack` reserved for MSP; the heap ends there (`_eheap`, [malloc.md](malloc.md)) |
+| `STACK_MARGIN` | 256 | MSP reserve `[_eheap, _estack)`, a positive multiple of 8; the heap ends there ([malloc.md](malloc.md)) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `RTOS_WDG_ENABLED` | OFF | Optional per-task software watchdog |
 | `BL_IAP_ENABLED` | OFF | UART firmware update |
@@ -280,8 +280,10 @@ extra target.
 | | `cpu_get/set_primask`, `cpu_get/set_control`, `cpu_get_ipsr` | Interrupt mask, stack/privilege mode, active exception |
 | | `cpu_get/set_msp`, `cpu_get/set_psp` | Main and process stack pointers |
 | [`interrupts.h`](../device/arch/armv6m/interrupts.h) | `irq_save`, `irq_restore` | Nest-safe critical sections (PRIMASK) |
+| | `irq_restore_sync` | `irq_restore` plus ISB: an interrupt it unmasks is taken before the next instruction |
 | | `irq_disable`, `irq_enable` | Explicit global mask/unmask |
 | | `nvic_enable_irq`, `nvic_disable_irq` | Gate one device IRQ line (`*_IRQn` from `device.h`) |
+| | `nvic_clear_pending_irq` | Drop a request the NVIC holds for one line, e.g. one raised while setting up its peripheral |
 | [`system.h`](../core/system.h) | `system_halt`, `system_reset` | Deliberate stop with IRQs masked; request a system reset |
 | | `system_panic` | Report a detected bug: capture a crash, then halt |
 | [`crash_dump.h`](../core/crash_dump.h) | `crash_dump_capture(type, aux)` | Report a detected failure with the caller's `CRASH_FAULT_*` and `aux`, then halt |

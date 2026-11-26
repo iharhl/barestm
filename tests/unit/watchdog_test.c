@@ -15,9 +15,35 @@ static uint32_t key_accesses;
 static uint32_t sr_reads_at_feed;
 static uint32_t previous_key[3];
 static uint32_t nvic_enabled;
+static uint32_t nvic_pending;
+static int wwdg_activated;
+static int ewi_enabled_while_pending;
+
+static volatile uint32_t *wwdg_status(void)
+{
+    if (!wwdg_activated && (fake_cr & WWDG_CR_WDGA) != 0U) {
+        wwdg_activated = 1;
+        fake_wwdg_sr |= WWDG_SR_EWIF;
+        if ((fake_cfr & WWDG_CFR_EWI) != 0U) {
+            nvic_pending |= 1U << WWDG_IRQn;
+        }
+    }
+    return &fake_wwdg_sr;
+}
+
+static void fake_nvic_clear_pending_irq(uint32_t irqn)
+{
+    (void)wwdg_status();
+    nvic_pending &= ~(1U << irqn);
+}
 
 static void fake_nvic_enable_irq(uint32_t irqn)
 {
+    (void)wwdg_status();
+    if ((fake_cr & WWDG_CR_WDGA) == 0U || fake_wwdg_sr != 0U ||
+        (nvic_pending & (1U << irqn)) != 0U) {
+        ewi_enabled_while_pending = 1;
+    }
     nvic_enabled |= 1U << irqn;
 }
 
@@ -60,20 +86,21 @@ static volatile uint32_t *iwdg_status(void)
 #undef RCC_APBENR2
 #undef RCC_AHBENR
 #undef RCC_IOPENR
-#define IWDG_KR               (*iwdg_key())
-#define IWDG_PR               fake_pr
-#define IWDG_RLR              fake_rlr
-#define IWDG_SR               (*iwdg_status())
-#define IWDG_WINR             fake_winr
-#define WWDG_CR               fake_cr
-#define WWDG_CFR              fake_cfr
-#define WWDG_SR               fake_wwdg_sr
-#define DBG_APB_FZ1           fake_dbg
-#define RCC_APBENR1           fake_apb1
-#define RCC_APBENR2           fake_apb2
-#define RCC_AHBENR            fake_ahb
-#define RCC_IOPENR            fake_iop
-#define nvic_enable_irq(irqn) fake_nvic_enable_irq(irqn)
+#define IWDG_KR                      (*iwdg_key())
+#define IWDG_PR                      fake_pr
+#define IWDG_RLR                     fake_rlr
+#define IWDG_SR                      (*iwdg_status())
+#define IWDG_WINR                    fake_winr
+#define WWDG_CR                      fake_cr
+#define WWDG_CFR                     fake_cfr
+#define WWDG_SR                      (*wwdg_status())
+#define DBG_APB_FZ1                  fake_dbg
+#define RCC_APBENR1                  fake_apb1
+#define RCC_APBENR2                  fake_apb2
+#define RCC_AHBENR                   fake_ahb
+#define RCC_IOPENR                   fake_iop
+#define nvic_enable_irq(irqn)        fake_nvic_enable_irq(irqn)
+#define nvic_clear_pending_irq(irqn) fake_nvic_clear_pending_irq(irqn)
 
 #include "rcc.c"
 #include "iwdg.c"
@@ -91,6 +118,9 @@ void setUp(void)
     key_accesses                         = 0U;
     sr_reads_at_feed                     = 0U;
     nvic_enabled                         = 0U;
+    nvic_pending                         = 0U;
+    wwdg_activated                       = 0;
+    ewi_enabled_while_pending            = 0;
     for (uint32_t i = 0U; i < 3U; i++) {
         previous_key[i] = 0U;
     }
@@ -218,7 +248,19 @@ static void test_wwdg_c0_prescalers_and_ewi(void)
         TEST_ASSERT_EQUAL_HEX32(0xFFU, fake_cr);
         TEST_ASSERT_EQUAL_HEX32(0U, fake_wwdg_sr);
         TEST_ASSERT_EQUAL_HEX32(1U << WWDG_IRQn, nvic_enabled);
+        TEST_ASSERT_EQUAL_HEX32(0U, nvic_pending);
+        TEST_ASSERT_FALSE(ewi_enabled_while_pending);
     }
+}
+
+static void test_wwdg_ewi_not_taken_on_activation(void)
+{
+    TEST_ASSERT_TRUE(wwdg_start(WWDG_DIV_8, 0x7FU, 0x60U, 1));
+    TEST_ASSERT_TRUE(wwdg_activated);
+    TEST_ASSERT_FALSE(wwdg_ewi_pending());
+    TEST_ASSERT_EQUAL_HEX32(0U, nvic_pending);
+    TEST_ASSERT_EQUAL_HEX32(1U << WWDG_IRQn, nvic_enabled);
+    TEST_ASSERT_FALSE(ewi_enabled_while_pending);
 }
 
 static void test_wwdg_start_without_ewi_and_range_endpoints(void)
@@ -257,7 +299,8 @@ static void test_wwdg_feed_validates_reload_but_does_not_hide_early_calls(void)
 
 static void test_wwdg_acknowledges_without_feeding(void)
 {
-    fake_cr = 0xC0U;
+    fake_cr        = 0xC0U;
+    wwdg_activated = 1; /* running since an earlier start */
     TEST_ASSERT_FALSE(wwdg_ewi_pending());
     fake_wwdg_sr = 1U;
     TEST_ASSERT_TRUE(wwdg_ewi_pending());
@@ -308,6 +351,7 @@ int main(void)
     RUN_TEST(test_iwdg_feed_preserves_configuration);
     RUN_TEST(test_wwdg_invalid_input_writes_nothing);
     RUN_TEST(test_wwdg_c0_prescalers_and_ewi);
+    RUN_TEST(test_wwdg_ewi_not_taken_on_activation);
     RUN_TEST(test_wwdg_start_without_ewi_and_range_endpoints);
     RUN_TEST(test_wwdg_rejects_reconfiguration_while_running);
     RUN_TEST(test_wwdg_feed_validates_reload_but_does_not_hide_early_calls);
