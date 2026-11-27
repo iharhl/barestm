@@ -57,3 +57,8 @@ a debugger.
 `fault_type` values below `CRASH_FAULT_SW_BASE` (0x200) are exception
 numbers; software codes start there: `CRASH_FAULT_RTOS_WDG` (0x200, aux =
 task TCB) and `CRASH_FAULT_PANIC` (0x201, aux = caller address).
+
+`timestamp` (`time=` in the UART report) is what `crash_dump_timestamp_cb()`
+returns: 0 by default. Override it with a clock read in the image's own
+unit, e.g. `rtos_tick_count()`. It runs inside the fault handler, so it must
+not block, call the RTOS or fault.

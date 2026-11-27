@@ -22,6 +22,7 @@ static const struct {
     uint8_t word;
 } crash_fields[] = {
     { "type=", CRASH_DUMP_WORD(fault_type) },
+    { "time=", CRASH_DUMP_WORD(timestamp) },
     { "status=", CRASH_DUMP_WORD(frame_status) },
     { "pc=", CRASH_DUMP_WORD(frame) + 6U },
     { "lr=", CRASH_DUMP_WORD(frame) + 5U },

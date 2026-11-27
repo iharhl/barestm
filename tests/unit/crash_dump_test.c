@@ -12,6 +12,7 @@
  *   - SCB_ICSR stubbed to 0 after including device.h
  *   - system_halt() / system_reset() longjmp out via helpers/halt_trap.h,
  *     so capture stays ATTR_NORETURN as on target
+ *   - helpers/crash_time_host.c overrides the weak crash_dump_timestamp_cb()
  */
 
 #include "layout.h"
@@ -28,6 +29,7 @@ static uint8_t host_sram[SRAM_SIZE] __attribute__((aligned(8)));
 #define SCB_ICSR 0U
 
 #include "cpu.h"
+#include "helpers/crash_time_host.h"
 #include "helpers/halt_trap.h"
 #include "system.h"
 #include "crash_dump.c"
@@ -118,7 +120,7 @@ void test_capture_valid_frame(void)
 
     TEST_ASSERT_TRUE(crash_dump_present());
     TEST_ASSERT_EQUAL_UINT32(CRASH_DUMP_MAGIC, dump->magic);
-    TEST_ASSERT_EQUAL_UINT32(0U, dump->timestamp);
+    TEST_ASSERT_EQUAL_UINT32(CRASH_TIME_HOST_VALUE, dump->timestamp);
     TEST_ASSERT_EQUAL_UINT32(CRASH_FAULT_HARDFAULT, dump->fault_type);
     TEST_ASSERT_EQUAL_UINT32(0xFFFFFFF9U, dump->exc_return);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(uintptr_t)frame, dump->fault_sp);

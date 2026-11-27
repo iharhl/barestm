@@ -107,6 +107,7 @@ barestm_unit_test(iap
 
 # Crash dump capture.
 barestm_unit_test(crash_dump
+    SOURCES  ${HELPERS_DIR}/crash_time_host.c
     INCLUDES ${STUBS_DIR} ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
 )
 

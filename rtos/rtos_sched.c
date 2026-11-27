@@ -16,6 +16,7 @@ static uint16_t s_ready_bitmap;
 
 static const rtos_task_config_t *s_tasks;
 static uint8_t s_task_count;
+static volatile uint32_t s_tick_count;
 
 /* Return most urgent prio set. */
 static uint8_t prio_lowest_set(uint16_t bits)
@@ -209,6 +210,8 @@ void rtos_sched_tick(void)
 
     uint32_t key                   = rtos_crit_enter();
     const rtos_task_config_t *task = s_tasks;
+
+    s_tick_count++;
     for (uint8_t remaining = s_task_count; remaining != 0U;
          remaining--, task++) {
         rtos_tcb_t *tcb = task->tcb;
@@ -275,6 +278,11 @@ void rtos_sched_init(const rtos_task_config_t *tasks, uint8_t count)
 {
     s_tasks      = tasks;
     s_task_count = count;
+}
+
+uint32_t rtos_tick_count(void)
+{
+    return s_tick_count;
 }
 
 bool rtos_initialized(void)

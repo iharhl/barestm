@@ -76,7 +76,7 @@
 
 typedef struct {
     uint32_t magic;        /* validity/commit marker            */
-    uint32_t timestamp;    /* 0 until a time source exists      */
+    uint32_t timestamp;    /* time of crash                     */
     uint32_t fault_type;   /* CRASH_FAULT_*                     */
     uint32_t exc_return;   /* EXC_RETURN                        */
     uint32_t fault_sp;     /* stacked frame base                */
@@ -143,6 +143,14 @@ void crash_dump_finish(const uint32_t *frame,
 
 /* Internal: the stack crash_dump_save() switches to. */
 extern uint64_t crash_dump_stack[CRASH_STACK_SIZE / sizeof(uint64_t)];
+
+/*
+ * Time for the record's timestamp. The weak default returns 0.
+ * Override it with a clock read, e.g. rtos_tick_count().
+ * Runs inside the fault handler, so it must only read - blocking,
+ * RTOS calls, anything that can panic or fault is not allowed.
+ */
+uint32_t crash_dump_timestamp_cb(void);
 
 /* A committed crash record is present. */
 bool crash_dump_present(void);

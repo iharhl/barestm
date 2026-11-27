@@ -83,4 +83,8 @@ void rtos_delay(uint32_t ticks);
  */
 void rtos_yield(void);
 
+/* Ticks since rtos_start, wrapping at 2^32.
+ */
+uint32_t rtos_tick_count(void);
+
 #endif /* RTOS_TASK_H */

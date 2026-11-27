@@ -65,6 +65,7 @@ static void host_sched_reset(void)
     s_ready_bitmap = 0U;
     s_tasks        = 0;
     s_task_count   = 0U;
+    s_tick_count   = 0U;
     for (uint8_t i = 0U; i < RTOS_PRIO_COUNT; i++) {
         s_ready_tail[i] = 0;
     }
@@ -234,6 +235,21 @@ void test_delay_list_wakes_after_ticks(void)
     TEST_ASSERT_EQUAL_PTR(&tcb_a, host_ready_head(0U));
     host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+}
+
+void test_tick_count_counts_every_tick_and_wraps(void)
+{
+    make_task(&tcb_a, stack_a, 0U);
+    start_tasks();
+
+    TEST_ASSERT_EQUAL_UINT32(0U, rtos_tick_count());
+    rtos_sched_tick();
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(2U, rtos_tick_count());
+
+    s_tick_count = UINT32_MAX;
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(0U, rtos_tick_count());
 }
 
 void test_sem_try_give_and_isr_wake(void)
@@ -1357,6 +1373,7 @@ int main(void)
     RUN_TEST(test_ready_bitmap_highest_runs_first);
     RUN_TEST(test_same_prio_fifo_yield);
     RUN_TEST(test_delay_list_wakes_after_ticks);
+    RUN_TEST(test_tick_count_counts_every_tick_and_wraps);
     RUN_TEST(test_sem_try_give_and_isr_wake);
     RUN_TEST(test_sem_timeout_unlinks_waiter);
     RUN_TEST(test_mutex_ceiling_boost_and_restore);

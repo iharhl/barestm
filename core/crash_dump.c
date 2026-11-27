@@ -71,7 +71,7 @@ void crash_dump_finish(const uint32_t *frame,
 #endif
 
     dump->icsr       = SCB_ICSR;
-    dump->timestamp  = 0U; /* TODO: no time source is configured yet */
+    dump->timestamp  = crash_dump_timestamp_cb();
     dump->fault_type = fault_type;
     dump->exc_return = exc_return;
     dump->aux        = aux;
@@ -89,6 +89,11 @@ void crash_dump_finish(const uint32_t *frame,
 #endif
 
     system_halt();
+}
+
+ATTR_WEAK uint32_t crash_dump_timestamp_cb(void)
+{
+    return 0U; /* No time source. */
 }
 
 bool crash_dump_present(void)
