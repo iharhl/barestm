@@ -80,6 +80,9 @@ prompts for a preset: choose `arm-gcc-debug` so the paths match.
 
 Choose a configuration in **Run and Debug** and start it. Launch configurations
 run **ARM: Build** first; select the preset matching their ELF paths.
+Cortex-Debug's **Peripherals** view decodes the device registers from ST's
+SVD (mine is at the default STM32CubeCLT 1.19.0 location). Change `svdFile`
+if yours is elsewhere. The SVD has no core registers (SCB, NVIC, SysTick).
 
 | Configuration | Programs | Stops at | Build preset |
 | --- | --- | --- | --- |

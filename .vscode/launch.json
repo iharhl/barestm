@@ -1,5 +1,7 @@
 {
     "version": "0.2.0",
+    // svdFile: ST's SVD from my local STM32CubeCLT 1.19.0 install. Replace
+    // it with your own copy's path. A wrong path only shows warning.
     "configurations": [
         {
             "name": "Debug stub_fw via bootloader (J-Link)",
@@ -10,6 +12,7 @@
             "servertype": "jlink",
             "device": "STM32C011F6",
             "interface": "swd",
+            "svdFile": "/opt/ST/STM32CubeCLT_1.19.0/STMicroelectronics_CMSIS_SVD/STM32C011.svd",
             "runToEntryPoint": "main",
             "loadFiles": [
                 "${workspaceFolder}/build/debug/bootloader/bootloader_packaged.hex",
@@ -39,6 +42,7 @@
             "servertype": "jlink",
             "device": "STM32C011F6",
             "interface": "swd",
+            "svdFile": "/opt/ST/STM32CubeCLT_1.19.0/STMicroelectronics_CMSIS_SVD/STM32C011.svd",
             "runToEntryPoint": "main",
             "loadFiles": [
                 "${workspaceFolder}/build/debug/bootloader/bootloader_packaged.hex"
@@ -67,6 +71,7 @@
             "servertype": "jlink",
             "device": "STM32C011F6",
             "interface": "swd",
+            "svdFile": "/opt/ST/STM32CubeCLT_1.19.0/STMicroelectronics_CMSIS_SVD/STM32C011.svd",
             "symbolFiles": [
                 {
                     "file": "${workspaceFolder}/build/debug/bootloader/bootloader.elf"
@@ -88,6 +93,7 @@
             "servertype": "jlink",
             "device": "STM32C011F6",
             "interface": "swd",
+            "svdFile": "/opt/ST/STM32CubeCLT_1.19.0/STMicroelectronics_CMSIS_SVD/STM32C011.svd",
             "runToEntryPoint": "main",
             "loadFiles": [
                 "${workspaceFolder}/build/debug-diag-rtt/bootloader/bootloader_packaged.hex",
