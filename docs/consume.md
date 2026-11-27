@@ -302,7 +302,7 @@ Include `device.h` for the selected MCU's register map.
 | Driver | Header | Purpose |
 | ------ | ------ | ------- |
 | USART | [`usart.h`](../drivers/usart.h) | Polling USART1 transmit/receive and console setup |
-| RCC | [`rcc.h`](../drivers/rcc.h) | Peripheral clock gates and reset-cause flags |
+| RCC | [`rcc.h`](../drivers/rcc.h) | Peripheral clock gates and LSE (32.768 kHz) |
 | FLASH | [`flash.h`](../drivers/flash.h) | Flash unlock, page erase, programming, and lock |
 | CRC | [`crc.h`](../drivers/crc.h) | Hardware CRC-32/MPEG2 calculation |
 | IWDG | [`iwdg.h`](../drivers/iwdg.h) | Independent LSI watchdog; reset when feeds stop |

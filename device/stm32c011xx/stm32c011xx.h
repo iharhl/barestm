@@ -46,6 +46,7 @@
 #define RCC_AHBENR_OFFSET  0x38U
 #define RCC_APBENR1_OFFSET 0x3CU
 #define RCC_APBENR2_OFFSET 0x40U
+#define RCC_CSR1_OFFSET    0x5CU
 #define RCC_CSR2_OFFSET    0x60U
 
 #define RCC_CR             (*(volatile uint32_t *)(RCC_BASE + RCC_CR_OFFSET))
@@ -53,6 +54,7 @@
 #define RCC_AHBENR       (*(volatile uint32_t *)(RCC_BASE + RCC_AHBENR_OFFSET))
 #define RCC_APBENR1      (*(volatile uint32_t *)(RCC_BASE + RCC_APBENR1_OFFSET))
 #define RCC_APBENR2      (*(volatile uint32_t *)(RCC_BASE + RCC_APBENR2_OFFSET))
+#define RCC_CSR1         (*(volatile uint32_t *)(RCC_BASE + RCC_CSR1_OFFSET))
 #define RCC_CSR2         (*(volatile uint32_t *)(RCC_BASE + RCC_CSR2_OFFSET))
 
 /* RCC_CR bit definitions. */
@@ -64,23 +66,52 @@
 #define RCC_AHBENR_CRCEN (1U << 12)
 
 /* RCC_IOPENR - I/O port clock enable. */
-#define RCC_IOPENR_GPIOAEN   (1U << 0)
+#define RCC_IOPENR_GPIOAEN        (1U << 0)
 
 /* RCC_APBENR2 - APB peripheral clock enable (USART1 is on APB2). */
-#define RCC_APBENR2_USART1EN (1U << 14)
+#define RCC_APBENR2_USART1EN      (1U << 14)
 
-#define RCC_APBENR1_WWDGEN   (1U << 11)
-#define RCC_APBENR1_DBGEN    (1U << 27)
+#define RCC_APBENR1_WWDGEN        (1U << 11)
+#define RCC_APBENR1_DBGEN         (1U << 27)
 
-#define RCC_CSR2_RMVF        (1U << 23)
-#define RCC_CSR2_OBLRSTF     (1U << 25)
-#define RCC_CSR2_PINRSTF     (1U << 26)
-#define RCC_CSR2_PWRRSTF     (1U << 27)
-#define RCC_CSR2_SFTRSTF     (1U << 28)
-#define RCC_CSR2_IWDGRSTF    (1U << 29)
-#define RCC_CSR2_WWDGRSTF    (1U << 30)
-#define RCC_CSR2_LPWRRSTF    (1U << 31)
-#define RCC_CSR2_RESET_FLAGS (0x7FU << 25)
+/*
+ * RCC_CSR1 - LSE and RTC clock control.
+ */
+#define RCC_CSR1_LSEON            (1U << 0)
+#define RCC_CSR1_LSERDY           (1U << 1)
+#define RCC_CSR1_LSEBYP           (1U << 2)
+#define RCC_CSR1_LSEDRV           (1U << 3) /* bit 4 reserved, keep at 0 */
+#define RCC_CSR1_LSECSSON         (1U << 5)
+#define RCC_CSR1_LSECSSD          (1U << 6)
+#define RCC_CSR1_RTCSEL_POS       8U
+#define RCC_CSR1_RTCSEL_MASK      (3U << RCC_CSR1_RTCSEL_POS)
+#define RCC_CSR1_RTCEN            (1U << 15)
+#define RCC_CSR1_RTCRST           (1U << 16)
+#define RCC_CSR1_LSCOEN           (1U << 24)
+#define RCC_CSR1_LSCOSEL          (1U << 25)
+
+/*
+ * LSE abstractions for the RCC driver.
+ * Drive levels are register values within RCC_LSE_DRIVE_MASK.
+ */
+#define RCC_LSE_REG               RCC_CSR1
+#define RCC_LSE_ON                RCC_CSR1_LSEON
+#define RCC_LSE_RDY               RCC_CSR1_LSERDY
+#define RCC_LSE_BYP               RCC_CSR1_LSEBYP
+#define RCC_LSE_DRIVE_MASK        RCC_CSR1_LSEDRV
+#define RCC_LSE_DRIVE_MEDIUM_HIGH 0U
+#define RCC_LSE_DRIVE_HIGH        RCC_CSR1_LSEDRV
+#define RCC_LSE_DRIVE_DEFAULT     RCC_LSE_DRIVE_MEDIUM_HIGH
+
+#define RCC_CSR2_RMVF             (1U << 23)
+#define RCC_CSR2_OBLRSTF          (1U << 25)
+#define RCC_CSR2_PINRSTF          (1U << 26)
+#define RCC_CSR2_PWRRSTF          (1U << 27)
+#define RCC_CSR2_SFTRSTF          (1U << 28)
+#define RCC_CSR2_IWDGRSTF         (1U << 29)
+#define RCC_CSR2_WWDGRSTF         (1U << 30)
+#define RCC_CSR2_LPWRRSTF         (1U << 31)
+#define RCC_CSR2_RESET_FLAGS      (0x7FU << 25)
 
 /*
  * Reset-cause interface for bootdata. Every device pack defines these
@@ -89,8 +120,8 @@
  *   RESET_FLAGS_RMVF             bit that clears all the flags
  *   RESET_CAUSE_FROM_FLAGS()     flags -> RESET_CAUSE_* bits
  */
-#define RESET_FLAGS_REG      RCC_CSR2
-#define RESET_FLAGS_RMVF     RCC_CSR2_RMVF
+#define RESET_FLAGS_REG           RCC_CSR2
+#define RESET_FLAGS_RMVF          RCC_CSR2_RMVF
 
 /*
  *   RCC_CSR2 flag   bit   RESET_CAUSE_*   bit   moved by

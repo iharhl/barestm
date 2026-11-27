@@ -34,6 +34,13 @@ how to add another device pack.
       `RESET_CAUSE_FROM_FLAGS(flags)`, which turns the flags into
       `RESET_CAUSE_*` bits (leave out causes the part cannot report).
       `bootdata_test.c` checks each flag of the C011 mapping.
+      Also the LSE control read by `rcc_lse_start()`: `RCC_LSE_REG`,
+      `RCC_LSE_ON` / `RCC_LSE_RDY` / `RCC_LSE_BYP`, `RCC_LSE_DRIVE_MASK`,
+      and the part's drive levels as register values (`RCC_LSE_DRIVE_*`,
+      including `RCC_LSE_DRIVE_DEFAULT` and `RCC_LSE_DRIVE_HIGH`). Take the
+      field width from the RM, not the SVD (C0 LSEDRV is one bit). A part
+      that needs PWR `DBP` before writing `RCC_BDCR`, or has no drive field
+      (F1, most F4), needs changes in `rcc.c`.
 5. `vectors.c` - the `.isr_vector` table, a weak `isr_default` that calls
    `crash_dump_save(0, 0U, cpu_get_ipsr(), 0U)`, and weak `isr_default`
    aliases for SVCall, PendSV, SysTick and every device IRQ. Unused slots that the RM

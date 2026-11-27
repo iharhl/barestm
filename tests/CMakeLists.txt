@@ -92,6 +92,11 @@ barestm_unit_test(flash
     INCLUDES ${STUBS_DIR} ${DRIVERS_DIR} ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
 )
 
+# RCC LSE start/stop.
+barestm_unit_test(rcc_lse
+    INCLUDES ${STUBS_DIR} ${DRIVERS_DIR} ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
+)
+
 # IWDG / WWDG drivers.
 barestm_unit_test(watchdog
     INCLUDES ${STUBS_DIR} ${DRIVERS_DIR} ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
