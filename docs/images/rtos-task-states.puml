@@ -11,8 +11,8 @@ state "WAITING" as waiting
 [*] --> ready : initialize
 ready --> running : PendSV pops\nhighest FIFO
 running --> ready : preempted to head\nor yield to tail
-running --> delayed : rtos_delay(n)
-running --> waiting : rtos_sem_take
+running --> delayed : rtos_delay(n)\nor rtos_delay_until
+running --> waiting : rtos_sem_take\nor rtos_event_wait
 delayed --> ready : tick counts down
-waiting --> ready : give or timeout
+waiting --> ready : give, set,\nor timeout
 @enduml

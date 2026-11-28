@@ -28,6 +28,7 @@ static uint8_t s_switch_pending;
 #include "rtos_task.c"
 #include "rtos_sem.c"
 #include "rtos_mutex.c"
+#include "rtos_event.c"
 #include "rtos_wdg.c"
 
 static uint32_t wdg_expired_count;
@@ -275,7 +276,7 @@ void test_sem_try_give_and_isr_wake(void)
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
 
     host_in_isr = 1U;
-    rtos_sem_give_from_isr(&sem);
+    rtos_sem_give(&sem);
     host_in_isr = 0U;
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
     TEST_ASSERT_TRUE(tcb_a.wait_result);
@@ -739,8 +740,6 @@ void test_sem_null_pointer_halts(void)
     EXPECT_HALT((void)rtos_sem_take(0, 0U));
 
     EXPECT_HALT(rtos_sem_give(0));
-
-    EXPECT_HALT(rtos_sem_give_from_isr(0));
 }
 
 void test_mutex_null_pointer_halts(void)
@@ -759,16 +758,32 @@ void test_init_after_start_halts(void)
     EXPECT_HALT(rtos_init(host_tasks, host_task_count));
 }
 
-void test_give_from_isr_from_thread_halts(void)
+void test_give_and_set_from_main_isr_and_task(void)
 {
     rtos_sem_t sem;
 
     make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
     rtos_sem_init(&sem, 0U);
-    start_tasks();
+    rtos_init(host_tasks, host_task_count);
 
-    EXPECT_HALT(rtos_sem_give_from_isr(&sem));
-    TEST_ASSERT_EQUAL_UINT32(0U, sem.count);
+    /* Before start no task waits, so give only counts and set only stores. */
+    rtos_sem_give(&sem);
+    rtos_event_set(&tcb_b, 0x1U);
+    host_in_isr = 1U;
+    rtos_sem_give(&sem);
+    rtos_event_set(&tcb_b, 0x2U);
+    host_in_isr = 0U;
+    TEST_ASSERT_EQUAL_UINT32(2U, sem.count);
+    TEST_ASSERT_EQUAL_UINT32(0x3U, tcb_b.event_bits);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+    TEST_ASSERT_EQUAL_UINT32(0U, s_host_primask);
+
+    host_start();
+    rtos_sem_give(&sem);
+    rtos_event_set(&tcb_b, 0x4U);
+    TEST_ASSERT_EQUAL_UINT32(3U, sem.count);
+    TEST_ASSERT_EQUAL_UINT32(0x7U, tcb_b.event_bits);
 }
 
 /*
@@ -1080,11 +1095,11 @@ void test_isr_wake_before_switch_preserves_shared_queues(void)
 
     /* ISR runs before B's pending PendSV, waking A and then current B. */
     host_in_isr = 1U;
-    rtos_sem_give_from_isr(&sem);
+    rtos_sem_give(&sem);
     TEST_ASSERT_EQUAL_PTR(&tcb_b, sem.wait_head);
     TEST_ASSERT_NULL(tcb_a.wait_head);
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_b.state);
-    rtos_sem_give_from_isr(&sem);
+    rtos_sem_give(&sem);
     host_in_isr = 0U;
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_b.state);
@@ -1137,6 +1152,159 @@ void test_nested_mutex_restores_priority_and_preempts_on_final_unlock(void)
     TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
     host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+}
+
+void test_event_wait_takes_pending_bits_without_blocking(void)
+{
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+
+    rtos_event_set(&tcb_a, 0x5U);
+    TEST_ASSERT_EQUAL_UINT32(0x1U, rtos_event_wait(0x3U, 10U));
+    TEST_ASSERT_EQUAL_UINT32(0x4U, tcb_a.event_bits);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_RUNNING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+
+    /* Try-once with no match. */
+    TEST_ASSERT_EQUAL_UINT32(0U, rtos_event_wait(0x2U, 0U));
+    TEST_ASSERT_EQUAL_UINT32(0x4U, tcb_a.event_bits);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+}
+
+void test_event_set_wakes_on_any_bit_and_clears_matched(void)
+{
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+
+    (void)rtos_event_wait(0x3U, RTOS_WAIT_FOREVER);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
+    TEST_ASSERT_NULL(tcb_a.wait_head);
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+
+    /* A bit outside the mask is kept but does not wake. */
+    rtos_event_set(&tcb_a, 0x4U);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+
+    rtos_event_set(&tcb_a, 0x6U);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    TEST_ASSERT_TRUE(tcb_a.wait_result);
+    TEST_ASSERT_EQUAL_UINT32(0x2U, tcb_a.wait_arg);
+    TEST_ASSERT_EQUAL_UINT32(0x4U, tcb_a.event_bits);
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+}
+
+void test_event_set_less_urgent_waiter_does_not_preempt(void)
+{
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    make_task(&tcb_c, stack_c, 14U); /* runs while A and B block */
+    start_tasks();
+
+    /* A sleeps, B waits for an event, A wakes and sets B's bit. */
+    rtos_delay(1U);
+    host_switch();
+    (void)rtos_event_wait(0x1U, RTOS_WAIT_FOREVER);
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
+    rtos_sched_tick();
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+    rtos_event_set(&tcb_b, 0x1U);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_b.state);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, host_ready_head(1U));
+}
+
+void test_event_isr_set_before_switch_requeues_waiter(void)
+{
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+
+    (void)rtos_event_wait(0x8U, 3U);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+    host_in_isr = 1U;
+    rtos_event_set(&tcb_a, 0x8U);
+    host_in_isr = 0U;
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT32(0x8U, tcb_a.wait_arg);
+    TEST_ASSERT_EQUAL_UINT32(0U, tcb_a.event_bits);
+
+    /* PendSV must not queue A twice. */
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+    TEST_ASSERT_NULL(host_ready_head(0U));
+}
+
+void test_event_wait_timeout_returns_without_queue(void)
+{
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+
+    (void)rtos_event_wait(0x1U, 2U);
+    host_switch();
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    TEST_ASSERT_FALSE(tcb_a.wait_result);
+    TEST_ASSERT_NULL(tcb_a.wait_head);
+
+    /* A late set only records the bit. */
+    rtos_event_set(&tcb_a, 0x1U);
+    TEST_ASSERT_EQUAL_UINT32(0x1U, tcb_a.event_bits);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, host_ready_head(0U));
+}
+
+void test_event_set_does_not_wake_sem_waiter(void)
+{
+    rtos_sem_t sem;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    rtos_sem_init(&sem, 0U);
+    start_tasks();
+
+    (void)rtos_sem_take(&sem, RTOS_WAIT_FOREVER);
+    host_switch();
+    tcb_a.wait_arg = 0x1U; /* stale mask from an earlier event wait */
+    rtos_event_set(&tcb_a, 0x1U);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
+    TEST_ASSERT_EQUAL_UINT32(0x1U, tcb_a.event_bits);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+}
+
+void test_event_rejects_bad_args_and_context(void)
+{
+    rtos_mutex_t mutex;
+
+    make_task(&tcb_a, stack_a, 5U);
+    make_task(&tcb_b, stack_b, 7U);
+    rtos_mutex_init(&mutex, 1U);
+    start_tasks();
+
+    EXPECT_HALT((void)rtos_event_wait(0U, 1U));
+    EXPECT_HALT(rtos_event_set(0, 0x1U));
+    rtos_host_crit_reset();
+    EXPECT_HALT(rtos_event_set(&tcb_c, 0x1U)); /* not in the task table */
+    rtos_host_crit_reset();
+    TEST_ASSERT_EQUAL_UINT32(0U, tcb_b.event_bits);
+
+    /* With a mutex held, a match or try-once is fine; a wait halts. */
+    rtos_mutex_lock(&mutex);
+    rtos_event_set(&tcb_a, 0x1U);
+    TEST_ASSERT_EQUAL_UINT32(0x1U, rtos_event_wait(0x1U, 4U));
+    TEST_ASSERT_EQUAL_UINT32(0U, rtos_event_wait(0x1U, 0U));
+    EXPECT_HALT((void)rtos_event_wait(0x1U, 4U));
 }
 
 static void assert_wdg_expired(const rtos_tcb_t *tcb)
@@ -1289,7 +1457,7 @@ void test_wdg_wait_timeout_and_isr_wake_do_not_feed(void)
     (void)rtos_sem_take(&sem, RTOS_WAIT_FOREVER);
     host_switch();
     host_in_isr = 1U;
-    rtos_sem_give_from_isr(&sem);
+    rtos_sem_give(&sem);
     host_in_isr = 0U;
     TEST_ASSERT_EQUAL_UINT32(3U, tcb_a.wdg_remaining);
     host_switch();
@@ -1391,7 +1559,7 @@ void test_wdg_isr_start_before_wake(void)
     uint32_t key = rtos_crit_enter();
     rtos_wdg_start(&tcb_a, 2U);
     TEST_ASSERT_EQUAL_UINT32(1U, s_host_primask);
-    rtos_sem_give_from_isr(&sem);
+    rtos_sem_give(&sem);
     rtos_crit_exit(key);
     host_in_isr = 0U;
     TEST_ASSERT_EQUAL_UINT32(2U, tcb_a.wdg_remaining);
@@ -1529,7 +1697,7 @@ int main(void)
     RUN_TEST(test_sem_null_pointer_halts);
     RUN_TEST(test_mutex_null_pointer_halts);
     RUN_TEST(test_init_after_start_halts);
-    RUN_TEST(test_give_from_isr_from_thread_halts);
+    RUN_TEST(test_give_and_set_from_main_isr_and_task);
     RUN_TEST(test_sem_urgent_waiter_wakes_first);
     RUN_TEST(test_sem_same_prio_waiters_fifo);
     RUN_TEST(test_sem_timeout_unlinks_non_head);
@@ -1542,6 +1710,13 @@ int main(void)
     RUN_TEST(test_shared_queue_link_survives_repeated_wait_and_wake);
     RUN_TEST(test_isr_wake_before_switch_preserves_shared_queues);
     RUN_TEST(test_nested_mutex_restores_priority_and_preempts_on_final_unlock);
+    RUN_TEST(test_event_wait_takes_pending_bits_without_blocking);
+    RUN_TEST(test_event_set_wakes_on_any_bit_and_clears_matched);
+    RUN_TEST(test_event_set_less_urgent_waiter_does_not_preempt);
+    RUN_TEST(test_event_isr_set_before_switch_requeues_waiter);
+    RUN_TEST(test_event_wait_timeout_returns_without_queue);
+    RUN_TEST(test_event_set_does_not_wake_sem_waiter);
+    RUN_TEST(test_event_rejects_bad_args_and_context);
     RUN_TEST(test_wdg_unarmed_tasks_do_not_expire);
     RUN_TEST(test_wdg_running_task_expires_on_specified_tick);
     RUN_TEST(test_wdg_feed_reloads_period_and_stays_armed);

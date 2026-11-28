@@ -79,6 +79,8 @@ static void task_init(rtos_tcb_t *tcb,
     tcb->wait_head   = 0;
     tcb->held        = 0;
     tcb->delay_ticks = 0U;
+    tcb->event_bits  = 0U;
+    tcb->wait_arg    = 0U;
 #ifdef RTOS_WDG_ENABLED
     tcb->wdg_period    = 0U;
     tcb->wdg_remaining = 0U;
@@ -164,8 +166,8 @@ bool rtos_delay_until(uint32_t *last_wake, uint32_t period)
     uint32_t key = rtos_crit_enter();
     rtos_require_running_task();
     rtos_require_can_block(key);
-    uint32_t elapsed = rtos_tick_count() - *last_wake;
-    bool should_delay  = elapsed < period;
+    uint32_t elapsed  = rtos_tick_count() - *last_wake;
+    bool should_delay = elapsed < period;
     *last_wake += period;
     if (should_delay) {
         g_rtos_current->state       = RTOS_STATE_DELAYED;

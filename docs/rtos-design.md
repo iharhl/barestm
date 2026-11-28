@@ -36,7 +36,7 @@ Hardware limitation in Cortex-M0+:
   interrupts. M0+ can only mask all of them (PRIMASK), so any interrupt
   may wait for the kernel's longest critical section.
 - **A few KB of SRAM.** A stackful task needs 256-512 B, so three or
-  four tasks can take a big chunk of it. The kernel itself adds a 28 B
+  four tasks can take a big chunk of it. The kernel itself adds a 36 B
   TCB per task and the idle task's 128 B stack.
 - **No MPU.** It is optional on M0+, and the kernel does not rely on one.
   A stack overflow cannot be stopped, only detected: the kernel paints
@@ -93,23 +93,22 @@ free list.
 
 ### TCB (Task Control Block)
 
-The TCB (28-36 B, depends if wdg functionality enabled) holds four kinds of state:
+The TCB (36-44 B, depends if wdg functionality enabled) holds four kinds of state:
 
 - **Context:** the saved stack pointer and the stack base, which carries
   the overflow guard.
 - **Scheduling:** the base priority from the task table, the running
   priority (raised while a mutex is held), and the task state.
-- **Waiting:** a tick countdown shared by delays and semaphore timeouts,
-  and the outcome of the last semaphore wait.
+- **Waiting:** a tick countdown shared by delays and wait timeouts, the
+  outcome of the last wait, the pending event flags, and the event mask
+  while waiting.
 - **Links:** `next` for the ready FIFO or wait queue the task is in (never
   both), a pointer back to that wait queue, and the mutexes it holds,
   newest first.
 
 ![rtos_tcb_t field layout and where each pointer points](images/rtos-tcb.svg)
 
-The byte fields come last, so the struct has no padding. `sp` stays at
-offset 0 so PendSV can load it directly. With the task watchdog enabled,
-two counters go before `prio`.
+`sp` stays at offset 0 so PendSV can load it directly. Struct has no padding.
 
 ### Task stack
 
@@ -190,6 +189,27 @@ Rejected options:
   first would run before a more urgent one.
 - **Message queues.** Copying data into the kernel costs RAM. A
   semaphore plus a static buffer in the application covers it.
+- **A separate `give_from_isr`.** FreeRTOS needs one because its ISRs use
+  a different lock on cores with BASEPRI and request the switch
+  themselves.
+
+## Events
+
+The common case is one task waking on any of several sources like a UART
+byte, a timer, or a stop request.
+
+**Per-task flags, wake on any bit in a mask, clear the matched bits.** The
+flags live in the waiter's TCB, so a set call is O(1). A semaphore waiter
+also sits in `WAITING`, but with a wait queue head, so a set method can tell
+the two apart. The setter clears the matched bits before the waiter runs, so
+a repeat set call in between stays pending.
+
+Rejected options:
+
+- **Event group objects.** Several tasks may wait on one group. Broadcast
+  to several tasks is rare enough to skip this.
+- **Wait-for-all and optional clear.** The mode would need flag bits
+  reserved for options or a TCB byte that adds padding.
 
 ## Mutexes
 

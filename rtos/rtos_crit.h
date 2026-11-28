@@ -7,9 +7,10 @@
  * Thin wrappers around irq_save/irq_restore/irq_restore_sync so the kernel
  * keeps its own lock API. rtos_crit_exit_sync restores PRIMASK with an ISB
  * so a pended PendSV runs before the blocking call returns (delay, yield,
- * sem take).
+ * sem take, event wait).
  *
- * Do not delay, yield, or wait on a semaphore while holding the lock.
+ * Do not delay, yield, or wait on a semaphore or event while holding the
+ * lock.
  */
 
 #include <stdint.h>

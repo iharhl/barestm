@@ -30,12 +30,9 @@ void rtos_sem_init(rtos_sem_t *sem, uint32_t initial);
  */
 bool rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks);
 
-/* Wake the first waiter (if any), else add one count. */
-void rtos_sem_give(rtos_sem_t *sem);
-
-/* Wake the first waiter (if any) for ISR context.
- * Halts if called from a task.
+/* Wake the first waiter (if any), else add one count. Callable from main,
+ * a task, or an ISR.
  */
-void rtos_sem_give_from_isr(rtos_sem_t *sem);
+void rtos_sem_give(rtos_sem_t *sem);
 
 #endif /* RTOS_SEM_H */

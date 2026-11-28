@@ -170,7 +170,8 @@ rtos_tcb_t *rtos_wait_dequeue(rtos_tcb_t **head)
 /* Remove tcb from any position in its wait queue. */
 static void wait_unlink(rtos_tcb_t *tcb)
 {
-    /* Every WAITING task is linked until give or timeout removes it. */
+    /* WAITING task with a wait_head stays linked until give or timeout
+     * removes it. */
     rtos_tcb_t **link = tcb->wait_head;
 
     while (*link != tcb) {
@@ -244,7 +245,10 @@ void rtos_sched_tick(void)
             continue;
         }
         if (tcb->state == RTOS_STATE_WAITING) {
-            wait_unlink(tcb);
+            /* An event waiter is on no queue. */
+            if (tcb->wait_head != 0) {
+                wait_unlink(tcb);
+            }
             tcb->wait_result = false; /* timeout */
         }
         ready_wake(tcb);

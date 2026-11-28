@@ -35,24 +35,28 @@
 struct rtos_mutex;
 
 typedef struct rtos_tcb {
-    uint32_t *sp;          /* saved PSP; PendSV loads this from offset 0 */
+    uint32_t *sp;     /* saved PSP; PendSV loads this from offset 0 */
+    uint8_t prio;     /* base; 0 = most urgent, 14 = lowest user */
+    uint8_t run_prio; /* runtime prio (can be higher due to mutex ceiling) */
+    uint8_t state;
+    bool wait_result;      /* true = woken by give or set, false = timeout */
     uint32_t *stack_low;   /* stack's lowest word is the overflow guard */
     struct rtos_tcb *next; /* ready FIFO queue or semaphore wait queue */
-    struct rtos_tcb **wait_head; /* used for tick timeout to unlink this TCB */
+    struct rtos_tcb **wait_head; /* queue to unlink on timeout; 0 for events */
     struct rtos_mutex *held;     /* mutexes this task owns, most-recent first */
     uint32_t delay_ticks;
 #ifdef RTOS_WDG_ENABLED
     uint32_t wdg_period;    /* 0 = stopped; reload value for feed */
     uint32_t wdg_remaining; /* 0 = stopped; elapsed tick countdown */
 #endif
-    uint8_t prio;     /* base; 0 = most urgent, 14 = lowest user */
-    uint8_t run_prio; /* runtime prio (can be higher due to mutex ceiling) */
-    uint8_t state;
-    bool wait_result; /* true = woken by give, false = timeout */
+    uint32_t event_bits; /* pending event flags, set by rtos_event_set */
+    uint32_t wait_arg;   /* event wait: mask, then the matched bits on wake */
 } rtos_tcb_t;
 
 _Static_assert(offsetof(rtos_tcb_t, sp) == 0,
                "PendSV loads saved PSP from the first TCB field");
+_Static_assert(offsetof(rtos_tcb_t, wait_result) < 32U,
+               "TCB bytes must stay in LDRB/STRB immediate reach");
 
 typedef struct {
     rtos_tcb_t *tcb;

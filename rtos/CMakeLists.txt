@@ -34,6 +34,7 @@ target_sources(barestm_rtos_preempt INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/rtos_task.c
     ${CMAKE_CURRENT_SOURCE_DIR}/rtos_sem.c
     ${CMAKE_CURRENT_SOURCE_DIR}/rtos_mutex.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/rtos_event.c
     ${RTOS_PORT_SRC}
 )
 if(RTOS_WDG_ENABLED)

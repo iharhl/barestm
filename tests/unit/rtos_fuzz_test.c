@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rtos_event.h"
 #include "rtos_mutex.h"
 #include "rtos_sem.h"
 #include "rtos_task.h"
@@ -16,9 +17,10 @@
  * rule them out (empty ready bitmap, empty FIFO, null FIFO link). This test
  * backs those comments up. Each scenario builds a random task set, then
  * plays random legal events in random order:
- *   - a task call: delay, yield, sem take / give, mutex lock / unlock
+ *   - a task call: delay, yield, sem take / give, mutex lock / unlock,
+ *     event wait / set
  *   - SysTick
- *   - rtos_sem_give_from_isr
+ *   - an ISR calling rtos_sem_give or rtos_event_set
  *   - PendSV, when a switch is pending
  * After every event it checks the kernel's structural invariants. Any
  * system_panic() or broken invariant fails with the seed, step and event,
@@ -52,6 +54,7 @@ static uint8_t s_switch_pending;
 #include "rtos_task.c"
 #include "rtos_sem.c"
 #include "rtos_mutex.c"
+#include "rtos_event.c"
 
 ATTR_NORETURN static void fail(const char *what);
 
@@ -129,12 +132,16 @@ enum event {
     EV_SEM_GIVE,
     EV_MUTEX_LOCK,
     EV_MUTEX_UNLOCK,
+    EV_ISR_EVENT_SET,
+    EV_EVENT_WAIT,
+    EV_EVENT_SET,
     EV_COUNT
 };
 static const char *const event_names[EV_COUNT] = {
     "PendSV",        "SysTick",         "ISR sem give",
     "task delay",    "task yield",      "task sem take",
     "task sem give", "task mutex lock", "task mutex unlock",
+    "ISR event set", "task event wait", "task event set",
 };
 static unsigned long event_runs[EV_COUNT];
 
@@ -256,8 +263,17 @@ static void check_task_states(const uint32_t in_ready[MAX_TASKS],
             EXPECT(in_ready[i] + in_wait[i] == 0U, "RUNNING task is queued");
             break;
         case RTOS_STATE_WAITING:
-            EXPECT(in_wait[i] == 1U, "WAITING task missing from wait queue");
             EXPECT(tcb->delay_ticks != 0U, "WAITING task has no timeout");
+            if (tcb->wait_head != 0) {
+                EXPECT(in_wait[i] == 1U,
+                       "WAITING task missing from wait queue");
+                break;
+            }
+            /* Event waiter: on no queue, and no set left a match pending. */
+            EXPECT(in_ready[i] + in_wait[i] == 0U, "event waiter is queued");
+            EXPECT(tcb->wait_arg != 0U, "event waiter has no mask");
+            EXPECT((tcb->event_bits & tcb->wait_arg) == 0U,
+                   "event waiter sleeps on a pending match");
             break;
         case RTOS_STATE_DELAYED:
             EXPECT(in_ready[i] + in_wait[i] == 0U, "DELAYED task is queued");
@@ -345,7 +361,27 @@ static void event_isr_give(void)
 {
     run_event(EV_ISR_GIVE);
     host_in_isr = 16U;
-    rtos_sem_give_from_isr(&sems[rnd(SEM_COUNT)]);
+    rtos_sem_give(&sems[rnd(SEM_COUNT)]);
+    host_in_isr = 0U;
+}
+
+/* A random user task (all_tasks ends with idle). */
+static rtos_tcb_t *pick_user_task(void)
+{
+    return all_tasks[rnd(task_count - 1U)];
+}
+
+/* A random nonzero set of four event bits. */
+static uint32_t pick_event_bits(void)
+{
+    return 1U + rnd(15U);
+}
+
+static void event_isr_event_set(void)
+{
+    run_event(EV_ISR_EVENT_SET);
+    host_in_isr = 17U;
+    rtos_event_set(pick_user_task(), pick_event_bits());
     host_in_isr = 0U;
 }
 
@@ -371,7 +407,7 @@ static void event_task_call(void)
     const uint8_t holds_mutex = g_rtos_current->held != 0;
     rtos_mutex_t *m;
 
-    switch (rnd(6)) {
+    switch (rnd(8)) {
     case 0:
         if (holds_mutex == 0U) {
             run_event(EV_DELAY);
@@ -398,7 +434,21 @@ static void event_task_call(void)
         run_event(EV_SEM_GIVE);
         rtos_sem_give(&sems[rnd(SEM_COUNT)]);
         break;
-    case 4:
+    case 4: {
+        uint32_t timeout = 0U; /* try-once is legal while holding */
+
+        if (holds_mutex == 0U) {
+            timeout = (rnd(4) == 0U) ? RTOS_WAIT_FOREVER : rnd(5);
+        }
+        run_event(EV_EVENT_WAIT);
+        (void)rtos_event_wait(pick_event_bits(), timeout);
+        break;
+    }
+    case 5:
+        run_event(EV_EVENT_SET);
+        rtos_event_set(pick_user_task(), pick_event_bits());
+        break;
+    case 6:
         m = pick_lockable_mutex();
         if (m != 0) {
             run_event(EV_MUTEX_LOCK);
@@ -426,8 +476,10 @@ static void play_one_event(void)
         event_pendsv();
     } else if (roll < 60U) {
         event_systick();
-    } else if (roll < 68U) {
+    } else if (roll < 64U) {
         event_isr_give();
+    } else if (roll < 68U) {
+        event_isr_event_set();
     } else if (s_switch_pending == 0U && g_rtos_current != &s_idle_tcb) {
         event_task_call();
     }

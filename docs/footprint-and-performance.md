@@ -55,7 +55,7 @@ SRAM and the budget percentages are for the Release build.
 | [`direct_fw`](../examples/direct_fw/) | direct | 1004 B | 712 B | 608 B | 260 B | 1.9% flash, 4.2% SRAM |
 | [`malloc_fw`](../examples/malloc/) | direct | 3700 B | 2040 B | 1700 B | 284 B | 5.2% flash, 4.6% SRAM |
 | [`custom_fw`](../examples/custom_fw/) | custom | 1832 B | 1220 B | 920 B | 256 B | 2.8% flash, 4.2% SRAM |
-| [`rtos_preempt_fw`](../examples/rtos_preempt/) | direct | 5008 B | 2988 B | 2276 B | 1384 B | 6.9% flash, 22.5% SRAM |
+| [`rtos_preempt_fw`](../examples/rtos_preempt/) | direct | 4952 B | 2936 B | 2228 B | 1408 B | 6.8% flash, 22.9% SRAM |
 | [`iwdg_fw`](../examples/watchdog/) | direct | 1412 B | 988 B | 800 B | 268 B | 2.4% flash, 4.4% SRAM |
 | [`wwdg_fw`](../examples/watchdog/) | direct | 1700 B | 1192 B | 884 B | 272 B | 2.7% flash, 4.4% SRAM |
 | [`log_rtt_fw`](../examples/log_rtt/) | direct | 2672 B | 1764 B | 1464 B | 600 B | 4.5% flash, 9.8% SRAM |
@@ -63,7 +63,7 @@ SRAM and the budget percentages are for the Release build.
 
 SRAM leaves out the MSP reserve `[_eheap, _estack)`, `STACK_MARGIN` bytes
 (256 B by default). The `rtos_preempt_fw` figure does include its task and
-idle stacks (2 × 384 B + 128 B), so its total with the reserve is 1640 B.
+idle stacks (2 × 384 B + 128 B), so its total with the reserve is 1664 B.
 
 ### RTOS kernel
 
@@ -80,8 +80,8 @@ bytes of application code are included.
 | Kernel SRAM | Size |
 | --- | --- |
 | Scheduler state | 79 B (ready FIFOs 64 B, bitmap, current, table, tick count) |
-| Idle task | 28 B TCB + 128 B stack |
-| Per task | 28 B TCB (36 B with the task watchdog), 24 B `rtos_task_config_t` entry in flash, and its own stack of at least 72 B (64 B saved context + 4 B guard + alignment) |
+| Idle task | 36 B TCB + 128 B stack |
+| Per task | 36 B TCB (44 B with the task watchdog), 24 B `rtos_task_config_t` entry in flash, and its own stack of at least 72 B (64 B saved context + 4 B guard + alignment) |
 
 ### Measuring
 
@@ -120,7 +120,7 @@ Cycles at 12 MHz; 12 cycles = 1 µs.
 | `rtos_yield()` to the next task of equal priority | 412 | 354 |
 | `rtos_sem_give()` to a more urgent waiter running | 479 | 393 |
 | `rtos_sem_take()` blocks, to the next task running | 417 | 340 |
-| Software IRQ with `rtos_sem_give_from_isr()` to waiting task | 484 | 380 |
+| Software IRQ with `rtos_sem_give()` to waiting task | 484 | 380 |
 | `rtos_sem_give()`, no waiter | 99 | 79 |
 | `rtos_sem_take(…, 0)`, count available | 77 | 61 |
 | `rtos_mutex_lock()` + `rtos_mutex_unlock()`, uncontended | 316 | 279 |
@@ -138,8 +138,8 @@ configurations, and are not comparable one to one.
 | | `rtos_preempt` | FreeRTOS (published) | PX5 (vendor claims) |
 | --- | --- | --- | --- |
 | Kernel flash | 0.9–1.3 KB | 5–10 KB ROM, configuration dependent [1] | "as little as 1 KB" [3] |
-| Kernel RAM | 79 B + 156 B idle task | 236 B scheduler, four priorities (ARM7 IAR port) [1] | "1 KB of RAM" [3] |
-| Per-task RAM | 28 B TCB + own stack (≥ 72 B) | 64 B incl. a 4-character name, plus the stack (ARM7 IAR port) [1] | Not stated |
+| Kernel RAM | 79 B + 164 B idle task | 236 B scheduler, four priorities (ARM7 IAR port) [1] | "1 KB of RAM" [3] |
+| Per-task RAM | 36 B TCB + own stack (≥ 72 B) | 64 B incl. a 4-character name, plus the stack (ARM7 IAR port) [1] | Not stated |
 | Context switch | 340–393 cycles, API call to next task | 84 cycles on Cortex-M3 (Keil), switch only, without interrupt entry [1]; ~440 cycles notify-to-wake reported on the forum [2] | "< 1 µs" at 80 MHz on "typical 32-bit MCUs" [3] |
 
 Reading the table:

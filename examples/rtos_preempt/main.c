@@ -39,7 +39,7 @@ void rtos_wdg_expired_cb(const rtos_tcb_t *tcb)
 void isr_exti0_1(void)
 {
     irq_count++;
-    rtos_sem_give_from_isr(&irq_sem);
+    rtos_sem_give(&irq_sem);
 }
 
 static void hard_task(void *arg)

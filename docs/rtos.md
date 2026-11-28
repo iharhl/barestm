@@ -1,9 +1,9 @@
 # Preemptive RTOS
 
 Optional static-task kernel in [`rtos/`](../rtos/): fixed priorities,
-counting semaphores, and priority-ceiling mutexes. This page covers usage
-and contracts; [rtos-design.md](rtos-design.md) explains the choices and the
-alternatives that were rejected.
+counting semaphores, per-task event flags, and priority-ceiling mutexes.
+This page covers usage and contracts; [rtos-design.md](rtos-design.md)
+explains the choices and the alternatives that were rejected.
 
 Demo: [examples/rtos_preempt/](../examples/rtos_preempt/).
 
@@ -41,7 +41,7 @@ Follow these steps to setup the scheduler:
 1. Initialize the semaphores and mutexes. They must be ready before any
    task or ISR uses them.
 2. Call `rtos_init()` once with the task table.
-3. Enable the interrupts whose ISRs give semaphores.
+3. Enable the interrupts whose ISRs give semaphores or set events.
 4. Call `rtos_start()`, which never returns.
 
 ```c
@@ -94,21 +94,21 @@ lowest-priority exception, performs it once the interrupts have finished.
 ## Task states
 
 Task init marks a TCB `READY` and queues it to run. One task is `RUNNING`.
-`DELAYED` is a sleep, `WAITING` is a semaphore wait.
+`DELAYED` is a sleep, `WAITING` is a semaphore or event wait.
 
 ![Task state transitions](images/rtos-task-states.svg)
 
-Delay, yield, semaphore take/give, and mutex lock/unlock must be called by
-the `RUNNING` task itself. A call from an ISR or before `rtos_start()`
-halts.
+Delay, yield, semaphore take, event wait, and mutex lock/unlock must be
+called by the `RUNNING` task itself. A call from an ISR or before
+`rtos_start()` halts. Semaphore give and event set never block, so `main`,
+a task, or an ISR may call them.
 
-A blocking call (delay, yield, or a `take` that waits) does not switch
-tasks itself. It sets the task's new state and pends PendSV, which
-switches as soon as the call restores interrupts, before the task runs
-anything else. Blocking with interrupts masked, for example inside
-`rtos_crit_enter()`, therefore halts: PendSV could not run, so the call
-would return and the task would keep running while already marked as
-blocked.
+A blocking call (delay, yield, etc.) does not switch tasks itself. It sets
+the task's new state and pends PendSV, which switches as soon as the call
+restores interrupts, before the task runs anything else. Blocking with
+interrupts masked, for example inside `rtos_crit_enter()`, therefore halts:
+PendSV could not run, so the call would return and the task would keep
+running while already marked as blocked.
 
 ## Scheduling
 
@@ -142,7 +142,6 @@ the control task at priority 0, which was waiting on a semaphore:
 rtos_sem_init(&sem, initial);
 rtos_sem_take(&sem, timeout_ticks);
 rtos_sem_give(&sem);
-rtos_sem_give_from_isr(&sem);
 ```
 
 Straightforward semaphore implementation:
@@ -153,9 +152,30 @@ Straightforward semaphore implementation:
   `RTOS_WAIT_FOREVER` (`UINT32_MAX`) - wait without a countdown. Waiters are
   ordered by `run_prio`, FIFO within a priority.
 
-ISRs use only `rtos_sem_give_from_isr`, which pends PendSV only when the
-woken task is more urgent than the current one. If it is called from thread
-mode, or `give` / `take` / `delay` / `lock` from an ISR - halt.
+`give` works the same from `main`, a task, or an ISR, and pends PendSV only
+when the woken task is more urgent than the current one. `take`, `delay`,
+or `lock` from an ISR halts.
+
+## Events
+
+```c
+rtos_event_set(&tcb, bits);
+rtos_event_wait(mask, timeout_ticks);
+```
+
+Each task has 32 event flags in its TCB. Any task or ISR sets bits on a
+task, and only that task waits on them:
+- `set` ORs `bits` into the target's flags. If the target waits on any of
+  them, the matched bits are cleared and handed to it, and it wakes.
+- `wait` returns immidiately if a bit in `mask` is pending, otherwise it
+  waits with a timeout. It returns the matched bits and clears only those,
+  or 0 on timeout. Bits outside `mask` stay pending.
+- Setting a bit twice before the wait is seen once.
+- To wait for several bits, loop and collect them until all are seen.
+
+The target must be a task from the table (any other TCB or a zero mask
+halts). The `set` works from `main`, a task, or an ISR, and pends
+PendSV only when the woken task is more urgent.
 
 ## Mutex
 
@@ -186,9 +206,9 @@ The kernel halts if a task breaks any of these rules:
   already hold counts as a violation.
 - Unlock only a mutex you own, and unlock nested mutexes in reverse order
   (LIFO). Better still, avoid holding several.
-- Do not delay, yield, or wait on a semaphore while holding a mutex: you
-  would sleep at the ceiling while others need it. A try-once
-  `sem_take(..., 0)` is allowed.
+- Do not delay, yield, or wait on a semaphore or event while holding a
+  mutex: you would sleep at the ceiling while others need it. A try-once
+  `sem_take(..., 0)` or `event_wait(..., 0)` is allowed.
 - Do not lock or unlock from an ISR. Protect data shared with an ISR with
   `rtos_crit_enter()` instead.
 
@@ -276,6 +296,7 @@ IWDG alongside it for those cases.
 | `"rtos_task.h"` | TCB, static task configuration, init, start, delay, yield |
 | `"rtos_wdg.h"` | Optional per-task software watchdog |
 | `"rtos_sem.h"` | Counting semaphore |
+| `"rtos_event.h"` | Per-task event flags |
 | `"rtos_mutex.h"` | Priority-ceiling mutex |
 | `"rtos_crit.h"` | Nest-safe PRIMASK save/restore |
 | `"rtos_port.h"` | CPU-dependend code. Not for application code. |

@@ -1,66 +1,63 @@
-<svg height="664.27" viewBox="0 0 444.25 664.27" width="444.25" xmlns="http://www.w3.org/2000/svg">
-<rect fill="#ffffff" height="664.27" width="444.25" x="0" y="0"/>
-<rect fill="none" height="616.27" stroke="#000000" stroke-width="1" width="424.25" x="10" y="38"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="13.2" font-weight="bold" text-anchor="middle" x="222.13" y="23.2">rtos_tcb_t (28-36 B)</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="627.77">0x0000 0000</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="574.43">0x0000 0004</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="521.1">0x0000 0008</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="467.77">0x0000 000C</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="414.43">0x0000 0010</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="361.1">0x0000 0014</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="307.77">0x0000 0018</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="254.43">0x0000 001C</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="201.1">0x0000 0020</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="168.7">0x0000 0021</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="136.3">0x0000 0022</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="103.9">0x0000 0023</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="89.48" y="71.5">0x0000 0023</text>
-<rect fill="#ffffff" height="53.33" stroke="#000000" stroke-width="1" width="130" x="97.48" y="570.93"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="594.85">sp</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="608.05">4 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="600.87">saved context on the task stack</text>
-<rect fill="#ffffff" height="53.33" stroke="#000000" stroke-width="1" width="130" x="97.48" y="517.6"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="541.52">stack_low</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="554.72">4 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="547.54">guard word at the stack base</text>
-<rect fill="#ffffff" height="53.33" stroke="#000000" stroke-width="1" width="130" x="97.48" y="464.27"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="488.18">next</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="501.38">4 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="494.21">next TCB in a ready FIFO or wait queue</text>
-<rect fill="#ffffff" height="53.33" stroke="#000000" stroke-width="1" width="130" x="97.48" y="410.93"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="434.85">wait_head</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="448.05">4 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="440.87">&amp;sem.wait_head while WAITING, else 0</text>
-<rect fill="#ffffff" height="53.33" stroke="#000000" stroke-width="1" width="130" x="97.48" y="357.6"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="381.52">held</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="394.72">4 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="387.54">last locked mutex, older ones via held_next</text>
-<rect fill="#ffffff" height="53.33" stroke="#000000" stroke-width="1" width="130" x="97.48" y="304.27"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="328.18">delay_ticks</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="341.38">4 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="334.21">ticks left of a delay or timeout</text>
-<rect fill="#d9d9d9" height="53.33" stroke="#000000" stroke-width="1" width="130" x="97.48" y="250.93"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="274.85">wdg_period</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="288.05">4 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="280.87">watchdog reload value</text>
-<rect fill="#d9d9d9" height="53.33" stroke="#000000" stroke-width="1" width="130" x="97.48" y="197.6"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="221.52">wdg_remaining</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="234.72">4 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="227.54">watchdog countdown</text>
-<rect fill="#ffffff" height="32.4" stroke="#000000" stroke-width="1" width="130" x="97.48" y="165.2"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="178.65">prio</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="191.85">1 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="184.67">base priority</text>
-<rect fill="#ffffff" height="32.4" stroke="#000000" stroke-width="1" width="130" x="97.48" y="132.8"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="146.25">run_prio</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="159.45">1 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="152.27">prio or a mutex ceiling</text>
-<rect fill="#ffffff" height="32.4" stroke="#000000" stroke-width="1" width="130" x="97.48" y="100.4"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="113.85">state</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="127.05">1 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="119.87">READY, RUNNING, DELAYED, ...</text>
-<rect fill="#ffffff" height="32.4" stroke="#000000" stroke-width="1" width="130" x="97.48" y="68"/>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="81.45">wait_result</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="162.48" y="94.65">1 B</text>
-<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="235.48" y="87.47">1 = give, 0 = timeout</text>
+<svg height="653.96" viewBox="0 0 376.77 653.96" width="376.77" xmlns="http://www.w3.org/2000/svg">
+<rect fill="#ffffff" height="653.96" width="376.77" x="0" y="0"/>
+<rect fill="none" height="605.96" stroke="#000000" stroke-width="1" width="356.77" x="10" y="38"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="13.2" font-weight="bold" text-anchor="middle" x="188.39" y="23.2">rtos_tcb_t (36-44 B)</text>
+<rect fill="#ffffff" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="580.33"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="599.4">sp</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="612.6">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="605.42">saved context on the task stack</text>
+<rect fill="#ffffff" height="32.4" stroke="#000000" stroke-width="1" width="130" x="30" y="547.93"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="561.38">prio</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="574.58">1 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="567.4">base priority</text>
+<rect fill="#ffffff" height="32.4" stroke="#000000" stroke-width="1" width="130" x="30" y="515.53"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="528.98">run_prio</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="542.18">1 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="535">prio or a mutex ceiling</text>
+<rect fill="#ffffff" height="32.4" stroke="#000000" stroke-width="1" width="130" x="30" y="483.13"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="496.58">state</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="509.78">1 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="502.6">READY, RUNNING, DELAYED, ...</text>
+<rect fill="#ffffff" height="32.4" stroke="#000000" stroke-width="1" width="130" x="30" y="450.73"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="464.18">wait_result</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="477.38">1 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="470.2">1 = give or set, 0 = timeout</text>
+<rect fill="#ffffff" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="407.09"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="426.16">stack_low</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="439.36">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="432.18">guard word at the stack base</text>
+<rect fill="#ffffff" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="363.45"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="382.52">next</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="395.72">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="388.55">next TCB in a ready FIFO or wait queue</text>
+<rect fill="#ffffff" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="319.82"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="338.89">wait_head</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="352.09">4 B</text>
+<line stroke="#000000" stroke-width="1" x1="168" x2="168" y1="322.82" y2="360.45"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="174" y="339.3">&amp;sem.wait_head while WAITING on a</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="174" y="350.52">semaphore, else 0</text>
+<rect fill="#ffffff" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="276.18"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="295.25">held</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="308.45">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="301.27">last locked mutex, older ones via held_next</text>
+<rect fill="#ffffff" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="232.55"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="251.61">delay_ticks</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="264.81">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="257.64">ticks left of a delay or timeout</text>
+<rect fill="#d9d9d9" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="188.91"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="207.98">wdg_period</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="221.18">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="214">watchdog reload value</text>
+<rect fill="#d9d9d9" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="145.27"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="164.34">wdg_remaining</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="177.54">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="170.36">watchdog countdown</text>
+<rect fill="#ffffff" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="101.64"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="120.7">event_bits</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="133.9">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="126.73">pending event flags</text>
+<rect fill="#ffffff" height="43.64" stroke="#000000" stroke-width="1" width="130" x="30" y="58"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="77.07">wait_arg</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="95" y="90.27">4 B</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="9.35" text-anchor="start" x="168" y="83.09">event mask, then the matched bits</text>
 </svg>
