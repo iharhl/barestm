@@ -1,6 +1,7 @@
 #ifndef USART_HOST_H
 #define USART_HOST_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -20,7 +21,7 @@ typedef struct {
     uint8_t tx[USART_HOST_TX_SIZE];
     size_t tx_len;
     int fail_after;
-    int flush_ok;
+    bool flush_ok;
     usart_rx_status_t (*rx_more)(uint8_t *byte);
     void (*on_rx_empty)(void);
     void (*on_tx_byte)(uint8_t byte);

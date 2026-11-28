@@ -23,7 +23,7 @@ int main(void)
     /* At 12 MHz PCLK, divider 8 gives 2.73 ms per counter tick.
      * Reload 0x7F and window 0x60 allow feeding after about 85 ms;
      * without a feed, EWI fires after about 172 ms. */
-    if (!wwdg_start(WWDG_DIV_8, 0x7FU, 0x60U, 1)) {
+    if (!wwdg_start(WWDG_DIV_8, 0x7FU, 0x60U, true)) {
         system_halt();
     }
 

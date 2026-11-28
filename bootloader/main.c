@@ -18,8 +18,8 @@ int main(void)
     fw_handoff_t handoff = { 0U, 0U };
     fw_status_t status;
 #ifdef BL_IAP_ENABLED
-    int report_to_host = 0;
-    int iap_forced     = 0;
+    bool report_to_host = false;
+    bool iap_forced     = false;
 #endif
 
 #if defined(BL_IAP_ENABLED) || defined(LOG_USART_ENABLED) || \
@@ -33,7 +33,7 @@ int main(void)
 #ifdef BL_IAP_ENABLED
     /* Check if firmware wrote BOOTDATA_IAP_MAGIC before reset. */
     if (bootdata_iap_consume()) {
-        iap_forced = 1;
+        iap_forced = true;
         LOG_TEXT("BL: iap request\r\n");
     }
 #endif
@@ -70,7 +70,7 @@ int main(void)
         /* Second reply with the status of the new firmware. */
         if (report_to_host) {
             iap_report(status);
-            report_to_host = 0;
+            report_to_host = false;
         }
 #endif
 
@@ -93,7 +93,7 @@ int main(void)
         /* No bootable image: wait for another update, or halt. */
 #ifdef BL_IAP_ENABLED
         if (iap_listen(0U)) { /* timeout_ms == 0: wait forever */
-            report_to_host = (iap_update(0) == FW_OK);
+            report_to_host = (iap_update(false) == FW_OK);
         }
 #else
         system_halt();

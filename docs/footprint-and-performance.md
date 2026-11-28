@@ -32,13 +32,13 @@ link fails with `region 'FLASH' overflowed`.
 
 | Features | Options | `-O0` | `-Og` | `-Os` LTO | SRAM |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Verify and jump | defaults | 2352 B (57.4%) | 1576 B (38.5%) | 1136 B (27.7%) | 256 B |
-| RTT log | `BL_DEBUG_LOG=rtt` | 3908 B (95.4%) | 2492 B (60.8%) | 1892 B (46.2%) | 600 B |
-| USART diagnostics | `BL_DEBUG_LOG=usart`, `CRASH_DUMP_UART_ENABLED=ON` | 3764 B (91.9%) | 2656 B (64.8%) | 2092 B (51.1%) | 320 B |
-| IAP | `BL_IAP_ENABLED=ON` | **4956 B (121.0%)** | 3312 B (80.9%) | 2372 B (57.9%) | 256 B |
-| IAP, UART crash report | IAP + `CRASH_DUMP_UART_ENABLED=ON` | **5704 B (139.3%)** | 3872 B (94.5%) | 2908 B (71.0%) | 320 B |
-| Full, USART | IAP + USART diagnostics | **6072 B (148.2%)** | **4196 B (102.4%)** | 3220 B (78.6%) | 320 B |
-| Full, RTT | IAP + `BL_DEBUG_LOG=rtt` + `CRASH_DUMP_UART_ENABLED=ON` | **7316 B (178.6%)** | **4844 B (118.3%)** | 3680 B (89.8%) | 664 B |
+| Verify and jump | defaults | 2396 B (58.5%) | 1584 B (38.7%) | 1136 B (27.7%) | 256 B |
+| RTT log | `BL_DEBUG_LOG=rtt` | 3952 B (96.5%) | 2500 B (61.0%) | 1892 B (46.2%) | 600 B |
+| USART diagnostics | `BL_DEBUG_LOG=usart`, `CRASH_DUMP_UART_ENABLED=ON` | 3928 B (95.9%) | 2668 B (65.1%) | 2100 B (51.3%) | 320 B |
+| IAP | `BL_IAP_ENABLED=ON` | **5188 B (126.7%)** | 3328 B (81.2%) | 2376 B (58.0%) | 256 B |
+| IAP, UART crash report | IAP + `CRASH_DUMP_UART_ENABLED=ON` | **6048 B (147.7%)** | 3900 B (95.2%) | 2916 B (71.2%) | 320 B |
+| Full, USART | IAP + USART diagnostics | **6416 B (156.6%)** | **4224 B (103.1%)** | 3228 B (78.8%) | 320 B |
+| Full, RTT | IAP + `BL_DEBUG_LOG=rtt` + `CRASH_DUMP_UART_ENABLED=ON` | **7660 B (187.0%)** | **4872 B (118.9%)** | 3692 B (90.1%) | 664 B |
 
 A bootloader with IAP builds only with optimization, and a full-featured one
 only in Release.
@@ -49,21 +49,21 @@ SRAM and the budget percentages are for the Release build.
 
 | Image | Linkage | `-O0` | `-Og` | `-Os` LTO | SRAM | Release budget |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| [`stub_fw`](../tests/stub_fw/) | handoff | 1208 B | 888 B | 776 B | 336 B | 2.7% flash, 5.5% SRAM |
-| `stub_fw`, UART crash report | handoff | 2104 B | 1524 B | 1296 B | 400 B | 4.5% flash, 6.5% SRAM |
-| [`handoff_fw`](../examples/handoff/) | handoff | 2304 B | 1648 B | 1336 B | 328 B | 4.7% flash, 5.3% SRAM |
-| [`direct_fw`](../examples/direct_fw/) | direct | 980 B | 704 B | 608 B | 260 B | 1.9% flash, 4.2% SRAM |
-| [`malloc_fw`](../examples/malloc/) | direct | 3616 B | 2032 B | 1700 B | 284 B | 5.2% flash, 4.6% SRAM |
-| [`custom_fw`](../examples/custom_fw/) | custom | 1768 B | 1216 B | 920 B | 256 B | 2.8% flash, 4.2% SRAM |
-| [`rtos_preempt_fw`](../examples/rtos_preempt/) | direct | 5128 B | 3112 B | 2348 B | 1392 B | 7.2% flash, 22.7% SRAM |
-| [`iwdg_fw`](../examples/watchdog/) | direct | 1356 B | 976 B | 800 B | 268 B | 2.4% flash, 4.4% SRAM |
-| [`wwdg_fw`](../examples/watchdog/) | direct | 1656 B | 1192 B | 884 B | 272 B | 2.7% flash, 4.4% SRAM |
-| [`log_rtt_fw`](../examples/log_rtt/) | direct | 2648 B | 1756 B | 1464 B | 600 B | 4.5% flash, 9.8% SRAM |
-| [`crc_fw`](../examples/crc/) | direct | 1580 B | 1088 B | 932 B | 264 B | 2.8% flash, 4.3% SRAM |
+| [`stub_fw`](../tests/stub_fw/) | handoff | 1232 B | 896 B | 776 B | 336 B | 2.7% flash, 5.5% SRAM |
+| `stub_fw`, UART crash report | handoff | 2248 B | 1536 B | 1304 B | 400 B | 4.6% flash, 6.5% SRAM |
+| [`handoff_fw`](../examples/handoff/) | handoff | 2448 B | 1660 B | 1344 B | 328 B | 4.7% flash, 5.3% SRAM |
+| [`direct_fw`](../examples/direct_fw/) | direct | 1004 B | 712 B | 608 B | 260 B | 1.9% flash, 4.2% SRAM |
+| [`malloc_fw`](../examples/malloc/) | direct | 3700 B | 2040 B | 1700 B | 284 B | 5.2% flash, 4.6% SRAM |
+| [`custom_fw`](../examples/custom_fw/) | custom | 1832 B | 1220 B | 920 B | 256 B | 2.8% flash, 4.2% SRAM |
+| [`rtos_preempt_fw`](../examples/rtos_preempt/) | direct | 5008 B | 2988 B | 2276 B | 1384 B | 6.9% flash, 22.5% SRAM |
+| [`iwdg_fw`](../examples/watchdog/) | direct | 1412 B | 988 B | 800 B | 268 B | 2.4% flash, 4.4% SRAM |
+| [`wwdg_fw`](../examples/watchdog/) | direct | 1700 B | 1192 B | 884 B | 272 B | 2.7% flash, 4.4% SRAM |
+| [`log_rtt_fw`](../examples/log_rtt/) | direct | 2672 B | 1764 B | 1464 B | 600 B | 4.5% flash, 9.8% SRAM |
+| [`crc_fw`](../examples/crc/) | direct | 1604 B | 1096 B | 932 B | 264 B | 2.8% flash, 4.3% SRAM |
 
 SRAM leaves out the MSP reserve `[_eheap, _estack)`, `STACK_MARGIN` bytes
 (256 B by default). The `rtos_preempt_fw` figure does include its task and
-idle stacks (2 × 384 B + 128 B), so its total with the reserve is 1648 B.
+idle stacks (2 × 384 B + 128 B), so its total with the reserve is 1640 B.
 
 ### RTOS kernel
 
@@ -79,7 +79,7 @@ bytes of application code are included.
 
 | Kernel SRAM | Size |
 | --- | --- |
-| Scheduler state | 75 B (ready FIFOs 64 B, bitmap, current, table) |
+| Scheduler state | 79 B (ready FIFOs 64 B, bitmap, current, table, tick count) |
 | Idle task | 28 B TCB + 128 B stack |
 | Per task | 28 B TCB (36 B with the task watchdog), 24 B `rtos_task_config_t` entry in flash, and its own stack of at least 72 B (64 B saved context + 4 B guard + alignment) |
 
@@ -138,7 +138,7 @@ configurations, and are not comparable one to one.
 | | `rtos_preempt` | FreeRTOS (published) | PX5 (vendor claims) |
 | --- | --- | --- | --- |
 | Kernel flash | 0.9–1.3 KB | 5–10 KB ROM, configuration dependent [1] | "as little as 1 KB" [3] |
-| Kernel RAM | 75 B + 156 B idle task | 236 B scheduler, four priorities (ARM7 IAR port) [1] | "1 KB of RAM" [3] |
+| Kernel RAM | 79 B + 156 B idle task | 236 B scheduler, four priorities (ARM7 IAR port) [1] | "1 KB of RAM" [3] |
 | Per-task RAM | 28 B TCB + own stack (≥ 72 B) | 64 B incl. a 4-character name, plus the stack (ARM7 IAR port) [1] | Not stated |
 | Context switch | 340–393 cycles, API call to next task | 84 cycles on Cortex-M3 (Keil), switch only, without interrupt entry [1]; ~440 cycles notify-to-wake reported on the forum [2] | "< 1 µs" at 80 MHz on "typical 32-bit MCUs" [3] |
 

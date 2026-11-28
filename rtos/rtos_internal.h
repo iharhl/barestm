@@ -5,6 +5,7 @@
  * Portable scheduler internals. Not meant for a consumer.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "rtos_task.h"
@@ -50,7 +51,7 @@ void rtos_require_can_block(uint32_t primask);
 /* Register the task table. */
 void rtos_sched_init(const rtos_task_config_t *tasks, uint8_t count);
 
-/* Return nonzero once rtos_init has registered the task table. */
-uint8_t rtos_initialized(void);
+/* Return true once rtos_init has registered the task table. */
+bool rtos_initialized(void);
 
 #endif /* RTOS_INTERNAL_H */

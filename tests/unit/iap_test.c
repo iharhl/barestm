@@ -52,7 +52,7 @@ static void assert_ack_then_nak(fw_status_t status)
 
 static void assert_update_programs(const char *installed,
                                    const char *incoming_ver,
-                                   int slot_ok)
+                                   bool slot_ok)
 {
     fw_image_install_valid(iap_host.flash, 256, installed);
     iap_host_queue_version(incoming_ver);
@@ -97,7 +97,7 @@ void test_downgrade_naks_without_erase(void)
 {
     fw_image_install_valid(iap_host.flash, 256, "2.0.0");
     iap_host_queue_version("1.0.0");
-    TEST_ASSERT_EQUAL_INT(FW_ERR_VERSION, iap_update(1));
+    TEST_ASSERT_EQUAL_INT(FW_ERR_VERSION, iap_update(true));
     TEST_ASSERT_EQUAL_INT(0, iap_host.erase_calls);
     assert_nak(FW_ERR_VERSION);
 }
@@ -106,7 +106,7 @@ void test_update_programs_slot_and_reports_verify(void)
 {
     fw_handoff_t handoff;
 
-    assert_update_programs("1.0.0", "1.4.2", 1);
+    assert_update_programs("1.0.0", "1.4.2", true);
     iap_report(fw_verify(&handoff));
     TEST_ASSERT_EQUAL_INT(2, (int)usart_host.tx_len);
     TEST_ASSERT_EQUAL_UINT8(IAP_ACK, usart_host.tx[0]);
@@ -115,12 +115,12 @@ void test_update_programs_slot_and_reports_verify(void)
 
 void test_upgrade_major_accepted(void)
 {
-    assert_update_programs("1.0.0", "2.0.0", 1);
+    assert_update_programs("1.0.0", "2.0.0", true);
 }
 
 void test_incoming_leading_digits_accepted(void)
 {
-    assert_update_programs("1.0.0", "1x", 1);
+    assert_update_programs("1.0.0", "1x", true);
 }
 
 void test_corrupt_installed_skips_gate(void)
@@ -130,27 +130,27 @@ void test_corrupt_installed_skips_gate(void)
     iap_host_queue_version("1.0.0");
     iap_host_arm_incoming("1.0.0");
     /* Caller reports the slot failed verify; IAP must not re-check. */
-    TEST_ASSERT_EQUAL_INT(FW_OK, iap_update(0));
+    TEST_ASSERT_EQUAL_INT(FW_OK, iap_update(false));
     TEST_ASSERT_EQUAL_INT(1, iap_host.erase_calls);
 }
 
 void test_unparsable_installed_accepted(void)
 {
-    assert_update_programs("x.0.0", "1.0.0", 1);
+    assert_update_programs("x.0.0", "1.0.0", true);
 }
 
 void test_unparsable_incoming_naks(void)
 {
     fw_image_install_valid(iap_host.flash, 256, "1.0.0");
     iap_host_queue_version("x.0.0");
-    TEST_ASSERT_EQUAL_INT(FW_ERR_VERSION, iap_update(1));
+    TEST_ASSERT_EQUAL_INT(FW_ERR_VERSION, iap_update(true));
     TEST_ASSERT_EQUAL_INT(0, iap_host.erase_calls);
     assert_nak(FW_ERR_VERSION);
 }
 
 void test_timeout_before_version_does_not_erase(void)
 {
-    TEST_ASSERT_EQUAL_INT(FW_ERR_TIMEOUT, iap_update(0));
+    TEST_ASSERT_EQUAL_INT(FW_ERR_TIMEOUT, iap_update(false));
     TEST_ASSERT_EQUAL_INT(0, iap_host.erase_calls);
     assert_nak(FW_ERR_TIMEOUT);
 }
@@ -161,7 +161,7 @@ void test_drain_gives_up_on_continuous_rx(void)
     iap_host_queue_version("1.0.0");
     iap_host_arm_incoming("1.0.0");
     iap_host.drain_noise = 1;
-    TEST_ASSERT_EQUAL_INT(FW_OK, iap_update(1));
+    TEST_ASSERT_EQUAL_INT(FW_OK, iap_update(true));
     TEST_ASSERT_EQUAL_INT(1, iap_host.erase_calls);
     TEST_ASSERT_EQUAL_INT(1, iap_host.erase_calls_at_ack);
     TEST_ASSERT_EQUAL_INT(1, (int)usart_host.tx_len);
@@ -179,7 +179,7 @@ void test_timeout_mid_transfer(void)
     iap_host_queue_version("1.0.0");
     memset(partial, 0xA5, sizeof(partial));
     iap_host_arm_bytes(partial, sizeof(partial));
-    TEST_ASSERT_EQUAL_INT(FW_ERR_TIMEOUT, iap_update(1));
+    TEST_ASSERT_EQUAL_INT(FW_ERR_TIMEOUT, iap_update(true));
     TEST_ASSERT_EQUAL_INT(1, iap_host.erase_calls);
     assert_ack_then_nak(FW_ERR_TIMEOUT);
 }
@@ -188,8 +188,8 @@ void test_unlock_failure_naks_without_ack(void)
 {
     fw_image_install_valid(iap_host.flash, 256, "1.0.0");
     iap_host_queue_version("1.0.0");
-    iap_host.unlock_ok = 0;
-    TEST_ASSERT_EQUAL_INT(FW_ERR_FLASH, iap_update(1));
+    iap_host.unlock_ok = false;
+    TEST_ASSERT_EQUAL_INT(FW_ERR_FLASH, iap_update(true));
     TEST_ASSERT_EQUAL_INT(0, iap_host.erase_calls);
     TEST_ASSERT_EQUAL_INT(-1, iap_host.erase_calls_at_ack);
     assert_nak(FW_ERR_FLASH);
@@ -199,8 +199,8 @@ void test_erase_failure_naks_without_ack(void)
 {
     fw_image_install_valid(iap_host.flash, 256, "1.0.0");
     iap_host_queue_version("1.0.0");
-    iap_host.erase_ok = 0;
-    TEST_ASSERT_EQUAL_INT(FW_ERR_FLASH, iap_update(1));
+    iap_host.erase_ok = false;
+    TEST_ASSERT_EQUAL_INT(FW_ERR_FLASH, iap_update(true));
     TEST_ASSERT_EQUAL_INT(1, iap_host.erase_calls);
     TEST_ASSERT_EQUAL_INT(-1, iap_host.erase_calls_at_ack);
     assert_nak(FW_ERR_FLASH);
@@ -212,7 +212,7 @@ void test_flash_error_mid_transfer(void)
     iap_host_queue_version("1.0.0");
     iap_host_arm_incoming("1.0.0");
     iap_host.fail_program_after = 1;
-    TEST_ASSERT_EQUAL_INT(FW_ERR_FLASH, iap_update(1));
+    TEST_ASSERT_EQUAL_INT(FW_ERR_FLASH, iap_update(true));
     assert_ack_then_nak(FW_ERR_FLASH);
 }
 

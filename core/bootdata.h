@@ -1,6 +1,7 @@
 #ifndef BOOTDATA_H
 #define BOOTDATA_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -65,10 +66,10 @@ uint32_t bootdata_reset_cause(void);
 void bootdata_iap_enter(void) ATTR_NORETURN;
 
 /*
- * Bootloader: returns 1 if the firmware requested IAP before resetting.
+ * Bootloader: returns true if the firmware requested IAP before resetting.
  * The request is cleared in the same call, so the next reset boots
  * normally instead of re-entering IAP.
  */
-int bootdata_iap_consume(void);
+bool bootdata_iap_consume(void);
 
 #endif /* BOOTDATA_H */

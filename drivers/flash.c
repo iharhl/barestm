@@ -24,15 +24,15 @@ _Static_assert(FLASH_PROGRAM_SIZE == 8U, "C0 flash programs 64-bit words");
 
 /*
  * Wait until flash is idle, then check error flags.
- * Returns 0 on timeout or sticky SR errors.
+ * Returns false on timeout or sticky SR errors.
  */
-static int flash_wait(void)
+static bool flash_wait(void)
 {
     uint32_t spins = FLASH_WAIT_SPINS;
 
     while ((FLASH_SR & (FLASH_SR_BSY1 | FLASH_SR_CFGBSY)) != 0U) {
         if (--spins == 0U) {
-            return 0;
+            return false;
         }
     }
 
@@ -44,10 +44,10 @@ static void flash_clear_errors(void)
     FLASH_SR = FLASH_SR_ERRORS | FLASH_SR_EOP;
 }
 
-int flash_unlock(void)
+bool flash_unlock(void)
 {
     if ((FLASH_CR & FLASH_CR_LOCK) == 0U) {
-        return 1;
+        return true;
     }
 
     FLASH_KEYR = FLASH_KEY1;
@@ -61,20 +61,20 @@ void flash_lock(void)
     FLASH_CR |= FLASH_CR_LOCK;
 }
 
-int flash_erase_page(uint32_t page)
+bool flash_erase_page(uint32_t page)
 {
     if (page >= FLASH_PAGE_COUNT) {
-        return 0;
+        return false;
     }
 
     if ((FLASH_CR & FLASH_CR_LOCK) != 0U) {
-        return 0;
+        return false;
     }
 
     /* RM0490 Rev6 p.61: steps 1-3. */
     flash_clear_errors();
     if (!flash_wait()) {
-        return 0;
+        return false;
     }
 
     /* RM0490 Rev6 p.61: steps 4-5. */
@@ -84,23 +84,23 @@ int flash_erase_page(uint32_t page)
     /* RM0490 Rev6 p.61: step 6. */
     if (!flash_wait()) {
         FLASH_CR &= ~FLASH_CR_PER;
-        return 0;
+        return false;
     }
 
     FLASH_CR &= ~FLASH_CR_PER;
-    return 1;
+    return true;
 }
 
-int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
+bool flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
 {
     if ((addr < FLASH_BASE) ||
         (addr + FLASH_PROGRAM_SIZE) > (FLASH_BASE + FLASH_SIZE) ||
         (addr % FLASH_PROGRAM_SIZE) != 0U) {
-        return 0;
+        return false;
     }
 
     if ((FLASH_CR & FLASH_CR_LOCK) != 0U) {
-        return 0;
+        return false;
     }
 
     /* Assemble the 64-bit word. */
@@ -112,7 +112,7 @@ int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
     /* RM0490 Rev6 p.63: steps 1-3. */
     flash_clear_errors();
     if (!flash_wait()) {
-        return 0;
+        return false;
     }
 
     /* RM0490 Rev6 p.63: steps 4-5. */
@@ -123,16 +123,16 @@ int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
     /* RM0490 Rev6 p.63: steps 6-8. */
     if (!flash_wait()) {
         FLASH_CR &= ~FLASH_CR_PROGRAM;
-        return 0;
+        return false;
     }
     if ((FLASH_SR & FLASH_SR_EOP) == 0U) {
         FLASH_CR &= ~FLASH_CR_PROGRAM;
-        return 0;
+        return false;
     }
     flash_clear_errors();
 
     /* RM0490 Rev6 p.63: step 9. */
     FLASH_CR &= ~FLASH_CR_PROGRAM;
 
-    return 1;
+    return true;
 }

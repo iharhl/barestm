@@ -86,8 +86,8 @@ void iap_host_reset(void)
     stream_len                  = 0U;
     stream_pos                  = 0U;
     iap_host.erase_calls_at_ack = -1;
-    iap_host.unlock_ok          = 1;
-    iap_host.erase_ok           = 1;
+    iap_host.unlock_ok          = true;
+    iap_host.erase_ok           = true;
     iap_host.program_ok         = 1;
     iap_host.fail_program_after = -1;
     iap_host.erase_min_page     = 0xFFFFFFFFU;
@@ -129,19 +129,19 @@ void iap_host_arm_incoming(const char *version)
     iap_host_arm_bytes(buf, FW_SIZE);
 }
 
-int flash_unlock(void)
+bool flash_unlock(void)
 {
     return iap_host.unlock_ok;
 }
 
 void flash_lock(void) {}
 
-int flash_erase_page(uint32_t page)
+bool flash_erase_page(uint32_t page)
 {
     const uint32_t fw_page0 = FW_START_PAGE;
 
     if (page < fw_page0 || page >= FLASH_PAGE_COUNT) {
-        return 0;
+        return false;
     }
     if (page < iap_host.erase_min_page) {
         iap_host.erase_min_page = page;
@@ -152,27 +152,27 @@ int flash_erase_page(uint32_t page)
     if (page == fw_page0) {
         iap_host.erase_calls++;
         if (!iap_host.erase_ok) {
-            return 0;
+            return false;
         }
         memset(iap_host.flash, FLASH_ERASED_BYTE, FW_SIZE);
     }
     return iap_host.erase_ok;
 }
 
-int flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
+bool flash_program(uint32_t addr, const uint8_t buf[FLASH_PROGRAM_SIZE])
 {
     iap_host.program_calls++;
     if (!iap_host.program_ok) {
-        return 0;
+        return false;
     }
     if (iap_host.fail_program_after >= 0 &&
         iap_host.program_calls > iap_host.fail_program_after) {
-        return 0;
+        return false;
     }
     uint32_t offset = addr - (uint32_t)(uintptr_t)iap_host.flash;
     if (offset + FLASH_PROGRAM_SIZE > FW_SIZE) {
-        return 0;
+        return false;
     }
     memcpy(iap_host.flash + offset, buf, FLASH_PROGRAM_SIZE);
-    return 1;
+    return true;
 }

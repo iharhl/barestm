@@ -196,7 +196,8 @@ The kernel halts if a task breaks any of these rules:
 
 The tick rate is the `RTOS_TICK_HZ` CMake cache variable, 1000 Hz by
 default. The kernel programs SysTick from
-`SYSTEM_CORE_CLOCK_HZ / RTOS_TICK_HZ`.
+`SYSTEM_CORE_CLOCK_HZ / RTOS_TICK_HZ`. `rtos_tick_count()` returns the ticks
+since `rtos_start()`, wrapping after 2^32 (49.7 days at 1 kHz).
 
 Rules for the delay:
 - `rtos_delay(n)` sleeps for `n` ticks. Even `rtos_delay(1)` is guaranteed

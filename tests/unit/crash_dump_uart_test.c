@@ -25,6 +25,7 @@ void test_complete_dump_is_labeled_hex(void)
 
     memset(&dump, 0, sizeof(dump));
     dump.fault_type   = CRASH_FAULT_HARDFAULT;
+    dump.timestamp    = 0x0001E240U;
     dump.frame_status = CRASH_DUMP_FRAME_VALID;
     dump.exc_return   = 0xFFFFFFF9U;
     dump.fault_sp     = 0x20000080U;
@@ -42,6 +43,7 @@ void test_complete_dump_is_labeled_hex(void)
                                RESET_CAUSE_SW | RESET_CAUSE_PIN));
     TEST_ASSERT_NOT_NULL(strstr(out, "CRASH\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "type=0x00000003\r\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "time=0x0001E240\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "status=0x00000001\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "pc=0x00001006\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "lr=0x00001005\r\n"));
@@ -58,7 +60,6 @@ void test_complete_dump_is_labeled_hex(void)
     TEST_ASSERT_NOT_NULL(strstr(out, "icsr=0x00000003\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "reset=0x0000000C\r\n"));
     TEST_ASSERT_NULL(strstr(out, "magic="));
-    TEST_ASSERT_NULL(strstr(out, "timestamp="));
     TEST_ASSERT_NULL(strstr(out, "reserved="));
 }
 
@@ -80,7 +81,7 @@ void test_flush_failure_is_reported(void)
 
     memset(&dump, 0, sizeof(dump));
     dump.magic          = CRASH_DUMP_MAGIC;
-    usart_host.flush_ok = 0;
+    usart_host.flush_ok = false;
 
     TEST_ASSERT_FALSE(
         crash_dump_uart_report((const volatile crash_dump_t *)&dump, 0U));

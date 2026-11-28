@@ -1,5 +1,6 @@
 #include "malloc.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "interrupts.h"
@@ -136,28 +137,28 @@ static block_t *next_phys(const block_t *b)
     return (block_t *)((uint8_t *)b + MALLOC_BLOCK_SIZE(b));
 }
 
-static int is_within_heap(const void *p)
+static bool is_within_heap(const void *p)
 {
     return (const uint8_t *)p >= heap_start_ptr &&
            (const uint8_t *)p < heap_end_ptr;
 }
 
 /* True if size is a legal physical step that stays inside the heap. */
-static int malloc_block_size_sane(const block_t *b)
+static bool malloc_block_size_sane(const block_t *b)
 {
     const uint32_t sz = MALLOC_BLOCK_SIZE(b);
     const uint8_t *end;
 
     if (sz < MALLOC_MIN_BLOCK_SIZE || (sz % MALLOC_ALIGN) != 0U) {
-        return 0;
+        return false;
     }
 
     end = (const uint8_t *)b + sz;
     if (end < (const uint8_t *)b || end > heap_end_ptr) {
-        return 0;
+        return false;
     }
 
-    return 1;
+    return true;
 }
 
 /* ------------------------------------------------------------------ */

@@ -5,6 +5,7 @@
 #include "iap.h"
 #include "log.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -35,7 +36,7 @@ static void iap_systick_stop(void)
     STK_CVR = 0U;
 }
 
-static int iap_match_magic(uint32_t *matched, uint8_t byte)
+static bool iap_match_magic(uint32_t *matched, uint8_t byte)
 {
     const uint8_t magic[FW_MAGIC_SIZE] = { (uint8_t)FW_MAGIC,
                                            (uint8_t)(FW_MAGIC >> 8),
@@ -45,7 +46,7 @@ static int iap_match_magic(uint32_t *matched, uint8_t byte)
     if (byte != magic[*matched]) {
         *matched = 0U;
         if (byte != magic[0]) {
-            return 0;
+            return false;
         }
     }
 
@@ -53,7 +54,7 @@ static int iap_match_magic(uint32_t *matched, uint8_t byte)
     return *matched == FW_MAGIC_SIZE;
 }
 
-int iap_listen(uint32_t timeout_ms)
+bool iap_listen(uint32_t timeout_ms)
 {
     uint32_t matched = 0U;
     uint32_t elapsed = 0U;
@@ -68,7 +69,7 @@ int iap_listen(uint32_t timeout_ms)
 
         if (rx == USART_RX_DATA && iap_match_magic(&matched, byte)) {
             iap_systick_stop();
-            return 1;
+            return true;
         }
 
         if (timeout_ms == 0U) {
@@ -79,13 +80,13 @@ int iap_listen(uint32_t timeout_ms)
             elapsed++;
             if (elapsed >= timeout_ms) {
                 iap_systick_stop();
-                return 0;
+                return false;
             }
         }
     }
 }
 
-static int iap_read_byte(uint8_t *out, uint32_t timeout_ms)
+static bool iap_read_byte(uint8_t *out, uint32_t timeout_ms)
 {
     uint32_t elapsed = 0U;
     uint8_t byte     = 0U;
@@ -93,26 +94,26 @@ static int iap_read_byte(uint8_t *out, uint32_t timeout_ms)
     for (;;) {
         if (usart_read_byte(&byte) == USART_RX_DATA) {
             *out = byte;
-            return 1;
+            return true;
         }
 
         if ((STK_CSR & STK_CSR_COUNTFLAG) != 0U) {
             elapsed++;
             if (elapsed >= timeout_ms) {
-                return 0;
+                return false;
             }
         }
     }
 }
 
-static int iap_read_granule(uint8_t buf[FLASH_PROGRAM_SIZE])
+static bool iap_read_granule(uint8_t buf[FLASH_PROGRAM_SIZE])
 {
     for (uint8_t i = 0U; i < FLASH_PROGRAM_SIZE; i++) {
         if (!iap_read_byte(&buf[i], IAP_BYTE_TIMEOUT_MS)) {
-            return 0;
+            return false;
         }
     }
-    return 1;
+    return true;
 }
 
 static void iap_nak(fw_status_t status)
@@ -122,9 +123,9 @@ static void iap_nak(fw_status_t status)
     (void)usart_flush(0U);
 }
 
-static fw_status_t iap_fail(fw_status_t status, int flash_held)
+static fw_status_t iap_fail(fw_status_t status, bool flash_held)
 {
-    if (flash_held != 0) {
+    if (flash_held) {
         flash_lock();
         irq_enable();
     }
@@ -148,7 +149,7 @@ static void iap_drain_rx(void)
 
     while (idle_ms < IAP_DRAIN_MS && total_ms < IAP_DRAIN_MAX_MS) {
         const usart_rx_status_t rx = usart_read_byte(&byte);
-        const int tick             = (STK_CSR & STK_CSR_COUNTFLAG) != 0U;
+        const bool tick            = (STK_CSR & STK_CSR_COUNTFLAG) != 0U;
 
         if (rx == USART_RX_DATA) {
             idle_ms = 0U;
@@ -161,13 +162,14 @@ static void iap_drain_rx(void)
     }
 }
 
-static int iap_parse_major(const char version[FW_VERSION_SIZE], unsigned *major)
+static bool iap_parse_major(const char version[FW_VERSION_SIZE],
+                            unsigned *major)
 {
     unsigned i = 0U;
     unsigned m = 0U;
 
     if (version == 0 || major == 0) {
-        return 0;
+        return false;
     }
 
     while (i < FW_VERSION_SIZE && version[i] >= '0' && version[i] <= '9') {
@@ -176,46 +178,46 @@ static int iap_parse_major(const char version[FW_VERSION_SIZE], unsigned *major)
     }
 
     if (i == 0U) {
-        return 0;
+        return false;
     }
 
     *major = m;
-    return 1;
+    return true;
 }
 
 /* Version compatibility check against the installed footer. */
-static int iap_major_accepted(unsigned want)
+static bool iap_major_accepted(unsigned want)
 {
     const fw_footer_t *footer = (const fw_footer_t *)FW_FOOTER_BASE;
     unsigned have             = 0U;
 
     if (!iap_parse_major(footer->version, &have)) {
-        return 1;
+        return true;
     }
 
     return want >= have;
 }
 
-static int iap_erase_fw(void)
+static bool iap_erase_fw(void)
 {
     for (uint32_t page = FW_START_PAGE; page < FLASH_PAGE_COUNT; page++) {
         if (!flash_erase_page(page)) {
-            return 0;
+            return false;
         }
     }
-    return 1;
+    return true;
 }
 
-static int iap_program_granule(uintptr_t addr, const uint8_t *buf)
+static bool iap_program_granule(uintptr_t addr, const uint8_t *buf)
 {
     if ((addr < (uintptr_t)FW_BASE) ||
         (addr + FLASH_PROGRAM_SIZE) > ((uintptr_t)FW_BASE + FW_SIZE)) {
-        return 0;
+        return false;
     }
     return flash_program((uint32_t)addr, buf);
 }
 
-fw_status_t iap_update(int slot_ok)
+fw_status_t iap_update(bool slot_ok)
 {
     char incoming[FW_VERSION_SIZE];
     unsigned want = 0U;
@@ -229,26 +231,26 @@ fw_status_t iap_update(int slot_ok)
         uint8_t byte = 0U;
 
         if (!iap_read_byte(&byte, IAP_BYTE_TIMEOUT_MS)) {
-            return iap_fail(FW_ERR_TIMEOUT, 0);
+            return iap_fail(FW_ERR_TIMEOUT, false);
         }
         incoming[i] = (char)byte;
     }
 
     /* Parse incoming version. */
     if (!iap_parse_major(incoming, &want)) {
-        return iap_fail(FW_ERR_VERSION, 0);
+        return iap_fail(FW_ERR_VERSION, false);
     }
 
     /* If installed firmware is valid - check for version compatibility. */
     if (slot_ok && !iap_major_accepted(want)) {
-        return iap_fail(FW_ERR_VERSION, 0);
+        return iap_fail(FW_ERR_VERSION, false);
     }
 
     irq_disable();
 
     /* Unlock flash and erase installed firmware. */
     if (!flash_unlock() || !iap_erase_fw()) {
-        return iap_fail(FW_ERR_FLASH, 1);
+        return iap_fail(FW_ERR_FLASH, true);
     }
 
     /* Prep the USART. */
@@ -261,10 +263,10 @@ fw_status_t iap_update(int slot_ok)
 
     for (uint32_t offset = 0U; offset < FW_SIZE; offset += FLASH_PROGRAM_SIZE) {
         if (!iap_read_granule(granule)) {
-            return iap_fail(FW_ERR_TIMEOUT, 1);
+            return iap_fail(FW_ERR_TIMEOUT, true);
         }
         if (!iap_program_granule(FW_BASE + offset, granule)) {
-            return iap_fail(FW_ERR_FLASH, 1);
+            return iap_fail(FW_ERR_FLASH, true);
         }
     }
 

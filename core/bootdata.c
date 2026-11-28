@@ -39,12 +39,12 @@ void bootdata_iap_enter(void)
     system_reset();
 }
 
-int bootdata_iap_consume(void)
+bool bootdata_iap_consume(void)
 {
     if (BOOTDATA->iap_request != BOOTDATA_IAP_MAGIC) {
-        return 0;
+        return false;
     }
     BOOTDATA->iap_request = 0U;
     cpu_dsb();
-    return 1;
+    return true;
 }

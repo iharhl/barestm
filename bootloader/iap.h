@@ -1,6 +1,8 @@
 #ifndef IAP_H
 #define IAP_H
 
+#include <stdbool.h>
+
 #include "verify.h"
 
 #define IAP_ACK             0x4BU /* 'K' */
@@ -15,9 +17,9 @@
 /*
  * Poll the console UART for the 4-byte enter magic.
  * timeout_ms == 0 waits forever.
- * Returns 1 if the magic matched.
+ * Returns true if the magic matched.
  */
-int iap_listen(uint32_t timeout_ms);
+bool iap_listen(uint32_t timeout_ms);
 
 /*
  * Run one IAP transfer: version check, erase, receive, program.
@@ -27,7 +29,7 @@ int iap_listen(uint32_t timeout_ms);
  * NOTE: caller should still verify the complete image and send another ACK
  * to the host.
  */
-fw_status_t iap_update(int slot_ok);
+fw_status_t iap_update(bool slot_ok);
 
 /* Tell the host the post-program verify result (ACK or NAK + status). */
 void iap_report(fw_status_t status);

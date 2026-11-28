@@ -11,7 +11,7 @@ uint64_t crash_dump_stack[CRASH_STACK_SIZE / sizeof(uint64_t)];
  * Frame must lie in application SRAM, clear of the boot-data region and of
  * crash_dump_stack (the capture runs there, so it would overwrite the frame).
  */
-static inline int crash_dump_frame_address_valid(uintptr_t frame_address)
+static inline bool crash_dump_frame_address_valid(uintptr_t frame_address)
 {
     const uintptr_t stack_lo = (uintptr_t)crash_dump_stack;
     const uintptr_t stack_hi = stack_lo + sizeof(crash_dump_stack);
@@ -71,7 +71,7 @@ void crash_dump_finish(const uint32_t *frame,
 #endif
 
     dump->icsr       = SCB_ICSR;
-    dump->timestamp  = 0U; /* TODO: no time source is configured yet */
+    dump->timestamp  = crash_dump_timestamp_cb();
     dump->fault_type = fault_type;
     dump->exc_return = exc_return;
     dump->aux        = aux;
@@ -91,7 +91,12 @@ void crash_dump_finish(const uint32_t *frame,
     system_halt();
 }
 
-int crash_dump_present(void)
+ATTR_WEAK uint32_t crash_dump_timestamp_cb(void)
+{
+    return 0U; /* No time source. */
+}
+
+bool crash_dump_present(void)
 {
     return BOOTDATA->crash.magic == CRASH_DUMP_MAGIC;
 }
