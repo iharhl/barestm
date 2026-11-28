@@ -73,10 +73,16 @@ void rtos_init(const rtos_task_config_t *tasks, size_t count);
  */
 void rtos_start(void) ATTR_NORETURN;
 
-/* Block the running task for ticks. Zero yields; RTOS_WAIT_FOREVER halts.
+/* Block the running task for ticks. Zero ticks yields, RTOS_WAIT_FOREVER halts.
  * Task context only, with no mutex held and no crit nested.
  */
 void rtos_delay(uint32_t ticks);
+
+/* Block until *last_wake + period, then advance *last_wake by period.
+ * Seed *last_wake with rtos_tick_count(). Reseed to drop the missed periods.
+ * A null last_wake, a zero or RTOS_WAIT_FOREVER period result in halt.
+ */
+bool rtos_delay_until(uint32_t *last_wake, uint32_t period);
 
 /* Requeue behind tasks of the same priority and reschedule. Same rules as
  * rtos_delay.

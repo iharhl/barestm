@@ -137,12 +137,11 @@ void rtos_start(void)
 
 void rtos_delay(uint32_t ticks)
 {
-    uint32_t key = rtos_crit_enter();
-    rtos_require_running_task();
-    /* Delay FOREVER: task has no wake path. */
     if (ticks == RTOS_WAIT_FOREVER) {
         system_panic();
     }
+    uint32_t key = rtos_crit_enter();
+    rtos_require_running_task();
     rtos_require_can_block(key);
     if (ticks == 0U) {
         /* Yield: leave the CPU but stay ready, behind anyone already queued. */
@@ -155,6 +154,26 @@ void rtos_delay(uint32_t ticks)
     rtos_port_pend_switch();
     /* Sync to take PendSV before returning to the caller. */
     rtos_crit_exit_sync(key);
+}
+
+bool rtos_delay_until(uint32_t *last_wake, uint32_t period)
+{
+    if (last_wake == 0 || period == 0U || period == RTOS_WAIT_FOREVER) {
+        system_panic();
+    }
+    uint32_t key = rtos_crit_enter();
+    rtos_require_running_task();
+    rtos_require_can_block(key);
+    uint32_t elapsed = rtos_tick_count() - *last_wake;
+    bool should_delay  = elapsed < period;
+    *last_wake += period;
+    if (should_delay) {
+        g_rtos_current->state       = RTOS_STATE_DELAYED;
+        g_rtos_current->delay_ticks = period - elapsed;
+        rtos_port_pend_switch();
+    }
+    rtos_crit_exit_sync(key);
+    return should_delay;
 }
 
 void rtos_yield(void)

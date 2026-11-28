@@ -201,8 +201,11 @@ since `rtos_start()`, wrapping after 2^32 (49.7 days at 1 kHz).
 
 Rules for the delay:
 - `rtos_delay(n)` sleeps for `n` ticks. Even `rtos_delay(1)` is guaranteed
-  to go into `DELAYED` state.
-- `rtos_delay(RTOS_WAIT_FOREVER)` is not allowed and halts.
+  to go into `DELAYED` state. `RTOS_WAIT_FOREVER` is not allowed and halts.
+- `rtos_delay_until(&last_wake, period)` wakes at `last_wake + period` and
+  advances `last_wake` by `period`. Seed `last_wake` with `rtos_tick_count()`.
+  Reseed to skip the missed periods. A tick that arrives during the call wakes
+  the task one tick late.
 
 ## Optional task watchdog
 

@@ -605,6 +605,133 @@ void test_delay_forever_halts(void)
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_RUNNING, tcb_a.state);
 }
 
+void test_delay_until_wakes_on_period_boundary(void)
+{
+    uint32_t last_wake;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+
+    last_wake = rtos_tick_count();
+    rtos_sched_tick();
+    rtos_sched_tick();
+    rtos_sched_tick();
+    TEST_ASSERT_TRUE(rtos_delay_until(&last_wake, 10U));
+    TEST_ASSERT_EQUAL_UINT32(10U, last_wake);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT32(7U, tcb_a.delay_ticks);
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+
+    for (uint8_t i = 0U; i < 6U; i++) {
+        rtos_sched_tick();
+    }
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(10U, rtos_tick_count());
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+}
+
+void test_delay_until_across_tick_wrap(void)
+{
+    uint32_t last_wake = UINT32_MAX - 2U;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+    s_tick_count = UINT32_MAX - 1U;
+
+    TEST_ASSERT_TRUE(rtos_delay_until(&last_wake, 5U));
+    TEST_ASSERT_EQUAL_UINT32(2U, last_wake);
+    TEST_ASSERT_EQUAL_UINT32(4U, tcb_a.delay_ticks);
+    host_switch();
+
+    for (uint8_t i = 0U; i < 3U; i++) {
+        rtos_sched_tick();
+    }
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(2U, rtos_tick_count());
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+}
+
+void test_delay_until_overrun_keeps_phase_without_blocking(void)
+{
+    uint32_t last_wake = 0U;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+    s_tick_count = 25U;
+
+    /* Boundaries 10 and 20 have passed: both return at once. */
+    TEST_ASSERT_FALSE(rtos_delay_until(&last_wake, 10U));
+    TEST_ASSERT_EQUAL_UINT32(10U, last_wake);
+    TEST_ASSERT_FALSE(rtos_delay_until(&last_wake, 10U));
+    TEST_ASSERT_EQUAL_UINT32(20U, last_wake);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_RUNNING, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+
+    TEST_ASSERT_TRUE(rtos_delay_until(&last_wake, 10U));
+    TEST_ASSERT_EQUAL_UINT32(30U, last_wake);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT32(5U, tcb_a.delay_ticks);
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
+}
+
+void test_delay_until_tick_before_switch_wakes_late_once(void)
+{
+    uint32_t last_wake = 0U;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+
+    /* SysTick taken before PendSV is skipped for the still-current task. */
+    TEST_ASSERT_TRUE(rtos_delay_until(&last_wake, 4U));
+    rtos_sched_tick();
+    host_switch();
+    for (uint8_t i = 0U; i < 3U; i++) {
+        rtos_sched_tick();
+    }
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_DELAYED, tcb_a.state);
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT32(5U, rtos_tick_count());
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    host_switch();
+
+    /* The next boundary stays at 8. */
+    TEST_ASSERT_TRUE(rtos_delay_until(&last_wake, 4U));
+    TEST_ASSERT_EQUAL_UINT32(8U, last_wake);
+    TEST_ASSERT_EQUAL_UINT32(3U, tcb_a.delay_ticks);
+}
+
+void test_delay_until_rejects_bad_args_and_mutex_held(void)
+{
+    uint32_t last_wake = 0U;
+    rtos_mutex_t mutex;
+
+    make_task(&tcb_a, stack_a, 5U);
+    make_task(&tcb_b, stack_b, 7U);
+    rtos_mutex_init(&mutex, 1U);
+    start_tasks();
+
+    EXPECT_HALT((void)rtos_delay_until(0, 10U));
+    EXPECT_HALT((void)rtos_delay_until(&last_wake, 0U));
+    EXPECT_HALT((void)rtos_delay_until(&last_wake, RTOS_WAIT_FOREVER));
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_RUNNING, tcb_a.state);
+
+    /* Overrun does not block, but holding a mutex still halts. Crit must be
+     * clear so the halt comes from the mutex. */
+    s_tick_count = 20U;
+    rtos_mutex_lock(&mutex);
+    TEST_ASSERT_EQUAL_UINT32(0U, rtos_crit_enter());
+    rtos_crit_exit(0U);
+    EXPECT_HALT((void)rtos_delay_until(&last_wake, 10U));
+}
+
 void test_sem_null_pointer_halts(void)
 {
     EXPECT_HALT(rtos_sem_init(0, 0U));
@@ -1394,6 +1521,11 @@ int main(void)
     RUN_TEST(test_stack_guard_corrupt_halts_on_switch);
     RUN_TEST(test_tick_scan_many_tasks);
     RUN_TEST(test_delay_forever_halts);
+    RUN_TEST(test_delay_until_wakes_on_period_boundary);
+    RUN_TEST(test_delay_until_across_tick_wrap);
+    RUN_TEST(test_delay_until_overrun_keeps_phase_without_blocking);
+    RUN_TEST(test_delay_until_tick_before_switch_wakes_late_once);
+    RUN_TEST(test_delay_until_rejects_bad_args_and_mutex_held);
     RUN_TEST(test_sem_null_pointer_halts);
     RUN_TEST(test_mutex_null_pointer_halts);
     RUN_TEST(test_init_after_start_halts);
