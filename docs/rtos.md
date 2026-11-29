@@ -205,6 +205,11 @@ bigger, send an index or pointer into a static pool.
   semaphore's `take`, and the waiters on each side are ordered by `run_prio`,
   FIFO within a priority.
 
+Monitoring can be done via the following APIs:
+- `rtos_queue_count()` for items in the queue
+- `rtos_queue_space()` for space left in the queue
+- `rtos_queue_peak()` for most items the ring has held since init
+
 ## Mutex
 
 ```c

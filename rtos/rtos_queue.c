@@ -16,6 +16,7 @@ void rtos_queue_init(rtos_queue_t *q, uint32_t *buf, uint8_t depth)
     q->depth     = depth;
     q->head      = 0U;
     q->count     = 0U;
+    q->peak      = 0U;
 }
 
 /* Ring slot n places after head (wrapped). Same as (head + n) % depth */
@@ -34,6 +35,9 @@ static void ring_push(rtos_queue_t *q, uint32_t item)
 {
     q->buf[ring_slot(q, q->count)] = item;
     q->count++;
+    if (q->count > q->peak) {
+        q->peak = q->count;
+    }
 }
 
 /* Wait on wait_head with wait_arg in the TCB, then return the wait result. */
@@ -138,4 +142,28 @@ bool rtos_queue_recv(rtos_queue_t *q, uint32_t *item, uint32_t timeout_ticks)
     RTOS_TRACE_LOCKED(
         RTOS_TRACE_QUEUE_RECV(q, got ? *item : 0U, timeout_ticks, got));
     return got;
+}
+
+uint8_t rtos_queue_count(const rtos_queue_t *q)
+{
+    if (q == 0) {
+        system_panic();
+    }
+    return *(const volatile uint8_t *)&q->count;
+}
+
+uint8_t rtos_queue_space(const rtos_queue_t *q)
+{
+    if (q == 0) {
+        system_panic();
+    }
+    return (uint8_t)(q->depth - *(const volatile uint8_t *)&q->count);
+}
+
+uint8_t rtos_queue_peak(const rtos_queue_t *q)
+{
+    if (q == 0) {
+        system_panic();
+    }
+    return *(const volatile uint8_t *)&q->peak;
 }

@@ -1691,7 +1691,8 @@ void test_queue_try_send_recv_keeps_order_across_wrap(void)
     TEST_ASSERT_TRUE(rtos_queue_send(&q, 2U, 0U));
     TEST_ASSERT_TRUE(rtos_queue_send(&q, 3U, 0U));
     TEST_ASSERT_FALSE(rtos_queue_send(&q, 4U, 0U));
-    TEST_ASSERT_EQUAL_UINT8(3U, q.count);
+    TEST_ASSERT_EQUAL_UINT8(3U, rtos_queue_count(&q));
+    TEST_ASSERT_EQUAL_UINT8(0U, rtos_queue_space(&q));
 
     TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
     TEST_ASSERT_EQUAL_UINT32(1U, item);
@@ -1700,6 +1701,8 @@ void test_queue_try_send_recv_keeps_order_across_wrap(void)
 
     /* Tail wraps to slot 0 and 1 while head is at slot 2. */
     TEST_ASSERT_TRUE(rtos_queue_send(&q, 5U, 0U));
+    /* Refilling below the old peak leaves it. */
+    TEST_ASSERT_EQUAL_UINT8(3U, rtos_queue_peak(&q));
     TEST_ASSERT_TRUE(rtos_queue_send(&q, 6U, 0U));
     TEST_ASSERT_EQUAL_UINT32(5U, buf[0]);
     TEST_ASSERT_EQUAL_UINT32(6U, buf[1]);
@@ -1710,6 +1713,10 @@ void test_queue_try_send_recv_keeps_order_across_wrap(void)
     TEST_ASSERT_EQUAL_UINT32(5U, item);
     TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
     TEST_ASSERT_EQUAL_UINT32(6U, item);
+    TEST_ASSERT_EQUAL_UINT8(0U, rtos_queue_count(&q));
+    TEST_ASSERT_EQUAL_UINT8(3U, rtos_queue_space(&q));
+    /* Draining keeps the peak. */
+    TEST_ASSERT_EQUAL_UINT8(3U, rtos_queue_peak(&q));
 
     item = 99U;
     TEST_ASSERT_FALSE(rtos_queue_recv(&q, &item, 0U));
@@ -1755,6 +1762,7 @@ void test_queue_send_hands_item_to_most_urgent_receiver(void)
     TEST_ASSERT_NULL(tcb_b.wait_head);
     TEST_ASSERT_EQUAL_PTR(&tcb_a, q.recv_wait);
     TEST_ASSERT_EQUAL_UINT8(0U, q.count);
+    TEST_ASSERT_EQUAL_UINT8(0U, rtos_queue_peak(&q));
     TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
 
     /* The next send goes to A, which then stops counting down. */
@@ -1898,6 +1906,9 @@ void test_queue_rejects_bad_args_and_blocking_rules(void)
     rtos_host_crit_reset();
     EXPECT_HALT((void)rtos_queue_recv(&q, 0, 0U));
     rtos_host_crit_reset();
+    EXPECT_HALT((void)rtos_queue_count(0));
+    EXPECT_HALT((void)rtos_queue_space(0));
+    EXPECT_HALT((void)rtos_queue_peak(0));
 
     /* With a mutex held, a try is fine; a wait halts. */
     rtos_mutex_lock(&mutex);

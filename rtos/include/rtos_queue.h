@@ -20,6 +20,7 @@ typedef struct {
     uint8_t depth;         /* size of buf */
     uint8_t head;          /* index of the oldest item */
     uint8_t count;         /* number of items in buf */
+    uint8_t peak;          /* most items buf has held since init */
 } rtos_queue_t;
 
 /* Initialize empty queue with buf[depth]. */
@@ -41,5 +42,16 @@ bool rtos_queue_send(rtos_queue_t *q, uint32_t item, uint32_t timeout_ticks);
  * Returns true if received, false on timeout or a failed try.
  */
 bool rtos_queue_recv(rtos_queue_t *q, uint32_t *item, uint32_t timeout_ticks);
+
+/* Items stored in the ring. */
+uint8_t rtos_queue_count(const rtos_queue_t *q);
+
+/* Free slots in the ring. */
+uint8_t rtos_queue_space(const rtos_queue_t *q);
+
+/* Most items the ring has held since init. An item that goes straight to a
+ * waiting receiver never enters the ring, so it does not count.
+ */
+uint8_t rtos_queue_peak(const rtos_queue_t *q);
 
 #endif /* RTOS_QUEUE_H */
