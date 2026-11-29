@@ -317,6 +317,14 @@ for example:
   `TASK_BLOCK` to `OnTaskStopReady`, and `ISR_ENTER`/`ISR_EXIT` to
   `RecordEnterISR`/`RecordExitISR`.
 
+### CPU load from switch events
+
+The kernel keeps no run-time counters, but the switch hooks are enough to
+derive them. A task holds the CPU from its `TASK_SWITCHED_IN` to the next
+`TASK_SWITCHED_OUT`. Adding up those intervals per task over a window gives
+each task's share, and the CPU load is whatever idle did not use. Idle is
+the last entry of `rtos_task_info()`.
+
 ## Optional task watchdog
 
 Configure with `-DRTOS_WDG_ENABLED=ON` and include `"rtos_wdg.h"`. Without
