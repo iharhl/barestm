@@ -12,6 +12,7 @@
 #include "rtos_queue.h"
 #include "rtos_sem.h"
 #include "rtos_task.h"
+#include "rtos_trace.h"
 #include "rtos_wdg.h"
 
 #endif /* RTOS_H */

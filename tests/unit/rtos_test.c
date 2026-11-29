@@ -24,6 +24,8 @@ static uint8_t s_switch_pending;
 #include "rtos_crit.h"
 #include "system.h"
 
+#define RTOS_TRACE_ENABLED
+
 #include "rtos_sched.c"
 #include "rtos_task.c"
 #include "rtos_sem.c"
@@ -35,6 +37,47 @@ static uint8_t s_switch_pending;
 static uint32_t crash_count;
 static uint32_t crash_type;
 static uint32_t crash_aux;
+
+#define TRACE_LOG_SIZE 64U
+
+typedef struct {
+    enum trace_id id;
+    const void *obj;
+    uint32_t a;
+    uint32_t b;
+    uint32_t c;
+    uint32_t primask; /* kernel lock state when the hook ran */
+} trace_event_t;
+
+static trace_event_t trace_log[TRACE_LOG_SIZE];
+static uint32_t trace_len; /* events fired; only the first 64 are kept */
+
+void trace_host_record(
+    enum trace_id id, const void *obj, uint32_t a, uint32_t b, uint32_t c)
+{
+    if (trace_len < TRACE_LOG_SIZE) {
+        trace_log[trace_len] =
+            (trace_event_t) { id, obj, a, b, c, s_host_primask };
+    }
+    trace_len++;
+}
+
+/* Check event i of the log, and that its hook ran under the kernel lock. */
+static void assert_trace(uint32_t i,
+                         enum trace_id id,
+                         const void *obj,
+                         uint32_t a,
+                         uint32_t b,
+                         uint32_t c)
+{
+    TEST_ASSERT_LESS_THAN_UINT32(trace_len, i);
+    TEST_ASSERT_EQUAL_INT(id, trace_log[i].id);
+    TEST_ASSERT_EQUAL_PTR(obj, trace_log[i].obj);
+    TEST_ASSERT_EQUAL_UINT32(a, trace_log[i].a);
+    TEST_ASSERT_EQUAL_UINT32(b, trace_log[i].b);
+    TEST_ASSERT_EQUAL_UINT32(c, trace_log[i].c);
+    TEST_ASSERT_NOT_EQUAL_UINT32(0U, trace_log[i].primask);
+}
 
 /* Exercise the production weak watchdog and stack-overflow handlers. */
 void crash_dump_save(const uint32_t *frame,
@@ -73,16 +116,24 @@ static void host_sched_reset(void)
     }
 }
 
+/* PendSV: pick the next task with IRQs masked, as isr_pendsv does. */
+static void host_pendsv(void)
+{
+    uint32_t key = rtos_crit_enter();
+    (void)rtos_sched_next();
+    rtos_crit_exit(key);
+}
+
 static void host_start(void)
 {
     g_rtos_current = 0;
-    (void)rtos_sched_next();
+    host_pendsv();
 }
 
 static void host_switch(void)
 {
     s_switch_pending = 0U;
-    (void)rtos_sched_next();
+    host_pendsv();
 }
 
 static rtos_tcb_t *host_ready_head(uint8_t prio)
@@ -160,6 +211,7 @@ static void reset_fixture(void)
     crash_count      = 0U;
     crash_type       = 0U;
     crash_aux        = 0U;
+    trace_len        = 0U;
     host_in_isr      = 0U;
     s_switch_pending = 0U;
     memset(&tcb_a, 0, sizeof(tcb_a));
@@ -698,6 +750,164 @@ void test_task_info_reports_waits(void)
     TEST_ASSERT_EQUAL_INT(RTOS_STATE_READY, info.state);
     TEST_ASSERT_EQUAL_UINT32(0U, info.delay_ticks);
     TEST_ASSERT_NULL(info.wait_list);
+}
+
+void test_trace_switch_block_timeout_and_wake(void)
+{
+    rtos_sem_t sem;
+
+    rtos_sem_init(&sem, 0U);
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+    /* The first switch has no outgoing task. */
+    TEST_ASSERT_EQUAL_UINT32(1U, trace_len);
+    assert_trace(0U, TR_SWITCHED_IN, &tcb_a, 0U, 0U, 0U);
+
+    /* The host port does not switch inside the call, so the take returns
+     * at once and its after-wake hook runs under RTOS_TRACE_LOCKED. */
+    trace_len = 0U;
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 2U));
+    assert_trace(0U, TR_BLOCK, &tcb_a, (uint32_t)(uintptr_t)&sem.wait_head, 2U,
+                 0U);
+    assert_trace(1U, TR_SEM_TAKE, &sem, 2U, 0U, 0U);
+    TEST_ASSERT_EQUAL_UINT32(0U, s_host_primask);
+
+    host_switch();
+    assert_trace(2U, TR_SWITCHED_OUT, &tcb_a, 0U, 0U, 0U);
+    assert_trace(3U, TR_SWITCHED_IN, &tcb_b, 0U, 0U, 0U);
+
+    rtos_sched_tick();
+    rtos_sched_tick();
+    assert_trace(4U, TR_TICK, 0, 1U, 0U, 0U);
+    assert_trace(5U, TR_TICK, 0, 2U, 0U, 0U);
+    assert_trace(6U, TR_TIMEOUT, &tcb_a, 0U, 0U, 0U);
+    assert_trace(7U, TR_READY, &tcb_a, 0U, 0U, 0U);
+    TEST_ASSERT_EQUAL_UINT32(8U, trace_len);
+
+    /* A give that wakes a waiter: READY first, then the give. */
+    host_switch();
+    (void)rtos_sem_take(&sem, RTOS_WAIT_FOREVER);
+    host_switch();
+    trace_len = 0U;
+    rtos_sem_give(&sem);
+    assert_trace(0U, TR_READY, &tcb_a, 0U, 0U, 0U);
+    assert_trace(1U, TR_SEM_GIVE, &sem, 0U, 0U, 0U);
+    TEST_ASSERT_EQUAL_UINT32(2U, trace_len);
+}
+
+void test_trace_delays_and_same_task_switch(void)
+{
+    uint32_t last_wake = 0U;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+    trace_len = 0U;
+
+    /* A yield that picks the same task fires no hooks. */
+    rtos_yield();
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+    TEST_ASSERT_EQUAL_UINT32(0U, trace_len);
+
+    rtos_delay(3U);
+    assert_trace(0U, TR_BLOCK, &tcb_a, 0U, 3U, 0U);
+    host_switch();
+    rtos_sched_tick();
+    rtos_sched_tick();
+    rtos_sched_tick();
+    /* A delay ends without a TIMEOUT event. */
+    assert_trace(6U, TR_READY, &tcb_a, 0U, 0U, 0U);
+    TEST_ASSERT_EQUAL_UINT32(7U, trace_len);
+    host_switch();
+
+    /* 3 ticks have passed, so the 5-tick period blocks for 2. */
+    trace_len = 0U;
+    TEST_ASSERT_TRUE(rtos_delay_until(&last_wake, 5U));
+    assert_trace(0U, TR_BLOCK, &tcb_a, 0U, 2U, 0U);
+    TEST_ASSERT_EQUAL_UINT32(1U, trace_len);
+}
+
+void test_trace_api_results(void)
+{
+    rtos_sem_t sem;
+    rtos_mutex_t mutex;
+    rtos_queue_t q;
+    uint32_t buf[1];
+    uint32_t item = 0U;
+
+    rtos_sem_init(&sem, 1U);
+    rtos_mutex_init(&mutex, 0U);
+    rtos_queue_init(&q, buf, 1U);
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+    trace_len = 0U;
+
+    TEST_ASSERT_TRUE(rtos_sem_take(&sem, 0U));
+    TEST_ASSERT_FALSE(rtos_sem_take(&sem, 0U));
+    rtos_mutex_lock(&mutex);
+    rtos_mutex_unlock(&mutex);
+    rtos_event_set(&tcb_a, 0x5U);
+    TEST_ASSERT_EQUAL_UINT32(0x4U, rtos_event_wait(0x6U, 0U));
+    TEST_ASSERT_EQUAL_UINT32(0U, rtos_event_wait(0x2U, 0U));
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 7U, 0U));
+    TEST_ASSERT_FALSE(rtos_queue_send(&q, 8U, 0U));
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_FALSE(rtos_queue_recv(&q, &item, 0U));
+
+    assert_trace(0U, TR_SEM_TAKE, &sem, 0U, 1U, 0U);
+    assert_trace(1U, TR_SEM_TAKE, &sem, 0U, 0U, 0U);
+    assert_trace(2U, TR_MUTEX_LOCK, &mutex, 0U, 0U, 0U);
+    assert_trace(3U, TR_MUTEX_UNLOCK, &mutex, 0U, 0U, 0U);
+    assert_trace(4U, TR_EVENT_SET, &tcb_a, 0x5U, 0U, 0U);
+    assert_trace(5U, TR_EVENT_WAIT, 0, 0x6U, 0U, 0x4U);
+    assert_trace(6U, TR_EVENT_WAIT, 0, 0x2U, 0U, 0U);
+    assert_trace(7U, TR_QUEUE_SEND, &q, 7U, 0U, 1U);
+    assert_trace(8U, TR_QUEUE_SEND, &q, 8U, 0U, 0U);
+    assert_trace(9U, TR_QUEUE_RECV, &q, 7U, 0U, 1U);
+    assert_trace(10U, TR_QUEUE_RECV, &q, 0U, 0U, 0U);
+    TEST_ASSERT_EQUAL_UINT32(11U, trace_len);
+}
+
+void test_trace_blocking_waits_report_their_lists(void)
+{
+    rtos_queue_t q;
+    uint32_t buf[1];
+    uint32_t item = 0U;
+
+    rtos_queue_init(&q, buf, 1U);
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+    trace_len = 0U;
+
+    (void)rtos_queue_recv(&q, &item, 4U);
+    assert_trace(0U, TR_BLOCK, &tcb_a, (uint32_t)(uintptr_t)&q.recv_wait, 4U,
+                 0U);
+    assert_trace(1U, TR_QUEUE_RECV, &q, 0U, 4U, 0U);
+    host_switch();
+
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 1U, 0U));
+    trace_len = 0U;
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 2U, 0U));
+    TEST_ASSERT_FALSE(rtos_queue_send(&q, 3U, 0U));
+    (void)rtos_queue_send(&q, 3U, 6U);
+    assert_trace(1U, TR_QUEUE_SEND, &q, 3U, 0U, 0U);
+    assert_trace(2U, TR_BLOCK, &tcb_b, (uint32_t)(uintptr_t)&q.send_wait, 6U,
+                 0U);
+    assert_trace(3U, TR_QUEUE_SEND, &q, 3U, 6U, 0U);
+    host_switch();
+
+    /* a woke with item 1 handed over; b is still WAITING on send. An event
+     * wait blocks on no object. */
+    (void)rtos_event_wait(0x1U, RTOS_WAIT_FOREVER);
+    assert_trace(4U, TR_SWITCHED_OUT, &tcb_b, 0U, 0U, 0U);
+    assert_trace(5U, TR_SWITCHED_IN, &tcb_a, 0U, 0U, 0U);
+    assert_trace(6U, TR_BLOCK, &tcb_a, 0U, RTOS_WAIT_FOREVER, 0U);
+    TEST_ASSERT_EQUAL_UINT32(8U, trace_len);
+    TEST_ASSERT_EQUAL_INT(TR_EVENT_WAIT, trace_log[7].id);
 }
 
 void test_task_self_is_zero_before_start(void)
@@ -2092,6 +2302,10 @@ int main(void)
     RUN_TEST(test_task_info_lists_table_then_idle);
     RUN_TEST(test_task_info_reports_waits);
     RUN_TEST(test_task_self_is_zero_before_start);
+    RUN_TEST(test_trace_switch_block_timeout_and_wake);
+    RUN_TEST(test_trace_delays_and_same_task_switch);
+    RUN_TEST(test_trace_api_results);
+    RUN_TEST(test_trace_blocking_waits_report_their_lists);
     RUN_TEST(test_stack_unused_stops_at_deepest_write);
     RUN_TEST(test_tick_scan_many_tasks);
     RUN_TEST(test_delay_forever_halts);

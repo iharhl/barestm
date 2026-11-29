@@ -37,11 +37,13 @@ bool rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     rtos_require_running_task();
     if (sem->count > 0U) {
         sem->count--;
+        RTOS_TRACE_SEM_TAKE(sem, timeout_ticks, true);
         rtos_crit_exit(key);
         return true;
     }
     if (timeout_ticks == 0U) {
         /* Try-once does not wait, so a held mutex or nested crit is fine. */
+        RTOS_TRACE_SEM_TAKE(sem, timeout_ticks, false);
         rtos_crit_exit(key);
         return false;
     }
@@ -49,11 +51,14 @@ bool rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     g_rtos_current->state       = RTOS_STATE_WAITING;
     g_rtos_current->delay_ticks = timeout_ticks;
     rtos_wait_enqueue(&sem->wait_head, g_rtos_current);
+    RTOS_TRACE_TASK_BLOCK(g_rtos_current, &sem->wait_head, timeout_ticks);
     rtos_port_pend_switch();
     /* Sync to take PendSV before reading wait_result. A give or timeout sets
        it while this task is switched out. */
     rtos_crit_exit_sync(key);
-    return g_rtos_current->wait_result;
+    const bool taken = g_rtos_current->wait_result;
+    RTOS_TRACE_LOCKED(RTOS_TRACE_SEM_TAKE(sem, timeout_ticks, taken));
+    return taken;
 }
 
 void rtos_sem_give(rtos_sem_t *sem)
@@ -63,5 +68,6 @@ void rtos_sem_give(rtos_sem_t *sem)
     }
     uint32_t key = rtos_crit_enter();
     sem_wake_or_count(sem);
+    RTOS_TRACE_SEM_GIVE(sem);
     rtos_crit_exit(key);
 }

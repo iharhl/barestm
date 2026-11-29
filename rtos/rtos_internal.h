@@ -11,10 +11,26 @@
 #include "cpu.h"
 #include "rtos_crit.h"
 #include "rtos_task.h"
+#include "rtos_trace.h"
 
 #define RTOS_STACK_FILL 0xA5A5A5A5U
 
 extern rtos_tcb_t *g_rtos_current;
+
+/*
+ * Run an API hook under the kernel lock after a blocking wait, which returns
+ * with IRQs unmasked.
+ */
+#ifdef RTOS_TRACE_ENABLED
+#define RTOS_TRACE_LOCKED(hook)           \
+    do {                                  \
+        uint32_t key = rtos_crit_enter(); \
+        hook;                             \
+        rtos_crit_exit(key);              \
+    } while (0)
+#else
+#define RTOS_TRACE_LOCKED(hook) ((void)0)
+#endif
 
 /*
  * Leave the kernel lock and flush the pipeline so a pended PendSV is taken
@@ -68,7 +84,7 @@ bool rtos_initialized(void);
 /* Number of entries in the registered task table, 0 before rtos_init. */
 uint8_t rtos_sched_task_count(void);
 
-/* Return the table entry at index, which must be below the count. */
+/* Return the task table entry at index (must be below the count). */
 const rtos_task_config_t *rtos_sched_task(uint8_t index);
 
 #endif /* RTOS_INTERNAL_H */

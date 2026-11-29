@@ -34,6 +34,8 @@
 #define RTOS_EXC_PRIO_SYSTICK 0x80U
 
 #define RTOS_XPSR_THUMB       0x01000000U
+/* SysTick's exception number (as per IPSR). */
+#define RTOS_EXC_SYSTICK      15U
 #define RTOS_PORT_FRAME_WORDS 16U
 
 // cppcheck-suppress-begin funcArgNamesDifferentUnnamed
@@ -104,5 +106,7 @@ void rtos_port_start(void)
 /* Overrides the weak vector table entry. */
 void isr_systick(void)
 {
+    RTOS_TRACE_ISR_ENTER(RTOS_EXC_SYSTICK);
     rtos_sched_tick();
+    RTOS_TRACE_ISR_EXIT(RTOS_EXC_SYSTICK);
 }

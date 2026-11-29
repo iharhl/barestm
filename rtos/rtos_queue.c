@@ -49,6 +49,7 @@ static bool queue_block(rtos_tcb_t **wait_head,
     cur->delay_ticks = timeout_ticks;
     cur->wait_arg    = wait_arg;
     rtos_wait_enqueue(wait_head, cur);
+    RTOS_TRACE_TASK_BLOCK(cur, wait_head, timeout_ticks);
     rtos_port_pend_switch();
     /* Sync to take PendSV before reading the result. A hand-over or timeout
      * writes it while this task is switched out. */
@@ -72,23 +73,28 @@ bool rtos_queue_send(rtos_queue_t *q, uint32_t item, uint32_t timeout_ticks)
         receiver->wait_arg    = item;
         receiver->wait_result = true;
         rtos_make_ready(receiver);
+        RTOS_TRACE_QUEUE_SEND(q, item, timeout_ticks, true);
         rtos_crit_exit(key);
         return true;
     }
     /* No receiver -> store in the ring. */
     if (q->count < q->depth) {
         ring_push(q, item);
+        RTOS_TRACE_QUEUE_SEND(q, item, timeout_ticks, true);
         rtos_crit_exit(key);
         return true;
     }
     /* Timeout. */
     if (timeout_ticks == 0U) {
+        RTOS_TRACE_QUEUE_SEND(q, item, timeout_ticks, false);
         rtos_crit_exit(key);
         return false;
     }
     /* The sender goes into WAITING.
      * The receiver that frees a slot moves item from wait_arg into it. */
-    return queue_block(&q->send_wait, item, timeout_ticks, key);
+    const bool sent = queue_block(&q->send_wait, item, timeout_ticks, key);
+    RTOS_TRACE_LOCKED(RTOS_TRACE_QUEUE_SEND(q, item, timeout_ticks, sent));
+    return sent;
 }
 
 bool rtos_queue_recv(rtos_queue_t *q, uint32_t *item, uint32_t timeout_ticks)
@@ -113,19 +119,23 @@ bool rtos_queue_recv(rtos_queue_t *q, uint32_t *item, uint32_t timeout_ticks)
             sender->wait_result = true;
             rtos_make_ready(sender);
         }
+        RTOS_TRACE_QUEUE_RECV(q, *item, timeout_ticks, true);
         rtos_crit_exit(key);
         return true;
     }
     /* Timeout. */
     if (timeout_ticks == 0U) {
+        RTOS_TRACE_QUEUE_RECV(q, 0U, timeout_ticks, false);
         rtos_crit_exit(key);
         return false;
     }
     /* Empty queue -> go into WAITING. */
-    if (!queue_block(&q->recv_wait, 0U, timeout_ticks, key)) {
-        return false;
+    const bool got = queue_block(&q->recv_wait, 0U, timeout_ticks, key);
+    if (got) {
+        /* The sender left the item in this task's wait_arg. */
+        *item = g_rtos_current->wait_arg;
     }
-    /* The sender left the item in this task's wait_arg. */
-    *item = g_rtos_current->wait_arg;
-    return true;
+    RTOS_TRACE_LOCKED(
+        RTOS_TRACE_QUEUE_RECV(q, got ? *item : 0U, timeout_ticks, got));
+    return got;
 }

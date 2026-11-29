@@ -273,6 +273,45 @@ The scan costs O(stack size) and runs at the caller's interrupt level, so
 an ISR or a caller inside `rtos_crit_enter()` keeps its masking for it. A task that writes
 `0xA5A5A5A5` itself reads as unused there, so keep some headroom.
 
+## Tracing
+
+Configure with `-DRTOS_TRACE_ENABLED=ON` and provide `rtos_trace_config.h`
+on the firmware target's include path:
+
+```cmake
+set(RTOS_TRACE_ENABLED ON) # before barestm is added
+target_include_directories(my_fw PRIVATE trace) # holds rtos_trace_config.h
+```
+
+`rtos_trace_config.h` may define any of the `RTOS_TRACE_*` macros from
+[`rtos_trace.h`](../rtos/include/rtos_trace.h), otherwise they are no-op.
+
+| Hook | Fires when |
+| --- | --- |
+| `TASK_SWITCHED_OUT(tcb)`, `TASK_SWITCHED_IN(tcb)` | PendSV changes the running task |
+| `TASK_READY(tcb)` | A delayed or waiting task wakes into its ready FIFO |
+| `TASK_BLOCK(tcb, wait_list, timeout_ticks)` | The running task delays or waits |
+| `TASK_TIMEOUT(tcb)` | The tick ends a semaphore, event, or queue wait |
+| `TICK(tick_count)` | SysTick advances the tick count |
+| `SEM_GIVE`, `SEM_TAKE`, `MUTEX_LOCK`, `MUTEX_UNLOCK`, `EVENT_SET`, `EVENT_WAIT`, `QUEUE_SEND`, `QUEUE_RECV` | The API call returns, with its arguments and result |
+| `ISR_ENTER(exc)`, `ISR_EXIT(exc)` | Called by the application in its ISRs + the kernel calls them around SysTick |
+
+Kernel hooks run with interrupts masked, so they must be short and must not
+call kernel APIs. Hooks from API calls run on the calling task's stack;
+the switch, tick, and SysTick hooks on the MSP; ISR hooks run in the ISR with
+interrupts unmasked.
+
+The kernel does not ship a recorder. What the hooks feed is up to the application,
+for example:
+
+- A RAM ring buffer of records, read with the debugger after a halt.
+- A GPIO set on `TASK_SWITCHED_IN` and cleared on `TASK_SWITCHED_OUT`, to time
+  a task on a logic analyzer.
+- SEGGER SystemView: `TASK_SWITCHED_IN` to `SEGGER_SYSVIEW_OnTaskStartExec`,
+  `TASK_SWITCHED_OUT` to `OnTaskStopExec`, `TASK_READY` to `OnTaskStartReady`,
+  `TASK_BLOCK` to `OnTaskStopReady`, and `ISR_ENTER`/`ISR_EXIT` to
+  `RecordEnterISR`/`RecordExitISR`.
+
 ## Optional task watchdog
 
 Configure with `-DRTOS_WDG_ENABLED=ON` and include `"rtos_wdg.h"`. Without
@@ -344,6 +383,7 @@ kernel's private headers stay next to its sources and cannot be included.
 | Header | What it is |
 | ------ | --- |
 | `"rtos_task.h"` | TCB, static task configuration, init, start, delay, yield, monitoring |
+| `"rtos_trace.h"` | Trace hooks, empty unless `rtos_trace_config.h` defines them |
 | `"rtos_wdg.h"` | Optional per-task software watchdog |
 | `"rtos_sem.h"` | Counting semaphore |
 | `"rtos_event.h"` | Per-task event flags |

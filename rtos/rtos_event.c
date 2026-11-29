@@ -42,6 +42,7 @@ uint32_t rtos_event_wait(uint32_t mask, uint32_t timeout_ticks)
     if (matched != 0U || timeout_ticks == 0U) {
         /* No wait, so a held mutex or nested crit is fine. */
         cur->event_bits &= ~matched;
+        RTOS_TRACE_EVENT_WAIT(mask, timeout_ticks, matched);
         rtos_crit_exit(key);
         return matched;
     }
@@ -49,16 +50,20 @@ uint32_t rtos_event_wait(uint32_t mask, uint32_t timeout_ticks)
     cur->state       = RTOS_STATE_WAITING;
     cur->delay_ticks = timeout_ticks;
     cur->wait_arg    = mask;
+    RTOS_TRACE_TASK_BLOCK(cur, 0, timeout_ticks);
     rtos_port_pend_switch();
     /* Sync to take PendSV before reading the result. A set or timeout writes
      * it while this task is switched out. */
     rtos_crit_exit_sync(key);
-    return cur->wait_result ? cur->wait_arg : 0U;
+    matched = cur->wait_result ? cur->wait_arg : 0U;
+    RTOS_TRACE_LOCKED(RTOS_TRACE_EVENT_WAIT(mask, timeout_ticks, matched));
+    return matched;
 }
 
 void rtos_event_set(rtos_tcb_t *tcb, uint32_t bits)
 {
     uint32_t key = rtos_crit_enter();
     event_set(tcb, bits);
+    RTOS_TRACE_EVENT_SET(tcb, bits);
     rtos_crit_exit(key);
 }

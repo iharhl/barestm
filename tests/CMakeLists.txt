@@ -142,7 +142,7 @@ barestm_unit_test(malloc
 
 # Preemptive RTOS scheduler.
 barestm_unit_test(rtos
-    INCLUDES ${STUBS_DIR} ${PROJECT_ROOT}/rtos/include ${PROJECT_ROOT}/rtos ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
+    INCLUDES ${STUBS_DIR} ${HELPERS_DIR} ${PROJECT_ROOT}/rtos/include ${PROJECT_ROOT}/rtos ${CORE_DIR} ${DEVICE_DIR} ${ARCH_DIR}
     DEFINES  RTOS_ENABLED RTOS_TICK_HZ=1000U RTOS_WDG_ENABLED
 )
 

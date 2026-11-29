@@ -9,6 +9,9 @@ set(RTOS_TICK_HZ 1000 CACHE STRING
 
 option(RTOS_WDG_ENABLED "Optional per-task software watchdog" OFF)
 
+option(RTOS_TRACE_ENABLED
+    "Kernel trace hooks from the consumer's rtos_trace_config.h" OFF)
+
 # Sanity checks on variables
 if(NOT RTOS_TICK_HZ MATCHES "^[0-9]+$" OR RTOS_TICK_HZ LESS 1)
     message(FATAL_ERROR "RTOS_TICK_HZ=${RTOS_TICK_HZ} must be a positive integer")
@@ -53,4 +56,5 @@ target_compile_definitions(barestm_rtos_preempt INTERFACE
     RTOS_ENABLED
     $<$<BOOL:${RTOS_WDG_ENABLED}>:RTOS_WDG_ENABLED>
     RTOS_TICK_HZ=${RTOS_TICK_HZ}U
+    $<$<BOOL:${RTOS_TRACE_ENABLED}>:RTOS_TRACE_ENABLED>
 )

@@ -84,8 +84,8 @@ typedef struct {
      * &q.recv_wait, or &q.send_wait. 0 for an event wait or any other state.
      */
     const void *wait_list;
-    uint32_t delay_ticks;  /* ticks left, RTOS_WAIT_FOREVER, or 0 */
-    uint32_t stack_bytes;  /* from the config table */
+    uint32_t delay_ticks; /* ticks left, RTOS_WAIT_FOREVER, or 0 */
+    uint32_t stack_bytes; /* from the config table */
     uint32_t stack_unused;
     rtos_task_state_t state;
     uint8_t prio;

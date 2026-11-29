@@ -59,6 +59,7 @@ void rtos_mutex_lock(rtos_mutex_t *mutex)
         system_panic();
     }
     mutex_take(mutex, g_rtos_current);
+    RTOS_TRACE_MUTEX_LOCK(mutex);
     rtos_crit_exit(key);
 }
 
@@ -78,5 +79,6 @@ void rtos_mutex_unlock(rtos_mutex_t *mutex)
     mutex_drop(mutex, g_rtos_current);
     /* run_prio may have dropped; a ready task can now be more urgent. */
     rtos_preempt_if_ready_higher();
+    RTOS_TRACE_MUTEX_UNLOCK(mutex);
     rtos_crit_exit(key);
 }

@@ -152,6 +152,7 @@ void rtos_delay(uint32_t ticks)
     } else {
         g_rtos_current->state       = RTOS_STATE_DELAYED;
         g_rtos_current->delay_ticks = ticks;
+        RTOS_TRACE_TASK_BLOCK(g_rtos_current, 0, ticks);
     }
     rtos_port_pend_switch();
     /* Sync to take PendSV before returning to the caller. */
@@ -170,8 +171,10 @@ bool rtos_delay_until(uint32_t *last_wake, uint32_t period)
     bool should_delay = elapsed < period;
     *last_wake += period;
     if (should_delay) {
+        const uint32_t ticks        = period - elapsed;
         g_rtos_current->state       = RTOS_STATE_DELAYED;
-        g_rtos_current->delay_ticks = period - elapsed;
+        g_rtos_current->delay_ticks = ticks;
+        RTOS_TRACE_TASK_BLOCK(g_rtos_current, 0, ticks);
         rtos_port_pend_switch();
     }
     rtos_crit_exit_sync(key);

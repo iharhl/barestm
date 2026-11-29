@@ -127,6 +127,7 @@ static inline void ready_wake(rtos_tcb_t *tcb)
     tcb->state       = RTOS_STATE_READY;
     tcb->delay_ticks = 0U;
     rtos_ready_push(tcb);
+    RTOS_TRACE_TASK_READY(tcb);
 }
 
 void rtos_make_ready(rtos_tcb_t *tcb)
@@ -206,6 +207,12 @@ rtos_tcb_t *rtos_sched_next(void)
      * are circular, so a non-empty one always has a head. */
     next = ready_pop(prio_lowest_set(s_ready_bitmap));
     stack_check(next);
+    if (next != cur) {
+        if (cur != 0) {
+            RTOS_TRACE_TASK_SWITCHED_OUT(cur);
+        }
+        RTOS_TRACE_TASK_SWITCHED_IN(next);
+    }
     next->state    = RTOS_STATE_RUNNING;
     g_rtos_current = next;
     return next;
@@ -219,6 +226,7 @@ void rtos_sched_tick(void)
     const rtos_task_config_t *task = s_tasks;
 
     s_tick_count++;
+    RTOS_TRACE_TICK(s_tick_count);
     for (uint8_t remaining = s_task_count; remaining != 0U;
          remaining--, task++) {
         rtos_tcb_t *tcb = task->tcb;
@@ -256,6 +264,7 @@ void rtos_sched_tick(void)
                 wait_unlink(tcb);
             }
             tcb->wait_result = false; /* timeout */
+            RTOS_TRACE_TASK_TIMEOUT(tcb);
         }
         ready_wake(tcb);
         if (preempts_current(tcb)) {
