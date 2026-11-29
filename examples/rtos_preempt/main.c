@@ -7,11 +7,7 @@
 #include "crash_dump.h"
 #include "device.h"
 #include "interrupts.h"
-#include "rtos_mutex.h"
-#include "rtos_queue.h"
-#include "rtos_sem.h"
-#include "rtos_task.h"
-#include "rtos_wdg.h"
+#include "rtos.h"
 
 #define HARD_WDG_TICKS 20U
 #define COUNT_DEPTH    4U

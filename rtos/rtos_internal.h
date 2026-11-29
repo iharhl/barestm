@@ -8,13 +8,30 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "cpu.h"
+#include "rtos_crit.h"
 #include "rtos_task.h"
 
-#define RTOS_STACK_MIN_SIZE \
-    72U /* frame + r4-r11 + guard word; 8-byte aligned */
-#define RTOS_STACK_FILL 0xA5A5A5A5U
+#define RTOS_STACK_FILL     0xA5A5A5A5U
+
+#define RTOS_STATE_INACTIVE 0U
+#define RTOS_STATE_READY    1U
+#define RTOS_STATE_RUNNING  2U
+#define RTOS_STATE_DELAYED  3U
+#define RTOS_STATE_WAITING  4U
 
 extern rtos_tcb_t *g_rtos_current;
+
+/*
+ * Leave the kernel lock and flush the pipeline so a pended PendSV is taken
+ * before the next instruction. Ends every blocking call (delay, yield, sem
+ * take, event wait, queue send or receive).
+ */
+static ATTR_INLINE void rtos_crit_exit_sync(uint32_t primask)
+{
+    rtos_crit_exit(primask);
+    cpu_isb();
+}
 
 /* Append tcb to the ready FIFO queue. */
 void rtos_ready_push(rtos_tcb_t *tcb);

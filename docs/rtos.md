@@ -32,8 +32,8 @@ a task keeps the CPU until it blocks, yields, or is preempted by a more
 urgent task.
 
 The application provides each task's stack. It must be 8-byte aligned, a
-multiple of 8 bytes, and at least 72 B (64 B initial frame plus the 4 B
-overflow guard, rounded up to 8).
+multiple of 8 bytes, and at least `RTOS_STACK_MIN_SIZE` (72 B: 64 B initial
+frame plus the 4 B overflow guard, rounded up to 8).
 
 ## Start
 
@@ -312,6 +312,10 @@ IWDG alongside it for those cases.
 
 ## Headers
 
+Linking `barestm::rtos_preempt` puts only [`rtos/include/`](../rtos/include/)
+on the include path. `"rtos.h"` includes all of the headers below. The
+kernel's private headers stay next to its sources and cannot be included.
+
 | Header | What it is |
 | ------ | --- |
 | `"rtos_task.h"` | TCB, static task configuration, init, start, delay, yield |
@@ -321,5 +325,3 @@ IWDG alongside it for those cases.
 | `"rtos_queue.h"` | Queue of 32-bit items |
 | `"rtos_mutex.h"` | Priority-ceiling mutex |
 | `"rtos_crit.h"` | Nest-safe PRIMASK save/restore |
-| `"rtos_port.h"` | CPU-dependend code. Not for application code. |
-| `"rtos_internal.h"` | Ready FIFOs, tick, task table. Not for application code. |

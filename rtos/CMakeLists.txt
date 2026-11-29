@@ -43,8 +43,9 @@ if(RTOS_WDG_ENABLED)
         ${CMAKE_CURRENT_SOURCE_DIR}/rtos_wdg.c
     )
 endif()
+# Only include/ is public. The private headers sit next to the sources.
 target_include_directories(barestm_rtos_preempt INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../core
 )
 target_link_libraries(barestm_rtos_preempt INTERFACE barestm::device)

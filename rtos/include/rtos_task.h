@@ -25,11 +25,10 @@
 #define RTOS_PRIO_USER_LOWEST (RTOS_PRIO_LOWEST - 1U)
 #define RTOS_WAIT_FOREVER     UINT32_MAX
 
-#define RTOS_STATE_INACTIVE   0U
-#define RTOS_STATE_READY      1U
-#define RTOS_STATE_RUNNING    2U
-#define RTOS_STATE_DELAYED    3U
-#define RTOS_STATE_WAITING    4U
+/* Smallest stack_bytes rtos_init accepts: frame + r4-r11 + guard word,
+ * 8-byte aligned.
+ */
+#define RTOS_STACK_MIN_SIZE   72U
 
 /* Forward declaration as rtos_mutex.h also includes this header. */
 struct rtos_mutex;
@@ -85,6 +84,8 @@ void rtos_delay(uint32_t ticks);
 /* Block until *last_wake + period, then advance *last_wake by period.
  * Seed *last_wake with rtos_tick_count(). Reseed to drop the missed periods.
  * A null last_wake, a zero or RTOS_WAIT_FOREVER period result in halt.
+ *
+ * Returns true if it blocked, false if the deadline had already passed.
  */
 bool rtos_delay_until(uint32_t *last_wake, uint32_t period);
 

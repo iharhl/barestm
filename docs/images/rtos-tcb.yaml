@@ -1,4 +1,4 @@
-# rtos_tcb_t field layout (rtos/rtos_task.h). Grey fields exist only with RTOS_WDG_ENABLED.
+# rtos_tcb_t field layout (rtos/include/rtos_task.h). Grey fields exist only with RTOS_WDG_ENABLED.
 # Render: memmap render docs/images/rtos-tcb.yaml -o docs/images/rtos-tcb.svg --strict
 version: 1
 figure: { title: "rtos_tcb_t (36-44 B)" }

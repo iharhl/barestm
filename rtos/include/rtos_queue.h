@@ -12,6 +12,7 @@
 
 #include "rtos_task.h"
 
+/* Fields are kernel-owned; use the calls below. */
 typedef struct {
     uint32_t *buf;
     rtos_tcb_t *recv_wait; /* receivers waiting (the ring is empty) */

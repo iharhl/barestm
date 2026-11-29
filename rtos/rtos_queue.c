@@ -100,7 +100,7 @@ bool rtos_queue_recv(rtos_queue_t *q, uint32_t *item, uint32_t timeout_ticks)
     rtos_require_running_task();
     if (q->count != 0U) {
         /* Retrieve the oldest item. */
-        *item   = q->buf[q->head];
+        *item = q->buf[q->head];
         /* Shift head to the next item in the queue. */
         q->head = ring_slot(q, 1U);
         /* Update count of the items. */
