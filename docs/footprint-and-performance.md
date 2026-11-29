@@ -55,7 +55,7 @@ SRAM and the budget percentages are for the Release build.
 | [`direct_fw`](../examples/direct_fw/) | direct | 1004 B | 712 B | 608 B | 260 B | 1.9% flash, 4.2% SRAM |
 | [`malloc_fw`](../examples/malloc/) | direct | 3700 B | 2040 B | 1700 B | 284 B | 5.2% flash, 4.6% SRAM |
 | [`custom_fw`](../examples/custom_fw/) | custom | 1832 B | 1220 B | 920 B | 256 B | 2.8% flash, 4.2% SRAM |
-| [`rtos_preempt_fw`](../examples/rtos_preempt/) | direct | 5840 B | 3416 B | 2460 B | 1444 B | 7.5% flash, 23.5% SRAM |
+| [`rtos_preempt_fw`](../examples/rtos_preempt/) | direct | 5904 B | 3444 B | 2484 B | 1444 B | 7.6% flash, 23.5% SRAM |
 | [`iwdg_fw`](../examples/watchdog/) | direct | 1412 B | 988 B | 800 B | 268 B | 2.4% flash, 4.4% SRAM |
 | [`wwdg_fw`](../examples/watchdog/) | direct | 1700 B | 1192 B | 884 B | 272 B | 2.7% flash, 4.4% SRAM |
 | [`log_rtt_fw`](../examples/log_rtt/) | direct | 2672 B | 1764 B | 1464 B | 600 B | 4.5% flash, 9.8% SRAM |
@@ -81,7 +81,7 @@ bytes of application code are included.
 | --- | --- |
 | Scheduler state | 79 B (ready FIFOs 64 B, bitmap, current, table, tick count) |
 | Idle task | 36 B TCB + 128 B stack |
-| Per task | 36 B TCB (44 B with the task watchdog), 24 B `rtos_task_config_t` entry in flash, and its own stack of at least 72 B (64 B saved context + 4 B guard + alignment) |
+| Per task | 36 B TCB (44 B with the task watchdog), 28 B `rtos_task_config_t` entry in flash, and its own stack of at least 72 B (64 B saved context + 4 B guard + alignment) |
 
 ### Measuring
 

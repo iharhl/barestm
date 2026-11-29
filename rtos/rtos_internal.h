@@ -12,13 +12,7 @@
 #include "rtos_crit.h"
 #include "rtos_task.h"
 
-#define RTOS_STACK_FILL     0xA5A5A5A5U
-
-#define RTOS_STATE_INACTIVE 0U
-#define RTOS_STATE_READY    1U
-#define RTOS_STATE_RUNNING  2U
-#define RTOS_STATE_DELAYED  3U
-#define RTOS_STATE_WAITING  4U
+#define RTOS_STACK_FILL 0xA5A5A5A5U
 
 extern rtos_tcb_t *g_rtos_current;
 
@@ -70,5 +64,11 @@ void rtos_sched_init(const rtos_task_config_t *tasks, uint8_t count);
 
 /* Return true once rtos_init has registered the task table. */
 bool rtos_initialized(void);
+
+/* Number of entries in the registered task table, 0 before rtos_init. */
+uint8_t rtos_sched_task_count(void);
+
+/* Return the table entry at index, which must be below the count. */
+const rtos_task_config_t *rtos_sched_task(uint8_t index);
 
 #endif /* RTOS_INTERNAL_H */

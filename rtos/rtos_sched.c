@@ -1,5 +1,6 @@
 #include "rtos_internal.h"
 
+#include "crash_dump.h"
 #include "rtos_crit.h"
 #include "rtos_wdg.h"
 #include "rtos_port.h"
@@ -39,7 +40,7 @@ static uint8_t prio_lowest_set(uint16_t bits)
 #endif
 }
 
-/* Halt on a bad saved SP or a smashed stack guard. */
+/* Report a bad saved SP or a smashed stack guard. */
 static void stack_check(const rtos_tcb_t *tcb)
 {
     /* Initialization paints 0xA5A5A5A5 that is not supposed to change.
@@ -47,8 +48,13 @@ static void stack_check(const rtos_tcb_t *tcb)
      * stack_low and sp are never 0: rtos_init rejects a null stack, and
      * rtos_port_stack_init and PendSV always set sp inside it. */
     if (tcb->sp < tcb->stack_low || tcb->stack_low[0] != RTOS_STACK_FILL) {
-        system_panic();
+        rtos_stack_overflow_cb(tcb);
     }
+}
+
+ATTR_WEAK void rtos_stack_overflow_cb(const rtos_tcb_t *tcb)
+{
+    crash_dump_capture(CRASH_FAULT_RTOS_STACK, (uint32_t)(uintptr_t)tcb);
 }
 
 /* Mark prio as having a ready task. */
@@ -292,4 +298,14 @@ uint32_t rtos_tick_count(void)
 bool rtos_initialized(void)
 {
     return s_tasks != 0;
+}
+
+uint8_t rtos_sched_task_count(void)
+{
+    return s_task_count;
+}
+
+const rtos_task_config_t *rtos_sched_task(uint8_t index)
+{
+    return &s_tasks[index];
 }

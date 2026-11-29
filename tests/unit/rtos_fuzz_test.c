@@ -69,6 +69,19 @@ void system_panic(void)
     fail("system_panic");
 }
 
+/* Legal usage never overflows a stack, so a crash capture is a kernel bug. */
+void crash_dump_save(const uint32_t *frame,
+                     uint32_t exc_return,
+                     uint32_t fault_type,
+                     uint32_t aux)
+{
+    (void)frame;
+    (void)exc_return;
+    (void)fault_type;
+    (void)aux;
+    fail("crash_dump_save");
+}
+
 /* ------------------------------------------------------------------------
  * Host port
  * ---------------------------------------------------------------------- */
@@ -319,6 +332,28 @@ static void check_task_states(const uint32_t in_ready[MAX_TASKS],
            "idle left READY / RUNNING");
 }
 
+/* rtos_task_info lists all_tasks in order and agrees with each TCB. */
+static void check_task_info(void)
+{
+    rtos_task_info_t info;
+
+    EXPECT(rtos_task_count() == task_count, "task count mismatch");
+    for (uint32_t i = 0U; i < task_count; i++) {
+        const rtos_tcb_t *tcb = all_tasks[i];
+
+        EXPECT(rtos_task_info(i, &info), "listed task has no info");
+        EXPECT(info.tcb == tcb, "info out of table order");
+        EXPECT(info.state == (rtos_task_state_t)tcb->state,
+               "info state mismatch");
+        EXPECT((info.wait_list != 0) ==
+                   (tcb->state == RTOS_STATE_WAITING && tcb->wait_head != 0),
+               "wait list outside an object wait");
+        EXPECT(info.stack_unused <= info.stack_bytes - 4U,
+               "stack margin exceeds the usable stack");
+    }
+    EXPECT(!rtos_task_info(task_count, &info), "info past the last task");
+}
+
 /* run_prio is the base prio, raised to the most urgent held ceiling. */
 static void check_priorities(void)
 {
@@ -357,6 +392,7 @@ static void check_invariants(void)
     check_ready_fifos(in_ready);
     check_wait_queues(in_wait);
     check_task_states(in_ready, in_wait);
+    check_task_info();
     check_priorities();
     check_scheduling();
 }

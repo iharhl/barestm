@@ -51,7 +51,7 @@ static rtos_sem_t rx_sem;
 static rtos_tcb_t tcb;
 static uint32_t stack[96] __attribute__((aligned(8)));
 static const rtos_task_config_t tasks[] = {
-    { &tcb, task_fn, 0, stack, sizeof(stack), 0U },
+    { &tcb, task_fn, 0, stack, sizeof(stack), 0U, "ctrl" },
 };
 
 rtos_sem_init(&rx_sem, 0U);
@@ -61,7 +61,9 @@ rtos_start();
 ```
 
 Give all of these static storage. Static TCBs also start zeroed, as
-`rtos_init()` requires. Do not change the table after `rtos_init()`.
+`rtos_init()` requires. Do not change the table after `rtos_init()`. The
+last field, `name`, is optional and only shows up in
+[`rtos_task_info()`](#monitoring).
 
 The task set is fixed: tasks cannot be created or deleted, and the kernel
 halts if a task function returns. `rtos_start()` adds the idle task, which
@@ -84,9 +86,14 @@ leaves `stack_bytes - 4` usable.
 
 The kernel paints each stack with `0xA5A5A5A5` at init. On every context
 switch it checks that the saved stack pointer is still inside the stack and
-that the guard still holds the fill, and halts if not. This only catches an
-overflow after the fact: without an MPU nothing stops the write itself, so
-a task can corrupt neighbouring variables before the next switch notices.
+that the guard still holds the fill. If not, it calls
+`rtos_stack_overflow_cb(tcb)`, whose weak default records a crash of type
+`CRASH_FAULT_RTOS_STACK` with the TCB in `aux` and halts. A strong
+definition replaces it under the same rules as the
+[watchdog callback](#optional-task-watchdog), except that it runs in
+PendSV. This only catches an overflow after the fact: without an MPU
+nothing stops the write itself, so a task can corrupt neighbouring
+variables before the next switch notices.
 
 Interrupts always run ahead of tasks. An ISR that wakes a more urgent task
 does not switch to it directly. It requests a switch, and PendSV, the
@@ -248,6 +255,24 @@ Rules for the delay:
   Reseed to skip the missed periods. A tick that arrives during the call wakes
   the task one tick late.
 
+## Monitoring
+
+`rtos_task_count()` and `rtos_task_info(index, &info)` list the table's
+tasks in table order, then idle once `rtos_start()` has added it. They work
+from `main`, a task, or an ISR, and `rtos_task_self()` returns the running
+task (0 before start).
+
+`rtos_task_info()` copies a task's name, priorities, state, ticks left on
+its delay or timeout, and the wait list it blocks on. The wait list is
+`&sem.wait_head`, `&q.recv_wait`, or `&q.send_wait`, and 0 for an event
+wait. Each task's fields are copied with interrupts masked briefly.
+
+`rtos_task_stack_unused(tcb)`, also part of the info, is the stack's
+high-water margin: the bytes above the guard that still hold the init fill.
+The scan costs O(stack size) and runs at the caller's interrupt level, so
+an ISR or a caller inside `rtos_crit_enter()` keeps its masking for it. A task that writes
+`0xA5A5A5A5` itself reads as unused there, so keep some headroom.
+
 ## Optional task watchdog
 
 Configure with `-DRTOS_WDG_ENABLED=ON` and include `"rtos_wdg.h"`. Without
@@ -318,7 +343,7 @@ kernel's private headers stay next to its sources and cannot be included.
 
 | Header | What it is |
 | ------ | --- |
-| `"rtos_task.h"` | TCB, static task configuration, init, start, delay, yield |
+| `"rtos_task.h"` | TCB, static task configuration, init, start, delay, yield, monitoring |
 | `"rtos_wdg.h"` | Optional per-task software watchdog |
 | `"rtos_sem.h"` | Counting semaphore |
 | `"rtos_event.h"` | Per-task event flags |

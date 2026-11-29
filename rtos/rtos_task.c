@@ -182,3 +182,70 @@ void rtos_yield(void)
 {
     rtos_delay(0U);
 }
+
+/* True once rtos_start has set up the idle task. */
+static bool idle_started(void)
+{
+    return s_idle_tcb.state != RTOS_STATE_INACTIVE;
+}
+
+size_t rtos_task_count(void)
+{
+    return (size_t)rtos_sched_task_count() + (idle_started() ? 1U : 0U);
+}
+
+bool rtos_task_info(size_t index, rtos_task_info_t *info)
+{
+    if (info == 0) {
+        system_panic();
+    }
+    if (index >= rtos_task_count()) {
+        return false;
+    }
+    const rtos_tcb_t *tcb;
+
+    if (index < rtos_sched_task_count()) {
+        const rtos_task_config_t *task = rtos_sched_task((uint8_t)index);
+        tcb                            = task->tcb;
+        info->name                     = task->name;
+        info->stack_bytes              = task->stack_bytes;
+    } else {
+        tcb               = &s_idle_tcb;
+        info->name        = "idle";
+        info->stack_bytes = sizeof(s_idle_stack);
+    }
+    info->tcb = tcb;
+
+    /* Enter cric to ensure the state is preserved while we are reading. */
+    uint32_t key      = rtos_crit_enter();
+    info->state       = (rtos_task_state_t)tcb->state;
+    info->prio        = tcb->prio;
+    info->run_prio    = tcb->run_prio;
+    info->delay_ticks = tcb->delay_ticks;
+    info->wait_list   = tcb->wait_head;
+    rtos_crit_exit(key);
+
+    info->stack_unused = rtos_task_stack_unused(tcb);
+    return true;
+}
+
+const rtos_tcb_t *rtos_task_self(void)
+{
+    return g_rtos_current;
+}
+
+uint32_t rtos_task_stack_unused(const rtos_tcb_t *tcb)
+{
+    if (tcb == 0 || tcb->state == RTOS_STATE_INACTIVE) {
+        system_panic();
+    }
+    /* Scan the whole range from stack low (guard excluded) up to SP. */
+    const uint32_t *end   = tcb->sp;
+    const uint32_t *first = tcb->stack_low + 1;
+    const uint32_t *p     = first;
+
+    while (p < end && *p == RTOS_STACK_FILL) {
+        p++;
+    }
+    return (uint32_t)(p - first) * (uint32_t)sizeof(uint32_t);
+}

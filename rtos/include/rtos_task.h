@@ -33,6 +33,15 @@
 /* Forward declaration as rtos_mutex.h also includes this header. */
 struct rtos_mutex;
 
+/* Task states. rtos_init moves a TCB out of INACTIVE. */
+typedef enum {
+    RTOS_STATE_INACTIVE = 0,
+    RTOS_STATE_READY    = 1,
+    RTOS_STATE_RUNNING  = 2,
+    RTOS_STATE_DELAYED  = 3, /* rtos_delay or rtos_delay_until */
+    RTOS_STATE_WAITING  = 4, /* semaphore, event, or queue */
+} rtos_task_state_t;
+
 typedef struct rtos_tcb {
     uint32_t *sp;     /* saved PSP; PendSV loads this from offset 0 */
     uint8_t prio;     /* base; 0 = most urgent, 14 = lowest user */
@@ -64,7 +73,24 @@ typedef struct {
     void *stack;
     uint32_t stack_bytes;
     uint8_t prio;
+    const char *name; /* optional, for rtos_task_info; may be 0 */
 } rtos_task_config_t;
+
+/* A task's state. */
+typedef struct {
+    const rtos_tcb_t *tcb;
+    const char *name; /* from the config table, "idle" for idle, may be 0 */
+    /* Wait list of the object a WAITING task blocks on: &sem.wait_head,
+     * &q.recv_wait, or &q.send_wait. 0 for an event wait or any other state.
+     */
+    const void *wait_list;
+    uint32_t delay_ticks;  /* ticks left, RTOS_WAIT_FOREVER, or 0 */
+    uint32_t stack_bytes;  /* from the config table */
+    uint32_t stack_unused;
+    rtos_task_state_t state;
+    uint8_t prio;
+    uint8_t run_prio;
+} rtos_task_info_t;
 
 /* Setup the tasks from the config (1..255 entries). Call once, from main
  * before enabling task-producing interrupts. TCBs must initially be zeroed.
@@ -97,5 +123,35 @@ void rtos_yield(void);
 /* Ticks since rtos_start, wrapping at 2^32.
  */
 uint32_t rtos_tick_count(void);
+
+/* Number of tasks in the static table order, then idle once rtos_start
+ * has added it. 0 before rtos_init.
+ */
+size_t rtos_task_count(void);
+
+/* Copy the task at index (0 .. rtos_task_count() - 1) into *info. A null
+ * info halts.
+ *
+ * Returns false if index is out of range.
+ */
+bool rtos_task_info(size_t index, rtos_task_info_t *info);
+
+/* The running task, or 0 before rtos_start. Calling from an ISR, returns
+ * the task it interrupted.
+ */
+const rtos_tcb_t *rtos_task_self(void);
+
+/* Bytes at the bottom of tcb's stack that still hold the init fill, guard
+ * word excluded. tcb must be a task rtos_init or rtos_start set up, 
+ * otherwise it halts.
+ */
+uint32_t rtos_task_stack_unused(const rtos_tcb_t *tcb);
+
+/* Stack-overflow callback. The weak default records a crash of type
+ * CRASH_FAULT_RTOS_STACK with the TCB in aux and halts. Define a strong
+ * one to replace it. Called from PendSV with IRQs masked, so it must not
+ * block or call kernel APIs, and it must not return.
+ */
+void rtos_stack_overflow_cb(const rtos_tcb_t *tcb) ATTR_NORETURN;
 
 #endif /* RTOS_TASK_H */

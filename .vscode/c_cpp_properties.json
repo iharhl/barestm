@@ -19,6 +19,7 @@
                 "${workspaceFolder}/device/arch/armv6m",
                 "${workspaceFolder}/bootloader",
                 "${workspaceFolder}/rtos",
+                "${workspaceFolder}/rtos/include",
                 "${workspaceFolder}/services/log",
                 "${workspaceFolder}/services/malloc"
             ],
