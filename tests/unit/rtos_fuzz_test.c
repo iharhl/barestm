@@ -7,6 +7,7 @@
 
 #include "rtos_event.h"
 #include "rtos_mutex.h"
+#include "rtos_queue.h"
 #include "rtos_sem.h"
 #include "rtos_task.h"
 
@@ -18,9 +19,10 @@
  * backs those comments up. Each scenario builds a random task set, then
  * plays random legal events in random order:
  *   - a task call: delay, yield, sem take / give, mutex lock / unlock,
- *     event wait / set
+ *     event wait / set, queue send / receive
  *   - SysTick
- *   - an ISR calling rtos_sem_give or rtos_event_set
+ *   - an ISR calling rtos_sem_give, rtos_event_set, or a try-once
+ *     rtos_queue_send
  *   - PendSV, when a switch is pending
  * After every event it checks the kernel's structural invariants. Any
  * system_panic() or broken invariant fails with the seed, step and event,
@@ -42,6 +44,8 @@
 #define MAX_TASKS      (MAX_USER_TASKS + 1U) /* plus idle */
 #define SEM_COUNT      2U
 #define MUTEX_COUNT    3U
+#define QUEUE_COUNT    2U
+#define QUEUE_DEPTH    3U
 #define STACK_WORDS    32U
 
 static uint32_t host_in_isr;
@@ -55,6 +59,7 @@ static uint8_t s_switch_pending;
 #include "rtos_sem.c"
 #include "rtos_mutex.c"
 #include "rtos_event.c"
+#include "rtos_queue.c"
 
 ATTR_NORETURN static void fail(const char *what);
 
@@ -111,6 +116,8 @@ static uint32_t user_stacks[MAX_USER_TASKS][STACK_WORDS]
 static rtos_task_config_t task_table[MAX_USER_TASKS];
 static rtos_sem_t sems[SEM_COUNT];
 static rtos_mutex_t mutexes[MUTEX_COUNT];
+static rtos_queue_t queues[QUEUE_COUNT];
+static uint32_t queue_bufs[QUEUE_COUNT][QUEUE_DEPTH];
 
 /* Every TCB the scheduler knows: user tasks, then idle. */
 static rtos_tcb_t *all_tasks[MAX_TASKS];
@@ -135,13 +142,17 @@ enum event {
     EV_ISR_EVENT_SET,
     EV_EVENT_WAIT,
     EV_EVENT_SET,
+    EV_ISR_QUEUE_SEND,
+    EV_QUEUE_SEND,
+    EV_QUEUE_RECV,
     EV_COUNT
 };
 static const char *const event_names[EV_COUNT] = {
-    "PendSV",        "SysTick",         "ISR sem give",
-    "task delay",    "task yield",      "task sem take",
-    "task sem give", "task mutex lock", "task mutex unlock",
-    "ISR event set", "task event wait", "task event set",
+    "PendSV",         "SysTick",         "ISR sem give",
+    "task delay",     "task yield",      "task sem take",
+    "task sem give",  "task mutex lock", "task mutex unlock",
+    "ISR event set",  "task event wait", "task event set",
+    "ISR queue send", "task queue send", "task queue recv",
 };
 static unsigned long event_runs[EV_COUNT];
 
@@ -221,26 +232,46 @@ static void check_ready_fifos(uint32_t in_ready[MAX_TASKS])
     }
 }
 
-/* Each wait queue holds WAITING tasks that point back at it, most urgent
+/* One wait queue holds WAITING tasks that point back at it, most urgent
  * first. Counts queue memberships into in_wait.
+ */
+static void check_wait_queue(rtos_tcb_t *const *head,
+                             uint32_t in_wait[MAX_TASKS])
+{
+    uint8_t prev_prio = RTOS_PRIO_HIGHEST;
+    uint32_t length   = 0U;
+
+    for (const rtos_tcb_t *node = *head; node != 0; node = node->next) {
+        EXPECT(task_index(node) >= 0, "unknown TCB in wait queue");
+        EXPECT(node->state == RTOS_STATE_WAITING, "waiter not WAITING");
+        EXPECT(node->wait_head == head,
+               "waiter's wait_head points at another queue");
+        EXPECT(node->run_prio >= prev_prio, "wait queue out of prio order");
+        prev_prio = node->run_prio;
+        in_wait[task_index(node)]++;
+        EXPECT(++length <= task_count, "wait queue has a cycle");
+    }
+}
+
+/* Every semaphore and queue wait queue. Receivers wait only on an empty
+ * ring and senders only on a full one, so ring order stays send order.
  */
 static void check_wait_queues(uint32_t in_wait[MAX_TASKS])
 {
     for (uint32_t s = 0U; s < SEM_COUNT; s++) {
-        uint8_t prev_prio = RTOS_PRIO_HIGHEST;
-        uint32_t length   = 0U;
+        check_wait_queue(&sems[s].wait_head, in_wait);
+    }
+    for (uint32_t i = 0U; i < QUEUE_COUNT; i++) {
+        const rtos_queue_t *q = &queues[i];
 
-        for (const rtos_tcb_t *node = sems[s].wait_head; node != 0;
-             node                   = node->next) {
-            EXPECT(task_index(node) >= 0, "unknown TCB in wait queue");
-            EXPECT(node->state == RTOS_STATE_WAITING, "waiter not WAITING");
-            EXPECT(node->wait_head == &sems[s].wait_head,
-                   "waiter's wait_head points at another queue");
-            EXPECT(node->run_prio >= prev_prio, "wait queue out of prio order");
-            prev_prio = node->run_prio;
-            in_wait[task_index(node)]++;
-            EXPECT(++length <= task_count, "wait queue has a cycle");
-        }
+        EXPECT(q->count <= q->depth && q->head < q->depth,
+               "queue ring index out of range");
+        EXPECT(q->recv_wait == 0 || q->count == 0U,
+               "receiver waits on a non-empty queue");
+        EXPECT(q->send_wait == 0 || q->count == q->depth,
+               "sender waits on a queue with a free slot");
+        check_wait_queue(&q->recv_wait, in_wait);
+        check_wait_queue(&q->send_wait, in_wait);
     }
 }
 
@@ -365,6 +396,14 @@ static void event_isr_give(void)
     host_in_isr = 0U;
 }
 
+static void event_isr_queue_send(void)
+{
+    run_event(EV_ISR_QUEUE_SEND);
+    host_in_isr = 18U;
+    (void)rtos_queue_send(&queues[rnd(QUEUE_COUNT)], rnd(1000U), 0U);
+    host_in_isr = 0U;
+}
+
 /* A random user task (all_tasks ends with idle). */
 static rtos_tcb_t *pick_user_task(void)
 {
@@ -406,8 +445,13 @@ static void event_task_call(void)
 {
     const uint8_t holds_mutex = g_rtos_current->held != 0;
     rtos_mutex_t *m;
+    uint32_t timeout = 0U; /* try-once is legal while holding */
 
-    switch (rnd(8)) {
+    if (holds_mutex == 0U) {
+        timeout = (rnd(4) == 0U) ? RTOS_WAIT_FOREVER : rnd(5);
+    }
+
+    switch (rnd(10)) {
     case 0:
         if (holds_mutex == 0U) {
             run_event(EV_DELAY);
@@ -420,30 +464,18 @@ static void event_task_call(void)
             rtos_yield();
         }
         break;
-    case 2: {
-        uint32_t timeout = 0U; /* try-once is legal while holding */
-
-        if (holds_mutex == 0U) {
-            timeout = (rnd(4) == 0U) ? RTOS_WAIT_FOREVER : rnd(5);
-        }
+    case 2:
         run_event(EV_SEM_TAKE);
         (void)rtos_sem_take(&sems[rnd(SEM_COUNT)], timeout);
         break;
-    }
     case 3:
         run_event(EV_SEM_GIVE);
         rtos_sem_give(&sems[rnd(SEM_COUNT)]);
         break;
-    case 4: {
-        uint32_t timeout = 0U; /* try-once is legal while holding */
-
-        if (holds_mutex == 0U) {
-            timeout = (rnd(4) == 0U) ? RTOS_WAIT_FOREVER : rnd(5);
-        }
+    case 4:
         run_event(EV_EVENT_WAIT);
         (void)rtos_event_wait(pick_event_bits(), timeout);
         break;
-    }
     case 5:
         run_event(EV_EVENT_SET);
         rtos_event_set(pick_user_task(), pick_event_bits());
@@ -455,6 +487,17 @@ static void event_task_call(void)
             rtos_mutex_lock(m);
         }
         break;
+    case 7:
+        run_event(EV_QUEUE_SEND);
+        (void)rtos_queue_send(&queues[rnd(QUEUE_COUNT)], rnd(1000U), timeout);
+        break;
+    case 8: {
+        uint32_t item;
+
+        run_event(EV_QUEUE_RECV);
+        (void)rtos_queue_recv(&queues[rnd(QUEUE_COUNT)], &item, timeout);
+        break;
+    }
     default:
         if (holds_mutex != 0U) {
             run_event(EV_MUTEX_UNLOCK); /* LIFO: the latest lock */
@@ -480,6 +523,8 @@ static void play_one_event(void)
         event_isr_give();
     } else if (roll < 68U) {
         event_isr_event_set();
+    } else if (roll < 72U) {
+        event_isr_queue_send();
     } else if (s_switch_pending == 0U && g_rtos_current != &s_idle_tcb) {
         event_task_call();
     }
@@ -532,6 +577,10 @@ static void setup_scenario(uint32_t seed)
     }
     for (uint32_t m = 0U; m < MUTEX_COUNT; m++) {
         rtos_mutex_init(&mutexes[m], (uint8_t)rnd(RTOS_PRIO_USER_LOWEST + 1U));
+    }
+    for (uint32_t q = 0U; q < QUEUE_COUNT; q++) {
+        rtos_queue_init(&queues[q], queue_bufs[q],
+                        (uint8_t)(1U + rnd(QUEUE_DEPTH)));
     }
 
     rtos_init(task_table, user_count);

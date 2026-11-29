@@ -1,6 +1,6 @@
 /*
- * Example: preemptive kernel with two tasks, an ISR semaphore, and a
- * ceiling mutex. Links barestm::firmware_direct + barestm::rtos_preempt.
+ * Example: preemptive kernel with two tasks, an ISR semaphore, a ceiling
+ * mutex, and a queue. Links barestm::firmware_direct + barestm::rtos_preempt.
  */
 
 #include "cpu.h"
@@ -8,11 +8,13 @@
 #include "device.h"
 #include "interrupts.h"
 #include "rtos_mutex.h"
+#include "rtos_queue.h"
 #include "rtos_sem.h"
 #include "rtos_task.h"
 #include "rtos_wdg.h"
 
 #define HARD_WDG_TICKS 20U
+#define COUNT_DEPTH    4U
 
 static rtos_tcb_t hard_tcb;
 static rtos_tcb_t bg_tcb;
@@ -21,11 +23,14 @@ static uint32_t bg_stack[96] ATTR_ALIGNED(8);
 
 static rtos_sem_t irq_sem;
 static rtos_mutex_t shared_mutex;
+static rtos_queue_t count_queue;
+static uint32_t count_buf[COUNT_DEPTH];
 
 static volatile uint32_t hard_count;
 static volatile uint32_t bg_count;
 static volatile uint32_t shared_count;
 static volatile uint32_t irq_count;
+static volatile uint32_t last_hard_count;
 
 /* Replaces the weak default called when a task watchdog expires.
     Default just does crash dump capture and halts. */
@@ -51,6 +56,8 @@ static void hard_task(void *arg)
         shared_count++;
         hard_count++;
         rtos_mutex_unlock(&shared_mutex);
+        /* Report to bg task. */
+        (void)rtos_queue_send(&count_queue, hard_count, 0U);
         rtos_wdg_feed();
     }
 }
@@ -70,6 +77,10 @@ static void bg_task(void *arg)
         cpu_isb();
         rtos_mutex_unlock(&shared_mutex);
         rtos_delay(5U);
+        uint32_t count;
+        while (rtos_queue_recv(&count_queue, &count, 0U)) {
+            last_hard_count = count;
+        }
     }
 }
 
@@ -94,6 +105,7 @@ int main(void)
 {
     rtos_sem_init(&irq_sem, 0U);
     rtos_mutex_init(&shared_mutex, 0U);
+    rtos_queue_init(&count_queue, count_buf, COUNT_DEPTH);
 
     rtos_init(tasks, sizeof(tasks) / sizeof(tasks[0]));
     rtos_wdg_start(&hard_tcb, HARD_WDG_TICKS);

@@ -39,9 +39,9 @@ typedef struct rtos_tcb {
     uint8_t prio;     /* base; 0 = most urgent, 14 = lowest user */
     uint8_t run_prio; /* runtime prio (can be higher due to mutex ceiling) */
     uint8_t state;
-    bool wait_result;      /* true = woken by give or set, false = timeout */
+    bool wait_result;      /* true = woken by an object, false = timeout */
     uint32_t *stack_low;   /* stack's lowest word is the overflow guard */
-    struct rtos_tcb *next; /* ready FIFO queue or semaphore wait queue */
+    struct rtos_tcb *next; /* ready FIFO queue or a wait queue */
     struct rtos_tcb **wait_head; /* queue to unlink on timeout; 0 for events */
     struct rtos_mutex *held;     /* mutexes this task owns, most-recent first */
     uint32_t delay_ticks;
@@ -50,7 +50,7 @@ typedef struct rtos_tcb {
     uint32_t wdg_remaining; /* 0 = stopped; elapsed tick countdown */
 #endif
     uint32_t event_bits; /* pending event flags, set by rtos_event_set */
-    uint32_t wait_arg;   /* event wait: mask, then the matched bits on wake */
+    uint32_t wait_arg;   /* event mask then matched bits, or a queue item */
 } rtos_tcb_t;
 
 _Static_assert(offsetof(rtos_tcb_t, sp) == 0,

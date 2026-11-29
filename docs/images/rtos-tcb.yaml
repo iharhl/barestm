@@ -14,16 +14,16 @@ memory:
         - { id: prio,          name: prio,          size: 1, note: "base priority" }
         - { id: run_prio,      name: run_prio,      size: 1, note: "prio or a mutex ceiling" }
         - { id: state,         name: state,         size: 1, note: "READY, RUNNING, DELAYED, ..." }
-        - { id: wait_result,   name: wait_result,   size: 1, note: "1 = give or set, 0 = timeout" }
+        - { id: wait_result,   name: wait_result,   size: 1, note: "1 = woken by an object, 0 = timeout" }
         - { id: stack_low,     name: stack_low,     size: 4, note: "guard word at the stack base" }
         - { id: next,          name: next,          size: 4, note: "next TCB in a ready FIFO or wait queue" }
-        - { id: wait_head,     name: wait_head,     size: 4, note: "&sem.wait_head while WAITING on a semaphore, else 0" }
+        - { id: wait_head,     name: wait_head,     size: 4, note: "wait queue head while WAITING on one, else 0" }
         - { id: held,          name: held,          size: 4, note: "last locked mutex, older ones via held_next" }
         - { id: delay_ticks,   name: delay_ticks,   size: 4, note: "ticks left of a delay or timeout" }
         - { id: wdg_period,    name: wdg_period,    size: 4, color: "#d9d9d9", note: "watchdog reload value" }
         - { id: wdg_remaining, name: wdg_remaining, size: 4, color: "#d9d9d9", note: "watchdog countdown" }
         - { id: event_bits,    name: event_bits,    size: 4, note: "pending event flags" }
-        - { id: wait_arg,      name: wait_arg,      size: 4, note: "event mask, then the matched bits" }
+        - { id: wait_arg,      name: wait_arg,      size: 4, note: "event mask then matched bits, or a queue item" }
 
 view:
   defaults:

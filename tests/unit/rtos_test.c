@@ -29,6 +29,7 @@ static uint8_t s_switch_pending;
 #include "rtos_sem.c"
 #include "rtos_mutex.c"
 #include "rtos_event.c"
+#include "rtos_queue.c"
 #include "rtos_wdg.c"
 
 static uint32_t wdg_expired_count;
@@ -1307,6 +1308,245 @@ void test_event_rejects_bad_args_and_context(void)
     EXPECT_HALT((void)rtos_event_wait(0x1U, 4U));
 }
 
+void test_queue_try_send_recv_keeps_order_across_wrap(void)
+{
+    rtos_queue_t q;
+    uint32_t buf[3];
+    uint32_t item = 0U;
+
+    make_task(&tcb_a, stack_a, 0U);
+    rtos_queue_init(&q, buf, 3U);
+    start_tasks();
+
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 1U, 0U));
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 2U, 0U));
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 3U, 0U));
+    TEST_ASSERT_FALSE(rtos_queue_send(&q, 4U, 0U));
+    TEST_ASSERT_EQUAL_UINT8(3U, q.count);
+
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(1U, item);
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(2U, item);
+
+    /* Tail wraps to slot 0 and 1 while head is at slot 2. */
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 5U, 0U));
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 6U, 0U));
+    TEST_ASSERT_EQUAL_UINT32(5U, buf[0]);
+    TEST_ASSERT_EQUAL_UINT32(6U, buf[1]);
+
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(3U, item);
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(5U, item);
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(6U, item);
+
+    item = 99U;
+    TEST_ASSERT_FALSE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(99U, item);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+}
+
+void test_queue_send_hands_item_to_most_urgent_receiver(void)
+{
+    rtos_queue_t q;
+    uint32_t buf[2];
+    uint32_t item;
+
+    make_task(&tcb_a, stack_a, 2U);
+    make_task(&tcb_b, stack_b, 1U);
+    make_task(&tcb_c, stack_c, 3U);
+    rtos_queue_init(&q, buf, 2U);
+    start_tasks();
+
+    /* B then A wait on the empty queue; C runs. */
+    (void)rtos_queue_recv(&q, &item, RTOS_WAIT_FOREVER);
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+    (void)rtos_queue_recv(&q, &item, 5U);
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, q.recv_wait);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, tcb_b.next);
+    TEST_ASSERT_EQUAL_PTR(&q.recv_wait, tcb_a.wait_head);
+
+    /* An event set leaves a queue waiter alone. */
+    tcb_b.wait_arg = 0x1U;
+    rtos_event_set(&tcb_b, 0x1U);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_b.state);
+
+    /* The ISR's item bypasses the ring and goes to B. */
+    host_in_isr = 1U;
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 0xAAU, 0U));
+    host_in_isr = 0U;
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_b.state);
+    TEST_ASSERT_TRUE(tcb_b.wait_result);
+    TEST_ASSERT_EQUAL_UINT32(0xAAU, tcb_b.wait_arg);
+    TEST_ASSERT_NULL(tcb_b.wait_head);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, q.recv_wait);
+    TEST_ASSERT_EQUAL_UINT8(0U, q.count);
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
+
+    /* The next send goes to A, which then stops counting down. */
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 0xBBU, 0U));
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    TEST_ASSERT_EQUAL_UINT32(0xBBU, tcb_a.wait_arg);
+    TEST_ASSERT_EQUAL_UINT32(0U, tcb_a.delay_ticks);
+    TEST_ASSERT_NULL(q.recv_wait);
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+}
+
+void test_queue_recv_moves_blocked_sender_item_into_ring(void)
+{
+    rtos_queue_t q;
+    uint32_t buf[2];
+    uint32_t item = 0U;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    rtos_queue_init(&q, buf, 2U);
+    start_tasks();
+
+    /* A fills the ring, then waits to send a third item; B runs. */
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 1U, 0U));
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 2U, 0U));
+    (void)rtos_queue_send(&q, 3U, RTOS_WAIT_FOREVER);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, q.send_wait);
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_b, g_rtos_current);
+
+    /* B's receive frees a slot and A's item fills it at the tail. */
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(1U, item);
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    TEST_ASSERT_TRUE(tcb_a.wait_result);
+    TEST_ASSERT_NULL(q.send_wait);
+    TEST_ASSERT_EQUAL_UINT8(2U, q.count);
+    TEST_ASSERT_EQUAL_UINT8(1U, host_switch_pending());
+
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(2U, item);
+    TEST_ASSERT_TRUE(rtos_queue_recv(&q, &item, 0U));
+    TEST_ASSERT_EQUAL_UINT32(3U, item);
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+}
+
+void test_queue_timeouts_unlink_sender_and_receiver(void)
+{
+    rtos_queue_t q;
+    uint32_t buf[1];
+    uint32_t item;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    make_task(&tcb_c, stack_c, 14U);
+    rtos_queue_init(&q, buf, 1U);
+    start_tasks();
+
+    /* A waits to receive, 2 ticks. */
+    (void)rtos_queue_recv(&q, &item, 2U);
+    host_switch();
+    rtos_sched_tick();
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    TEST_ASSERT_FALSE(tcb_a.wait_result);
+    TEST_ASSERT_NULL(q.recv_wait);
+    TEST_ASSERT_NULL(tcb_a.wait_head);
+
+    /* A late send stores the item in the ring. */
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 7U, 0U));
+    TEST_ASSERT_EQUAL_UINT8(1U, q.count);
+    host_switch();
+    TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
+
+    /* On the full ring, A waits to send, 1 tick. */
+    (void)rtos_queue_send(&q, 8U, 1U);
+    host_switch();
+    rtos_sched_tick();
+    TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_READY, tcb_a.state);
+    TEST_ASSERT_FALSE(tcb_a.wait_result);
+    TEST_ASSERT_NULL(q.send_wait);
+    TEST_ASSERT_EQUAL_UINT8(1U, q.count);
+    TEST_ASSERT_EQUAL_UINT32(7U, buf[0]);
+}
+
+void test_queue_send_from_main_and_isr(void)
+{
+    rtos_queue_t q;
+    uint32_t buf[2];
+
+    make_task(&tcb_a, stack_a, 0U);
+    rtos_queue_init(&q, buf, 2U);
+    rtos_init(host_tasks, host_task_count);
+
+    /* Before start no task waits, so a send only stores. */
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 1U, 0U));
+    host_in_isr = 1U;
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 2U, 0U));
+    TEST_ASSERT_FALSE(rtos_queue_send(&q, 3U, 0U));
+    host_in_isr = 0U;
+    TEST_ASSERT_EQUAL_UINT8(2U, q.count);
+    TEST_ASSERT_EQUAL_UINT8(0U, host_switch_pending());
+    TEST_ASSERT_EQUAL_UINT32(0U, s_host_primask);
+
+    /* Only the running task may pass a timeout. */
+    EXPECT_HALT((void)rtos_queue_send(&q, 3U, 1U));
+    rtos_host_crit_reset();
+    host_start();
+    host_in_isr = 1U;
+    EXPECT_HALT((void)rtos_queue_send(&q, 3U, 1U));
+    rtos_host_crit_reset();
+    EXPECT_HALT((void)rtos_queue_recv(&q, buf, 0U));
+    rtos_host_crit_reset();
+    host_in_isr = 0U;
+    TEST_ASSERT_EQUAL_UINT8(2U, q.count);
+}
+
+void test_queue_rejects_bad_args_and_blocking_rules(void)
+{
+    rtos_queue_t q;
+    rtos_mutex_t mutex;
+    uint32_t buf[1];
+    uint32_t item;
+
+    EXPECT_HALT(rtos_queue_init(0, buf, 1U));
+    EXPECT_HALT(rtos_queue_init(&q, 0, 1U));
+    EXPECT_HALT(rtos_queue_init(&q, buf, 0U));
+
+    make_task(&tcb_a, stack_a, 5U);
+    make_task(&tcb_b, stack_b, 7U);
+    rtos_queue_init(&q, buf, 1U);
+    rtos_mutex_init(&mutex, 1U);
+    start_tasks();
+
+    EXPECT_HALT((void)rtos_queue_send(0, 1U, 0U));
+    rtos_host_crit_reset();
+    EXPECT_HALT((void)rtos_queue_recv(0, &item, 0U));
+    rtos_host_crit_reset();
+    EXPECT_HALT((void)rtos_queue_recv(&q, 0, 0U));
+    rtos_host_crit_reset();
+
+    /* With a mutex held, a try is fine; a wait halts. */
+    rtos_mutex_lock(&mutex);
+    TEST_ASSERT_FALSE(rtos_queue_recv(&q, &item, 0U));
+    EXPECT_HALT((void)rtos_queue_recv(&q, &item, 4U));
+    rtos_host_crit_reset();
+    TEST_ASSERT_TRUE(rtos_queue_send(&q, 1U, 4U)); /* a free slot, no wait */
+    TEST_ASSERT_FALSE(rtos_queue_send(&q, 2U, 0U));
+    EXPECT_HALT((void)rtos_queue_send(&q, 2U, 4U));
+    rtos_host_crit_reset();
+    rtos_mutex_unlock(&mutex);
+
+    /* Inside crit, a wait halts. */
+    (void)rtos_crit_enter();
+    EXPECT_HALT((void)rtos_queue_send(&q, 2U, 4U));
+    TEST_ASSERT_EQUAL_PTR(0, q.send_wait);
+}
+
 static void assert_wdg_expired(const rtos_tcb_t *tcb)
 {
     TEST_ASSERT_EQUAL_UINT32(1U, wdg_expired_count);
@@ -1717,6 +1957,12 @@ int main(void)
     RUN_TEST(test_event_wait_timeout_returns_without_queue);
     RUN_TEST(test_event_set_does_not_wake_sem_waiter);
     RUN_TEST(test_event_rejects_bad_args_and_context);
+    RUN_TEST(test_queue_try_send_recv_keeps_order_across_wrap);
+    RUN_TEST(test_queue_send_hands_item_to_most_urgent_receiver);
+    RUN_TEST(test_queue_recv_moves_blocked_sender_item_into_ring);
+    RUN_TEST(test_queue_timeouts_unlink_sender_and_receiver);
+    RUN_TEST(test_queue_send_from_main_and_isr);
+    RUN_TEST(test_queue_rejects_bad_args_and_blocking_rules);
     RUN_TEST(test_wdg_unarmed_tasks_do_not_expire);
     RUN_TEST(test_wdg_running_task_expires_on_specified_tick);
     RUN_TEST(test_wdg_feed_reloads_period_and_stays_armed);

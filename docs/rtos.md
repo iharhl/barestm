@@ -1,7 +1,8 @@
 # Preemptive RTOS
 
 Optional static-task kernel in [`rtos/`](../rtos/): fixed priorities,
-counting semaphores, per-task event flags, and priority-ceiling mutexes.
+counting semaphores, per-task event flags, word queues, and
+priority-ceiling mutexes.
 This page covers usage and contracts; [rtos-design.md](rtos-design.md)
 explains the choices and the alternatives that were rejected.
 
@@ -38,10 +39,11 @@ overflow guard, rounded up to 8).
 
 Follow these steps to setup the scheduler:
 
-1. Initialize the semaphores and mutexes. They must be ready before any
-   task or ISR uses them.
+1. Initialize the semaphores, mutexes, and queues. They must be ready
+   before any task or ISR uses them.
 2. Call `rtos_init()` once with the task table.
-3. Enable the interrupts whose ISRs give semaphores or set events.
+3. Enable the interrupts whose ISRs give semaphores, set events, or send
+   to queues.
 4. Call `rtos_start()`, which never returns.
 
 ```c
@@ -66,9 +68,9 @@ halts if a task function returns. `rtos_start()` adds the idle task, which
 has its own 128 B stack and sleeps when nothing else is ready.
 
 `rtos_init()` validates and populates each entry in one O(N) pass. The tick
-walks the table once, O(N), skipping idle. Each expired semaphore waiter costs
-an O(N) queue unlink, so a tick in which several waiters time out can take
-O(N^2).
+walks the table once, O(N), skipping idle. Each expired semaphore or queue
+waiter costs an O(N) queue unlink, so a tick in which several waiters time
+out can take O(N^2).
 
 ## Stacks and interrupts
 
@@ -94,14 +96,14 @@ lowest-priority exception, performs it once the interrupts have finished.
 ## Task states
 
 Task init marks a TCB `READY` and queues it to run. One task is `RUNNING`.
-`DELAYED` is a sleep, `WAITING` is a semaphore or event wait.
+`DELAYED` is a sleep, `WAITING` is a semaphore, event, or queue wait.
 
 ![Task state transitions](images/rtos-task-states.svg)
 
-Delay, yield, semaphore take, event wait, and mutex lock/unlock must be
-called by the `RUNNING` task itself. A call from an ISR or before
-`rtos_start()` halts. Semaphore give and event set never block, so `main`,
-a task, or an ISR may call them.
+Delay, yield, semaphore take, event wait, queue receive, and mutex
+lock/unlock must be called by the `RUNNING` task itself. A call from an ISR
+or before `rtos_start()` halts. Semaphore give, event set, and a queue send
+with timeout 0 never block, so `main`, a task, or an ISR may call them.
 
 A blocking call (delay, yield, etc.) does not switch tasks itself. It sets
 the task's new state and pends PendSV, which switches as soon as the call
@@ -177,6 +179,25 @@ The target must be a task from the table (any other TCB or a zero mask
 halts). The `set` works from `main`, a task, or an ISR, and pends
 PendSV only when the woken task is more urgent.
 
+## Queue
+
+```c
+rtos_queue_init(&q, buf, 8U);
+rtos_queue_send(&q, item, timeout_ticks);
+rtos_queue_recv(&q, &item, timeout_ticks);
+```
+
+A FIFO of `uint32_t` items in a ring user provides. To pass something
+bigger, send an index or pointer into a static pool.
+- `send` either hands the item to a waiting receiver, or stores it, or
+  waits for a free slot.
+- `recv` takes the oldest item. If a sender waits on the full ring, the
+  freed slot is filled and the sender wakes. `*item` is written only
+  when `recv` returns true.
+- Both return false on timeout or a failed try. Timeouts work as for
+  semaphore's `take`, and the waiters on each side are ordered by `run_prio`,
+  FIFO within a priority.
+
 ## Mutex
 
 ```c
@@ -206,9 +227,9 @@ The kernel halts if a task breaks any of these rules:
   already hold counts as a violation.
 - Unlock only a mutex you own, and unlock nested mutexes in reverse order
   (LIFO). Better still, avoid holding several.
-- Do not delay, yield, or wait on a semaphore or event while holding a
-  mutex: you would sleep at the ceiling while others need it. A try-once
-  `sem_take(..., 0)` or `event_wait(..., 0)` is allowed.
+- Do not delay, yield, or wait on a semaphore, event, or queue while
+  holding a mutex: you would sleep at the ceiling while others need it. A
+  try-once call with timeout 0 is allowed.
 - Do not lock or unlock from an ISR. Protect data shared with an ISR with
   `rtos_crit_enter()` instead.
 
@@ -297,6 +318,7 @@ IWDG alongside it for those cases.
 | `"rtos_wdg.h"` | Optional per-task software watchdog |
 | `"rtos_sem.h"` | Counting semaphore |
 | `"rtos_event.h"` | Per-task event flags |
+| `"rtos_queue.h"` | Queue of 32-bit items |
 | `"rtos_mutex.h"` | Priority-ceiling mutex |
 | `"rtos_crit.h"` | Nest-safe PRIMASK save/restore |
 | `"rtos_port.h"` | CPU-dependend code. Not for application code. |

@@ -55,7 +55,7 @@ SRAM and the budget percentages are for the Release build.
 | [`direct_fw`](../examples/direct_fw/) | direct | 1004 B | 712 B | 608 B | 260 B | 1.9% flash, 4.2% SRAM |
 | [`malloc_fw`](../examples/malloc/) | direct | 3700 B | 2040 B | 1700 B | 284 B | 5.2% flash, 4.6% SRAM |
 | [`custom_fw`](../examples/custom_fw/) | custom | 1832 B | 1220 B | 920 B | 256 B | 2.8% flash, 4.2% SRAM |
-| [`rtos_preempt_fw`](../examples/rtos_preempt/) | direct | 4952 B | 2936 B | 2228 B | 1408 B | 6.8% flash, 22.9% SRAM |
+| [`rtos_preempt_fw`](../examples/rtos_preempt/) | direct | 5840 B | 3416 B | 2460 B | 1444 B | 7.5% flash, 23.5% SRAM |
 | [`iwdg_fw`](../examples/watchdog/) | direct | 1412 B | 988 B | 800 B | 268 B | 2.4% flash, 4.4% SRAM |
 | [`wwdg_fw`](../examples/watchdog/) | direct | 1700 B | 1192 B | 884 B | 272 B | 2.7% flash, 4.4% SRAM |
 | [`log_rtt_fw`](../examples/log_rtt/) | direct | 2672 B | 1764 B | 1464 B | 600 B | 4.5% flash, 9.8% SRAM |
@@ -63,7 +63,7 @@ SRAM and the budget percentages are for the Release build.
 
 SRAM leaves out the MSP reserve `[_eheap, _estack)`, `STACK_MARGIN` bytes
 (256 B by default). The `rtos_preempt_fw` figure does include its task and
-idle stacks (2 × 384 B + 128 B), so its total with the reserve is 1664 B.
+idle stacks (2 × 384 B + 128 B), so its total with the reserve is 1700 B.
 
 ### RTOS kernel
 
@@ -145,7 +145,7 @@ configurations, and are not comparable one to one.
 Reading the table:
 
 - The kernel is several times smaller in flash than a typical FreeRTOS
-  build, because it has no dynamic creation, queues, timers or heap.
+  build, because it has no dynamic creation, timers or heap.
 - The FreeRTOS 84-cycle figure is the PendSV handler alone on a Cortex-M3,
   which has CLZ and `stmdb`/`ldmia` for r4–r11. The Cortex-M0+ needs extra
   moves for r8–r11 and a software priority search. The full API-to-task path
