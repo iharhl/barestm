@@ -81,7 +81,7 @@ def test_rtos_static_footprint(rtos_build_dir: Path) -> None:
 
     hard_tcb, hard_size = section(".bss.hard_tcb")
     bg_tcb, bg_size = section(".bss.bg_tcb")
-    assert hard_size == bg_size == section(".bss.s_idle_tcb")[1] == 36  # TCB = 36 B
+    assert hard_size == bg_size == section(".bss.s_idle_tcb")[1] == 44  # TCB with watchdog
     assert section(".bss.irq_sem")[1] == 8  # count + wait_head
     assert section(".bss.shared_mutex")[1] == 12  # two uint8_t (padded) + two pointers
     assert section(".bss.s_idle_stack")[1] == 128

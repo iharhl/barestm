@@ -329,7 +329,7 @@ the last entry of `rtos_task_info()`.
 
 Configure with `-DRTOS_WDG_ENABLED=ON` and include `"rtos_wdg.h"`. Without
 it, no watchdog code or counters are compiled in. The definition changes
-the TCB layout (28 to 36 bytes).
+the TCB layout (36 to 44 bytes).
 
 This is a software watchdog per task, separate from the IWDG/WWDG drivers:
 once started, a task must call `rtos_wdg_feed()` at least once per period.
