@@ -6,7 +6,7 @@
  * ceiling = highest (most urgent) base prio allowed to lock.
  * Never call from ISR.
  * 
- * Do not delay, yield, or wait on a semaphore while holding.
+ * Do not delay, yield, or wait on a semaphore, event, or queue while holding.
  * Avoid holding multiple mutexes at once. If nesting is necessary, unlock
  * them in reverse lock order (LIFO).
  * 

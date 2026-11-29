@@ -9,6 +9,9 @@ set(RTOS_TICK_HZ 1000 CACHE STRING
 
 option(RTOS_WDG_ENABLED "Optional per-task software watchdog" OFF)
 
+option(RTOS_TRACE_ENABLED
+    "Kernel trace hooks from the consumer's rtos_trace_config.h" OFF)
+
 # Sanity checks on variables
 if(NOT RTOS_TICK_HZ MATCHES "^[0-9]+$" OR RTOS_TICK_HZ LESS 1)
     message(FATAL_ERROR "RTOS_TICK_HZ=${RTOS_TICK_HZ} must be a positive integer")
@@ -34,6 +37,8 @@ target_sources(barestm_rtos_preempt INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/rtos_task.c
     ${CMAKE_CURRENT_SOURCE_DIR}/rtos_sem.c
     ${CMAKE_CURRENT_SOURCE_DIR}/rtos_mutex.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/rtos_event.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/rtos_queue.c
     ${RTOS_PORT_SRC}
 )
 if(RTOS_WDG_ENABLED)
@@ -41,8 +46,9 @@ if(RTOS_WDG_ENABLED)
         ${CMAKE_CURRENT_SOURCE_DIR}/rtos_wdg.c
     )
 endif()
+# Only include/ is public. The private headers sit next to the sources.
 target_include_directories(barestm_rtos_preempt INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../core
 )
 target_link_libraries(barestm_rtos_preempt INTERFACE barestm::device)
@@ -50,4 +56,5 @@ target_compile_definitions(barestm_rtos_preempt INTERFACE
     RTOS_ENABLED
     $<$<BOOL:${RTOS_WDG_ENABLED}>:RTOS_WDG_ENABLED>
     RTOS_TICK_HZ=${RTOS_TICK_HZ}U
+    $<$<BOOL:${RTOS_TRACE_ENABLED}>:RTOS_TRACE_ENABLED>
 )

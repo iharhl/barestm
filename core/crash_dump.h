@@ -50,6 +50,8 @@
 #define CRASH_FAULT_RTOS_WDG     (CRASH_FAULT_SW_BASE + 0U)
 /* aux = caller PC */
 #define CRASH_FAULT_PANIC        (CRASH_FAULT_SW_BASE + 1U)
+/* aux = task TCB */
+#define CRASH_FAULT_RTOS_STACK   (CRASH_FAULT_SW_BASE + 2U)
 
 /* Values in the spare frame-status word. */
 #define CRASH_DUMP_FRAME_INVALID 0U

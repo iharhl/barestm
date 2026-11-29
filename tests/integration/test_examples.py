@@ -81,7 +81,7 @@ def test_rtos_static_footprint(rtos_build_dir: Path) -> None:
 
     hard_tcb, hard_size = section(".bss.hard_tcb")
     bg_tcb, bg_size = section(".bss.bg_tcb")
-    assert hard_size == bg_size == section(".bss.s_idle_tcb")[1] == 36  # TCB = 36 B
+    assert hard_size == bg_size == section(".bss.s_idle_tcb")[1] == 44  # TCB with watchdog
     assert section(".bss.irq_sem")[1] == 8  # count + wait_head
     assert section(".bss.shared_mutex")[1] == 12  # two uint8_t (padded) + two pointers
     assert section(".bss.s_idle_stack")[1] == 128
@@ -89,18 +89,19 @@ def test_rtos_static_footprint(rtos_build_dir: Path) -> None:
     # The const task table must be placed in flash.
     table, size = section(".rodata.tasks")
     assert FLASH_BASE <= table < FLASH_BASE + FLASH_SIZE
-    assert size == 2 * 24  # two rtos_task_config_t entries
+    assert size == 2 * 28  # two rtos_task_config_t entries
 
     # Decode the table from the raw image; .bin offset 0 is FLASH_BASE.
     raw = (rtos_build_dir / "rtos_preempt_fw.bin").read_bytes()
     for index, (tcb, priority) in enumerate(((hard_tcb, 0), (bg_tcb, 5))):
-        # rtos_task_config_t: tcb, fn, arg, stack, stack_bytes, prio + 3 pad bytes.
-        entry = struct.unpack_from("<IIIIIB3x", raw, table - FLASH_BASE + index * 24)
+        # rtos_task_config_t: tcb, fn, arg, stack, stack_bytes, prio + 3 pad bytes, name.
+        entry = struct.unpack_from("<IIIIIB3xI", raw, table - FLASH_BASE + index * 28)
         assert entry[0] == tcb  # points at the TCB found in .bss above
         assert entry[1] & 1 == 1  # task entry must have the Thumb bit
         assert entry[2] == 0  # demo arguments
         assert entry[4] == 384  # uint32_t[96] task stacks
         assert entry[5] == priority
+        assert entry[6] == 0  # demo tasks have no name
 
     # The demo starts, feeds and overrides the watchdog handler, so these must be in.
     for symbol in ("rtos_wdg_start", "rtos_wdg_feed", "rtos_wdg_expired_cb"):

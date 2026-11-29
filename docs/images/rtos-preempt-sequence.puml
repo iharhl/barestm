@@ -10,7 +10,7 @@ participant "PendSV" as sw
 
 note over bg : RUNNING
 / note over ctl : WAITING
-isr -> ctl : rtos_sem_give_from_isr
+isr -> ctl : rtos_sem_give
 note over ctl : READY
 isr -> sw : pend: 0 is more urgent than 5
 sw -> bg : save, back to head of prio 5

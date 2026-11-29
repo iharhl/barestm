@@ -2,7 +2,7 @@
 #define RTOS_CRIT_H
 
 /*
- * Host stub for rtos/rtos_crit.h. Include before production .c files so
+ * Host stub for rtos/include/rtos_crit.h. Include before production .c files so
  * RTOS_CRIT_H shadows the ARM mrs/msr implementation.
  *
  * Tracks a fake PRIMASK so nested rtos_crit_enter returns nonzero, matching
@@ -24,11 +24,6 @@ static inline uint32_t rtos_crit_enter(void)
 static inline void rtos_crit_exit(uint32_t primask)
 {
     s_host_primask = primask;
-}
-
-static inline void rtos_crit_exit_sync(uint32_t primask)
-{
-    rtos_crit_exit(primask);
 }
 
 static inline void rtos_host_crit_reset(void)

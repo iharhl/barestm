@@ -1,5 +1,6 @@
 #include "rtos_internal.h"
 
+#include "crash_dump.h"
 #include "rtos_crit.h"
 #include "rtos_wdg.h"
 #include "rtos_port.h"
@@ -39,7 +40,7 @@ static uint8_t prio_lowest_set(uint16_t bits)
 #endif
 }
 
-/* Halt on a bad saved SP or a smashed stack guard. */
+/* Report a bad saved SP or a smashed stack guard. */
 static void stack_check(const rtos_tcb_t *tcb)
 {
     /* Initialization paints 0xA5A5A5A5 that is not supposed to change.
@@ -47,8 +48,13 @@ static void stack_check(const rtos_tcb_t *tcb)
      * stack_low and sp are never 0: rtos_init rejects a null stack, and
      * rtos_port_stack_init and PendSV always set sp inside it. */
     if (tcb->sp < tcb->stack_low || tcb->stack_low[0] != RTOS_STACK_FILL) {
-        system_panic();
+        rtos_stack_overflow_cb(tcb);
     }
+}
+
+ATTR_WEAK void rtos_stack_overflow_cb(const rtos_tcb_t *tcb)
+{
+    crash_dump_capture(CRASH_FAULT_RTOS_STACK, (uint32_t)(uintptr_t)tcb);
 }
 
 /* Mark prio as having a ready task. */
@@ -121,6 +127,7 @@ static inline void ready_wake(rtos_tcb_t *tcb)
     tcb->state       = RTOS_STATE_READY;
     tcb->delay_ticks = 0U;
     rtos_ready_push(tcb);
+    RTOS_TRACE_TASK_READY(tcb);
 }
 
 void rtos_make_ready(rtos_tcb_t *tcb)
@@ -170,7 +177,8 @@ rtos_tcb_t *rtos_wait_dequeue(rtos_tcb_t **head)
 /* Remove tcb from any position in its wait queue. */
 static void wait_unlink(rtos_tcb_t *tcb)
 {
-    /* Every WAITING task is linked until give or timeout removes it. */
+    /* WAITING task with a wait_head stays linked until give or timeout
+     * removes it. */
     rtos_tcb_t **link = tcb->wait_head;
 
     while (*link != tcb) {
@@ -199,6 +207,12 @@ rtos_tcb_t *rtos_sched_next(void)
      * are circular, so a non-empty one always has a head. */
     next = ready_pop(prio_lowest_set(s_ready_bitmap));
     stack_check(next);
+    if (next != cur) {
+        if (cur != 0) {
+            RTOS_TRACE_TASK_SWITCHED_OUT(cur);
+        }
+        RTOS_TRACE_TASK_SWITCHED_IN(next);
+    }
     next->state    = RTOS_STATE_RUNNING;
     g_rtos_current = next;
     return next;
@@ -212,6 +226,7 @@ void rtos_sched_tick(void)
     const rtos_task_config_t *task = s_tasks;
 
     s_tick_count++;
+    RTOS_TRACE_TICK(s_tick_count);
     for (uint8_t remaining = s_task_count; remaining != 0U;
          remaining--, task++) {
         rtos_tcb_t *tcb = task->tcb;
@@ -244,8 +259,12 @@ void rtos_sched_tick(void)
             continue;
         }
         if (tcb->state == RTOS_STATE_WAITING) {
-            wait_unlink(tcb);
+            /* An event waiter is on no queue. */
+            if (tcb->wait_head != 0) {
+                wait_unlink(tcb);
+            }
             tcb->wait_result = false; /* timeout */
+            RTOS_TRACE_TASK_TIMEOUT(tcb);
         }
         ready_wake(tcb);
         if (preempts_current(tcb)) {
@@ -288,4 +307,14 @@ uint32_t rtos_tick_count(void)
 bool rtos_initialized(void)
 {
     return s_tasks != 0;
+}
+
+uint8_t rtos_sched_task_count(void)
+{
+    return s_task_count;
+}
+
+const rtos_task_config_t *rtos_sched_task(uint8_t index)
+{
+    return &s_tasks[index];
 }

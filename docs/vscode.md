@@ -101,9 +101,9 @@ configuration at `build/debug-o0`.
 The settings enable presets and copy `compile_commands.json` to the source root
 for clangd. For the [C/C++](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools)
 extension, `c_cpp_properties.json` takes flags from the active CMake preset,
-then from `build/host-tests` for unit tests. Files outside both builds fall back
-to `arm-none-eabi-gcc` with the debug defines. Formatting is covered in
-[README.md](../README.md#format).
+then from `build/host-tests` for unit tests. Files outside both builds, such as
+the opt-in kernel in `rtos/`, fall back to `arm-none-eabi-gcc` with the debug
+defines. Formatting is covered in [README.md](../README.md#format).
 
 ## Standalone examples
 

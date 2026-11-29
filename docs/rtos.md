@@ -1,9 +1,10 @@
 # Preemptive RTOS
 
 Optional static-task kernel in [`rtos/`](../rtos/): fixed priorities,
-counting semaphores, and priority-ceiling mutexes. This page covers usage
-and contracts; [rtos-design.md](rtos-design.md) explains the choices and the
-alternatives that were rejected.
+counting semaphores, per-task event flags, word queues, and
+priority-ceiling mutexes.
+This page covers usage and contracts; [rtos-design.md](rtos-design.md)
+explains the choices and the alternatives that were rejected.
 
 Demo: [examples/rtos_preempt/](../examples/rtos_preempt/).
 
@@ -31,17 +32,18 @@ a task keeps the CPU until it blocks, yields, or is preempted by a more
 urgent task.
 
 The application provides each task's stack. It must be 8-byte aligned, a
-multiple of 8 bytes, and at least 72 B (64 B initial frame plus the 4 B
-overflow guard, rounded up to 8).
+multiple of 8 bytes, and at least `RTOS_STACK_MIN_SIZE` (72 B: 64 B initial
+frame plus the 4 B overflow guard, rounded up to 8).
 
 ## Start
 
 Follow these steps to setup the scheduler:
 
-1. Initialize the semaphores and mutexes. They must be ready before any
-   task or ISR uses them.
+1. Initialize the semaphores, mutexes, and queues. They must be ready
+   before any task or ISR uses them.
 2. Call `rtos_init()` once with the task table.
-3. Enable the interrupts whose ISRs give semaphores.
+3. Enable the interrupts whose ISRs give semaphores, set events, or send
+   to queues.
 4. Call `rtos_start()`, which never returns.
 
 ```c
@@ -49,7 +51,7 @@ static rtos_sem_t rx_sem;
 static rtos_tcb_t tcb;
 static uint32_t stack[96] __attribute__((aligned(8)));
 static const rtos_task_config_t tasks[] = {
-    { &tcb, task_fn, 0, stack, sizeof(stack), 0U },
+    { &tcb, task_fn, 0, stack, sizeof(stack), 0U, "ctrl" },
 };
 
 rtos_sem_init(&rx_sem, 0U);
@@ -59,16 +61,18 @@ rtos_start();
 ```
 
 Give all of these static storage. Static TCBs also start zeroed, as
-`rtos_init()` requires. Do not change the table after `rtos_init()`.
+`rtos_init()` requires. Do not change the table after `rtos_init()`. The
+last field, `name`, is optional and only shows up in
+[`rtos_task_info()`](#monitoring).
 
 The task set is fixed: tasks cannot be created or deleted, and the kernel
 halts if a task function returns. `rtos_start()` adds the idle task, which
 has its own 128 B stack and sleeps when nothing else is ready.
 
 `rtos_init()` validates and populates each entry in one O(N) pass. The tick
-walks the table once, O(N), skipping idle. Each expired semaphore waiter costs
-an O(N) queue unlink, so a tick in which several waiters time out can take
-O(N^2).
+walks the table once, O(N), skipping idle. Each expired semaphore or queue
+waiter costs an O(N) queue unlink, so a tick in which several waiters time
+out can take O(N^2).
 
 ## Stacks and interrupts
 
@@ -82,9 +86,14 @@ leaves `stack_bytes - 4` usable.
 
 The kernel paints each stack with `0xA5A5A5A5` at init. On every context
 switch it checks that the saved stack pointer is still inside the stack and
-that the guard still holds the fill, and halts if not. This only catches an
-overflow after the fact: without an MPU nothing stops the write itself, so
-a task can corrupt neighbouring variables before the next switch notices.
+that the guard still holds the fill. If not, it calls
+`rtos_stack_overflow_cb(tcb)`, whose weak default records a crash of type
+`CRASH_FAULT_RTOS_STACK` with the TCB in `aux` and halts. A strong
+definition replaces it under the same rules as the
+[watchdog callback](#optional-task-watchdog), except that it runs in
+PendSV. This only catches an overflow after the fact: without an MPU
+nothing stops the write itself, so a task can corrupt neighbouring
+variables before the next switch notices.
 
 Interrupts always run ahead of tasks. An ISR that wakes a more urgent task
 does not switch to it directly. It requests a switch, and PendSV, the
@@ -94,21 +103,21 @@ lowest-priority exception, performs it once the interrupts have finished.
 ## Task states
 
 Task init marks a TCB `READY` and queues it to run. One task is `RUNNING`.
-`DELAYED` is a sleep, `WAITING` is a semaphore wait.
+`DELAYED` is a sleep, `WAITING` is a semaphore, event, or queue wait.
 
 ![Task state transitions](images/rtos-task-states.svg)
 
-Delay, yield, semaphore take/give, and mutex lock/unlock must be called by
-the `RUNNING` task itself. A call from an ISR or before `rtos_start()`
-halts.
+Delay, yield, semaphore take, event wait, queue receive, and mutex
+lock/unlock must be called by the `RUNNING` task itself. A call from an ISR
+or before `rtos_start()` halts. Semaphore give, event set, and a queue send
+with timeout 0 never block, so `main`, a task, or an ISR may call them.
 
-A blocking call (delay, yield, or a `take` that waits) does not switch
-tasks itself. It sets the task's new state and pends PendSV, which
-switches as soon as the call restores interrupts, before the task runs
-anything else. Blocking with interrupts masked, for example inside
-`rtos_crit_enter()`, therefore halts: PendSV could not run, so the call
-would return and the task would keep running while already marked as
-blocked.
+A blocking call (delay, yield, etc.) does not switch tasks itself. It sets
+the task's new state and pends PendSV, which switches as soon as the call
+restores interrupts, before the task runs anything else. Blocking with
+interrupts masked, for example inside `rtos_crit_enter()`, therefore halts:
+PendSV could not run, so the call would return and the task would keep
+running while already marked as blocked.
 
 ## Scheduling
 
@@ -142,7 +151,6 @@ the control task at priority 0, which was waiting on a semaphore:
 rtos_sem_init(&sem, initial);
 rtos_sem_take(&sem, timeout_ticks);
 rtos_sem_give(&sem);
-rtos_sem_give_from_isr(&sem);
 ```
 
 Straightforward semaphore implementation:
@@ -153,9 +161,54 @@ Straightforward semaphore implementation:
   `RTOS_WAIT_FOREVER` (`UINT32_MAX`) - wait without a countdown. Waiters are
   ordered by `run_prio`, FIFO within a priority.
 
-ISRs use only `rtos_sem_give_from_isr`, which pends PendSV only when the
-woken task is more urgent than the current one. If it is called from thread
-mode, or `give` / `take` / `delay` / `lock` from an ISR - halt.
+`give` works the same from `main`, a task, or an ISR, and pends PendSV only
+when the woken task is more urgent than the current one. `take`, `delay`,
+or `lock` from an ISR halts.
+
+## Events
+
+```c
+rtos_event_set(&tcb, bits);
+rtos_event_wait(mask, timeout_ticks);
+```
+
+Each task has 32 event flags in its TCB. Any task or ISR sets bits on a
+task, and only that task waits on them:
+- `set` ORs `bits` into the target's flags. If the target waits on any of
+  them, the matched bits are cleared and handed to it, and it wakes.
+- `wait` returns immidiately if a bit in `mask` is pending, otherwise it
+  waits with a timeout. It returns the matched bits and clears only those,
+  or 0 on timeout. Bits outside `mask` stay pending.
+- Setting a bit twice before the wait is seen once.
+- To wait for several bits, loop and collect them until all are seen.
+
+The target must be a task from the table (any other TCB or a zero mask
+halts). The `set` works from `main`, a task, or an ISR, and pends
+PendSV only when the woken task is more urgent.
+
+## Queue
+
+```c
+rtos_queue_init(&q, buf, 8U);
+rtos_queue_send(&q, item, timeout_ticks);
+rtos_queue_recv(&q, &item, timeout_ticks);
+```
+
+A FIFO of `uint32_t` items in a ring user provides. To pass something
+bigger, send an index or pointer into a static pool.
+- `send` either hands the item to a waiting receiver, or stores it, or
+  waits for a free slot.
+- `recv` takes the oldest item. If a sender waits on the full ring, the
+  freed slot is filled and the sender wakes. `*item` is written only
+  when `recv` returns true.
+- Both return false on timeout or a failed try. Timeouts work as for
+  semaphore's `take`, and the waiters on each side are ordered by `run_prio`,
+  FIFO within a priority.
+
+Monitoring can be done via the following APIs:
+- `rtos_queue_count()` for items in the queue
+- `rtos_queue_space()` for space left in the queue
+- `rtos_queue_peak()` for most items the ring has held since init
 
 ## Mutex
 
@@ -186,9 +239,9 @@ The kernel halts if a task breaks any of these rules:
   already hold counts as a violation.
 - Unlock only a mutex you own, and unlock nested mutexes in reverse order
   (LIFO). Better still, avoid holding several.
-- Do not delay, yield, or wait on a semaphore while holding a mutex: you
-  would sleep at the ceiling while others need it. A try-once
-  `sem_take(..., 0)` is allowed.
+- Do not delay, yield, or wait on a semaphore, event, or queue while
+  holding a mutex: you would sleep at the ceiling while others need it. A
+  try-once call with timeout 0 is allowed.
 - Do not lock or unlock from an ISR. Protect data shared with an ISR with
   `rtos_crit_enter()` instead.
 
@@ -201,14 +254,82 @@ since `rtos_start()`, wrapping after 2^32 (49.7 days at 1 kHz).
 
 Rules for the delay:
 - `rtos_delay(n)` sleeps for `n` ticks. Even `rtos_delay(1)` is guaranteed
-  to go into `DELAYED` state.
-- `rtos_delay(RTOS_WAIT_FOREVER)` is not allowed and halts.
+  to go into `DELAYED` state. `RTOS_WAIT_FOREVER` is not allowed and halts.
+- `rtos_delay_until(&last_wake, period)` wakes at `last_wake + period` and
+  advances `last_wake` by `period`. Seed `last_wake` with `rtos_tick_count()`.
+  Reseed to skip the missed periods. A tick that arrives during the call wakes
+  the task one tick late.
+
+## Monitoring
+
+`rtos_task_count()` and `rtos_task_info(index, &info)` list the table's
+tasks in table order, then idle once `rtos_start()` has added it. They work
+from `main`, a task, or an ISR, and `rtos_task_self()` returns the running
+task (0 before start).
+
+`rtos_task_info()` copies a task's name, priorities, state, ticks left on
+its delay or timeout, and the wait list it blocks on. The wait list is
+`&sem.wait_head`, `&q.recv_wait`, or `&q.send_wait`, and 0 for an event
+wait. Each task's fields are copied with interrupts masked briefly.
+
+`rtos_task_stack_unused(tcb)`, also part of the info, is the stack's
+high-water margin: the bytes above the guard that still hold the init fill.
+The scan costs O(stack size) and runs at the caller's interrupt level, so
+an ISR or a caller inside `rtos_crit_enter()` keeps its masking for it. A task that writes
+`0xA5A5A5A5` itself reads as unused there, so keep some headroom.
+
+## Tracing
+
+Configure with `-DRTOS_TRACE_ENABLED=ON` and provide `rtos_trace_config.h`
+on the firmware target's include path:
+
+```cmake
+set(RTOS_TRACE_ENABLED ON) # before barestm is added
+target_include_directories(my_fw PRIVATE trace) # holds rtos_trace_config.h
+```
+
+`rtos_trace_config.h` may define any of the `RTOS_TRACE_*` macros from
+[`rtos_trace.h`](../rtos/include/rtos_trace.h), otherwise they are no-op.
+
+| Hook | Fires when |
+| --- | --- |
+| `TASK_SWITCHED_OUT(tcb)`, `TASK_SWITCHED_IN(tcb)` | PendSV changes the running task |
+| `TASK_READY(tcb)` | A delayed or waiting task wakes into its ready FIFO |
+| `TASK_BLOCK(tcb, wait_list, timeout_ticks)` | The running task delays or waits |
+| `TASK_TIMEOUT(tcb)` | The tick ends a semaphore, event, or queue wait |
+| `TICK(tick_count)` | SysTick advances the tick count |
+| `SEM_GIVE`, `SEM_TAKE`, `MUTEX_LOCK`, `MUTEX_UNLOCK`, `EVENT_SET`, `EVENT_WAIT`, `QUEUE_SEND`, `QUEUE_RECV` | The API call returns, with its arguments and result |
+| `ISR_ENTER(exc)`, `ISR_EXIT(exc)` | Called by the application in its ISRs + the kernel calls them around SysTick |
+
+Kernel hooks run with interrupts masked, so they must be short and must not
+call kernel APIs. Hooks from API calls run on the calling task's stack;
+the switch, tick, and SysTick hooks on the MSP; ISR hooks run in the ISR with
+interrupts unmasked.
+
+The kernel does not ship a recorder. What the hooks feed is up to the application,
+for example:
+
+- A RAM ring buffer of records, read with the debugger after a halt.
+- A GPIO set on `TASK_SWITCHED_IN` and cleared on `TASK_SWITCHED_OUT`, to time
+  a task on a logic analyzer.
+- SEGGER SystemView: `TASK_SWITCHED_IN` to `SEGGER_SYSVIEW_OnTaskStartExec`,
+  `TASK_SWITCHED_OUT` to `OnTaskStopExec`, `TASK_READY` to `OnTaskStartReady`,
+  `TASK_BLOCK` to `OnTaskStopReady`, and `ISR_ENTER`/`ISR_EXIT` to
+  `RecordEnterISR`/`RecordExitISR`.
+
+### CPU load from switch events
+
+The kernel keeps no run-time counters, but the switch hooks are enough to
+derive them. A task holds the CPU from its `TASK_SWITCHED_IN` to the next
+`TASK_SWITCHED_OUT`. Adding up those intervals per task over a window gives
+each task's share, and the CPU load is whatever idle did not use. Idle is
+the last entry of `rtos_task_info()`.
 
 ## Optional task watchdog
 
 Configure with `-DRTOS_WDG_ENABLED=ON` and include `"rtos_wdg.h"`. Without
 it, no watchdog code or counters are compiled in. The definition changes
-the TCB layout (28 to 36 bytes).
+the TCB layout (36 to 44 bytes).
 
 This is a software watchdog per task, separate from the IWDG/WWDG drivers:
 once started, a task must call `rtos_wdg_feed()` at least once per period.
@@ -268,12 +389,17 @@ IWDG alongside it for those cases.
 
 ## Headers
 
+Linking `barestm::rtos_preempt` puts only [`rtos/include/`](../rtos/include/)
+on the include path. `"rtos.h"` includes all of the headers below. The
+kernel's private headers stay next to its sources and cannot be included.
+
 | Header | What it is |
 | ------ | --- |
-| `"rtos_task.h"` | TCB, static task configuration, init, start, delay, yield |
+| `"rtos_task.h"` | TCB, static task configuration, init, start, delay, yield, monitoring |
+| `"rtos_trace.h"` | Trace hooks, empty unless `rtos_trace_config.h` defines them |
 | `"rtos_wdg.h"` | Optional per-task software watchdog |
 | `"rtos_sem.h"` | Counting semaphore |
+| `"rtos_event.h"` | Per-task event flags |
+| `"rtos_queue.h"` | Queue of 32-bit items |
 | `"rtos_mutex.h"` | Priority-ceiling mutex |
 | `"rtos_crit.h"` | Nest-safe PRIMASK save/restore |
-| `"rtos_port.h"` | CPU-dependend code. Not for application code. |
-| `"rtos_internal.h"` | Ready FIFOs, tick, task table. Not for application code. |

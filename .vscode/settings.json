@@ -2,5 +2,8 @@
     "cmake.useCMakePresets": "always",
     "cmake.autoSelectActiveFolder": true,
     "cmake.copyCompileCommands": "${sourceDir}/compile_commands.json",
-    "cmake.ctest.testExplorerIntegrationEnabled": true
+    "cmake.ctest.testExplorerIntegrationEnabled": true,
+    "files.associations": {
+        "*.h": "c"
+    }
 }

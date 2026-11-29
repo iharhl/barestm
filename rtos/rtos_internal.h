@@ -8,13 +8,40 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "cpu.h"
+#include "rtos_crit.h"
 #include "rtos_task.h"
+#include "rtos_trace.h"
 
-#define RTOS_STACK_MIN_SIZE \
-    72U /* frame + r4-r11 + guard word; 8-byte aligned */
 #define RTOS_STACK_FILL 0xA5A5A5A5U
 
 extern rtos_tcb_t *g_rtos_current;
+
+/*
+ * Run an API hook under the kernel lock after a blocking wait, which returns
+ * with IRQs unmasked.
+ */
+#ifdef RTOS_TRACE_ENABLED
+#define RTOS_TRACE_LOCKED(hook)           \
+    do {                                  \
+        uint32_t key = rtos_crit_enter(); \
+        hook;                             \
+        rtos_crit_exit(key);              \
+    } while (0)
+#else
+#define RTOS_TRACE_LOCKED(hook) ((void)0)
+#endif
+
+/*
+ * Leave the kernel lock and flush the pipeline so a pended PendSV is taken
+ * before the next instruction. Ends every blocking call (delay, yield, sem
+ * take, event wait, queue send or receive).
+ */
+static ATTR_INLINE void rtos_crit_exit_sync(uint32_t primask)
+{
+    rtos_crit_exit(primask);
+    cpu_isb();
+}
 
 /* Append tcb to the ready FIFO queue. */
 void rtos_ready_push(rtos_tcb_t *tcb);
@@ -53,5 +80,11 @@ void rtos_sched_init(const rtos_task_config_t *tasks, uint8_t count);
 
 /* Return true once rtos_init has registered the task table. */
 bool rtos_initialized(void);
+
+/* Number of entries in the registered task table, 0 before rtos_init. */
+uint8_t rtos_sched_task_count(void);
+
+/* Return the task table entry at index (must be below the count). */
+const rtos_task_config_t *rtos_sched_task(uint8_t index);
 
 #endif /* RTOS_INTERNAL_H */
