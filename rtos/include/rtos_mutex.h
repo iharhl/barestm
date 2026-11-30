@@ -21,9 +21,9 @@
 
 /** @brief Mutex state. Fields are kernel-owned. */
 typedef struct rtos_mutex {
-    uint8_t ceiling; /**< most urgent base prio allowed to lock, 0-14 */
+    uint8_t ceiling;    /**< most urgent base prio allowed to lock, 0-14 */
     uint8_t saved_prio; /**< previous running prio, restored on LIFO unlock */
-    rtos_tcb_t *owner;            /**< locking task, 0 when free */
+    rtos_tcb_t *owner;  /**< locking task, 0 when free */
     struct rtos_mutex *held_next; /**< per-task stack of owned mutexes */
 } rtos_mutex_t;
 

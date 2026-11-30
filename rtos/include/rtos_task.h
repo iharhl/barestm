@@ -72,13 +72,14 @@ _Static_assert(offsetof(rtos_tcb_t, wait_result) < 32U,
 
 /** @brief One entry of the task table passed to rtos_init. */
 typedef struct {
-    rtos_tcb_t *tcb;      /**< zeroed TCB with static storage */
-    void (*fn)(void *);   /**< task entry */
-    void *arg;            /**< arguments passed to fn */
-    void *stack;          /**< 8-byte aligned, static storage */
-    uint32_t stack_bytes; /**< stack size, multiple of 8, >= RTOS_STACK_MIN_SIZE */
-    uint8_t prio;         /**< 0..RTOS_PRIO_USER_LOWEST */
-    const char *name;     /**< optional, for rtos_task_info; may be 0 */
+    rtos_tcb_t *tcb;    /**< zeroed TCB with static storage */
+    void (*fn)(void *); /**< task entry */
+    void *arg;          /**< arguments passed to fn */
+    void *stack;        /**< 8-byte aligned, static storage */
+    /** stack size, multiple of 8, >= RTOS_STACK_MIN_SIZE */
+    uint32_t stack_bytes;
+    uint8_t prio;     /**< 0..RTOS_PRIO_USER_LOWEST */
+    const char *name; /**< optional, for rtos_task_info; may be 0 */
 } rtos_task_config_t;
 
 /** @brief A task's state. */
