@@ -19,6 +19,7 @@ static uint32_t nvic_pending;
 static int wwdg_activated;
 static int ewi_enabled_while_pending;
 
+/* WWDG_SR access hook: raise EWIF once the WWDG is activated. */
 static volatile uint32_t *wwdg_status(void)
 {
     if (!wwdg_activated && (fake_cr & WWDG_CR_WDGA) != 0U) {
@@ -31,12 +32,14 @@ static volatile uint32_t *wwdg_status(void)
     return &fake_wwdg_sr;
 }
 
+/* NVIC stub: clear irqn's pending bit. */
 static void fake_nvic_clear_pending_irq(uint32_t irqn)
 {
     (void)wwdg_status();
     nvic_pending &= ~(1U << irqn);
 }
 
+/* NVIC stub: enable irqn and flag an enable while EWI is still pending. */
 static void fake_nvic_enable_irq(uint32_t irqn)
 {
     (void)wwdg_status();
@@ -60,6 +63,7 @@ static volatile uint32_t *iwdg_key(void)
     return &fake_kr;
 }
 
+/* IWDG_SR access hook: report busy for the configured reads. */
 static volatile uint32_t *iwdg_status(void)
 {
     sr_reads++;

@@ -29,10 +29,13 @@ static uint32_t fake_sr_out;
 static uint32_t fake_cr;
 static int fake_key_stage;
 
+/* Apply the driver's last register writes to the fake flash controller. */
 static void fake_sync(void)
 {
-    /* A W1C write equal to the value last read is not detected; the
-       driver only writes all error bits + EOP, which never all read 1. */
+    /*
+     * A W1C write equal to the value last read is not detected; the
+     * driver only writes all error bits + EOP, which never all read 1.
+     */
     if (fake_sr != fake_sr_out) {
         fake_sr_hw &= ~fake_sr;
     }
@@ -63,12 +66,14 @@ static void fake_sync(void)
     fake_sr = fake_sr_out = fake_sr_hw;
 }
 
+/* Register access hook: sync the fake controller, then return reg. */
 static uint32_t *fake_reg(uint32_t *reg)
 {
     fake_sync();
     return reg;
 }
 
+/* Word store hook: check PG is set and program the fake flash array. */
 static void fake_write_word(uint32_t addr, uint32_t word)
 {
     fake_sync();

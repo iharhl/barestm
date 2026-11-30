@@ -21,8 +21,10 @@ uint32_t crc_calculate(const uint8_t *data, size_t byte_count)
 {
     size_t i = 0U;
 
-    /* Reset the CRC unit to its initial value so that each call computes
-       a fresh CRC independent of previous calls. */
+    /*
+     * Reset the CRC unit to its initial value so that each call computes
+     * a fresh CRC independent of previous calls.
+     */
     CRC_CR = CRC_CR_RESET;
 
     /* Process complete 32-bit words, little-endian: data[i] is the LSB. */
@@ -42,9 +44,11 @@ uint32_t crc_calculate(const uint8_t *data, size_t byte_count)
         }
     }
 
-    /* Handle the trailing 1-3 bytes (if any) by placing them LSB-first
-       into a zero-padded word.  This produces the same CRC as if the
-       input had been padded to 4 bytes. */
+    /*
+     * Handle the trailing 1-3 bytes (if any) by placing them LSB-first
+     * into a zero-padded word.  This produces the same CRC as if the
+     * input had been padded to 4 bytes.
+     */
     if (i < byte_count) {
         uint32_t word  = 0U;
         uint32_t shift = 0U;

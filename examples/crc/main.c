@@ -2,12 +2,16 @@
 #include "rcc.h"
 #include "system.h"
 
-/* These answers use little-endian words and zero-pad the final word.
- * They match the known answers in the host and pytest CRC tests. */
+/*
+ * These answers use little-endian words and zero-pad the final word.
+ * They match the known answers in the host and pytest CRC tests.
+ */
 static const uint8_t word[] = { 1U, 2U, 3U, 4U };
 static const uint8_t zero[] = { 0U };
-/* "123456789" at a word-aligned and at an unaligned address, so both
- * crc_calculate() load paths must give the same answer. */
+/*
+ * "123456789" at a word-aligned and at an unaligned address, so both
+ * crc_calculate() load paths must give the same answer.
+ */
 static const char check[] ATTR_ALIGNED(4) = "123456789 123456789";
 
 /* Inspect in the debugger: 0 means all five checks passed. */

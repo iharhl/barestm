@@ -4,8 +4,10 @@
 
 #define IWDG_WAIT_SPINS 1000000U
 
-/* Wait for configuration writes to reach the LSI clock domain.
- * Returns true when complete, false when the spin limit is reached. */
+/*
+ * Wait for configuration writes to reach the LSI clock domain.
+ * Returns true when complete, false when the spin limit is reached.
+ */
 static bool iwdg_wait_update(void)
 {
     uint32_t spins = IWDG_WAIT_SPINS;
@@ -29,8 +31,10 @@ bool iwdg_start(iwdg_prescaler_t prescaler, uint32_t reload)
     IWDG_KR = IWDG_KR_UNLOCK;
 
 #ifdef IWDG_WINR
-    /* The maximum window value allows feeding at any counter value.
-     * Writing WINR also reloads the counter. */
+    /*
+     * The maximum window value allows feeding at any counter value.
+     * Writing WINR also reloads the counter.
+     */
     IWDG_WINR = IWDG_RELOAD_MAX;
 #endif
     /* Finish pending updates before changing the prescaler and reload. */

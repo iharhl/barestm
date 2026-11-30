@@ -1,7 +1,14 @@
 #ifndef COMPILER_H
 #define COMPILER_H
 
-/* Attribute shorthands. */
+/**
+ * @file
+ * @brief GCC attribute shorthands and assembler string helpers.
+ */
+
+/** @name Attribute shorthands
+ * @{
+ */
 #define ATTR_NORETURN         __attribute__((__noreturn__))
 #define ATTR_INLINE           inline __attribute__((__always_inline__))
 #define ATTR_NOINLINE         __attribute__((__noinline__))
@@ -14,8 +21,12 @@
 #define ATTR_SECTION(name)    __attribute__((__section__(name)))
 #define ATTR_MAY_ALIAS        __attribute__((__may_alias__))
 #define ATTR_NONSTRING        __attribute__((__nonstring__))
+/** @} */
 
-/* Expands a macro before converting it to an assembler string literal. */
+/**
+ * @brief Expands a macro before converting it to an assembler string
+ * literal.
+ */
 #define ASM_STRINGIFY_(value) #value
 #define ASM_STRINGIFY(value)  ASM_STRINGIFY_(value)
 

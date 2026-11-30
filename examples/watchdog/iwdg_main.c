@@ -3,8 +3,10 @@
 #include "system.h"
 #include "wait.h"
 
-/* Inspect these in the debugger; set stall_work to 1 to simulate a stuck job.
- * After the IWDG reset, reset_cause has RESET_CAUSE_IWDG set. */
+/*
+ * Inspect these in the debugger; set stall_work to 1 to simulate a stuck job.
+ * After the IWDG reset, reset_cause has RESET_CAUSE_IWDG set.
+ */
 static volatile uint32_t reset_cause;
 static volatile uint32_t completed_work;
 static volatile uint32_t stall_work;

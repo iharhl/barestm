@@ -95,8 +95,10 @@ void rtos_port_start(void)
     exception_priority_init();
     systick_init();
     rtos_port_pend_switch();
-    /* rtos_start() entered a crit and never exits. Arm the tick and first
-       PendSV first, then unmask so that PendSV can run. */
+    /*
+     * rtos_start() entered a crit and never exits. Arm the tick and first
+     * PendSV first, then unmask so that PendSV can run.
+     */
     irq_enable();
     for (;;) {
         cpu_wfi();

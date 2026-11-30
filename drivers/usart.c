@@ -14,6 +14,10 @@
 #define USART_HEX_NIBBLE_BITS       4U
 #define USART_HEX_HIGH_NIBBLE_SHIFT 28U
 
+/*
+ * Poll USART1_ISR until flag is set. poll_limit 0 waits forever. Returns false
+ * when the limit runs out.
+ */
 static bool usart_wait_for(uint32_t flag, uint32_t poll_limit)
 {
     for (;;) {

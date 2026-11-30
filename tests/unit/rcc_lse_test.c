@@ -21,8 +21,10 @@ static uint32_t accesses;
 static int config_written_while_busy;
 static int reserved_written;
 
-/* Flag drive/bypass changes made while LSEON or LSERDY was set, or in
- * the same write that sets LSEON, and any write of reserved bit 4. */
+/*
+ * Flag drive/bypass changes made while LSEON or LSERDY was set, or in
+ * the same write that sets LSEON, and any write of reserved bit 4.
+ */
 static void csr1_check_write(void)
 {
     if ((fake_csr1 & CSR1_RESERVED) != 0U) {
@@ -35,6 +37,10 @@ static void csr1_check_write(void)
     csr1_seen = fake_csr1;
 }
 
+/*
+ * RCC_CSR1 access hook: check the write, then raise or drop LSERDY after the
+ * configured polls.
+ */
 static volatile uint32_t *csr1_access(void)
 {
     csr1_check_write();

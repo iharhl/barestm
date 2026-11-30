@@ -5,12 +5,19 @@
 
 #include "compiler.h"
 
-/*
- * Checked interrupt handler: lets a driver decide in plain C whether an
+/**
+ * @file
+ * @brief Checked interrupt handlers.
+ */
+
+/**
+ * @brief Checked interrupt handler: lets a driver decide in plain C whether an
  * interrupt is recoverable or a crash.
  *
- *     uint32_t my_irq_service(void);   // external linkage required
- *     EXC_CHECKED_ISR(isr_xxx, my_irq_service)
+ * ```c
+ * uint32_t my_irq_service(void);   // external linkage required
+ * EXC_CHECKED_ISR(isr_xxx, my_irq_service)
+ * ```
  *
  * The service runs as an ordinary C function on the interrupted stack.
  * It returns 0 to resume the interrupted code, or a nonzero reason to

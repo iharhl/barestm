@@ -16,8 +16,10 @@ int main(void)
 {
     uint32_t status = 0U;
 
-    /* malloc reserves 16 bytes with unspecified contents. calloc reserves
-       1 * 32 bytes and must initialize every byte to zero. */
+    /*
+     * malloc reserves 16 bytes with unspecified contents. calloc reserves
+     * 1 * 32 bytes and must initialize every byte to zero.
+     */
     uint8_t *p = malloc(16);
     uint8_t *z = calloc(1, 32);
 
@@ -42,10 +44,12 @@ int main(void)
         status |= ALLOC_CALLOC_FAIL;
     }
 
-    /* Grow to 64 bytes; realloc may move the allocation to a new address.
-       Keep p until we know it succeeded: on failure, realloc returns null
-       but the original allocation still belongs to us and must be freed.
-       If the first malloc failed, realloc(NULL, 64) acts like malloc(64). */
+    /*
+     * Grow to 64 bytes; realloc may move the allocation to a new address.
+     * Keep p until we know it succeeded: on failure, realloc returns null
+     * but the original allocation still belongs to us and must be freed.
+     * If the first malloc failed, realloc(NULL, 64) acts like malloc(64).
+     */
     uint8_t *grown = realloc(p, 64);
     if (grown != 0) {
         /* On success, use only the returned pointer; the old one is invalid. */
@@ -61,8 +65,10 @@ int main(void)
     } else {
         status |= ALLOC_REALLOC_FAIL;
     }
-    /* Release the resized block, or the original block if resizing failed.
-       free(NULL) is harmless, so these calls also handle allocation failures. */
+    /*
+     * Release the resized block, or the original block if resizing failed.
+     * free(NULL) is harmless, so these calls also handle allocation failures.
+     */
     free(p);
     free(z);
 

@@ -53,8 +53,10 @@ void isr_svcall(void)
 volatile uint32_t selftest_signature = 0U;
 volatile uint32_t selftest_status    = UINT32_MAX;
 
-/* Set to 1 in the debugger watch window before run to force an
-   undefined-instruction fault, exercising the crash dump at 0x20000000. */
+/*
+ * Set to 1 in the debugger watch window before run to force an
+ * undefined-instruction fault, exercising the crash dump at 0x20000000.
+ */
 ATTR_SECTION(".noinit") volatile uint32_t selftest_crash;
 
 int main(void)
@@ -85,8 +87,10 @@ int main(void)
     selftest_status    = status;
     selftest_signature = SELFTEST_MAGIC;
 
-    /* Manual crash-dump trigger: raises HardFault via an undefined
-       instruction, letting the crash-dump capture run and halt. */
+    /*
+     * Manual crash-dump trigger: raises HardFault via an undefined
+     * instruction, letting the crash-dump capture run and halt.
+     */
     if (selftest_crash == 1) {
         __asm__ __volatile__("udf #0");
     }

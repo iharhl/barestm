@@ -1,9 +1,7 @@
 #ifndef RTOS_INTERNAL_H
 #define RTOS_INTERNAL_H
 
-/*
- * Portable scheduler internals. Not meant for a consumer.
- */
+/* Portable scheduler internals. Not meant for a consumer. */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -58,7 +56,8 @@ rtos_tcb_t *rtos_wait_dequeue(rtos_tcb_t **head);
 /* Pend a switch if a ready task is more urgent than current. */
 void rtos_preempt_if_ready_higher(void);
 
-/* PendSV: requeue a preempted current, then make the next task current.
+/*
+ * PendSV: requeue a preempted current, then make the next task current.
  * Returns the new current TCB.
  */
 rtos_tcb_t *rtos_sched_next(void);

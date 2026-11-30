@@ -3,9 +3,7 @@
 
 #include <stdint.h>
 
-/*
- * Host stub for cpu.h.
- */
+/* Host stub for cpu.h. */
 
 static inline void cpu_nop(void) {}
 

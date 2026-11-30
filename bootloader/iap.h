@@ -5,6 +5,8 @@
 
 #include "verify.h"
 
+/* In-application programming over the console UART. */
+
 #define IAP_ACK             0x4BU /* 'K' */
 #define IAP_NAK             0x4EU /* 'N' */
 #define IAP_LISTEN_MS       200U

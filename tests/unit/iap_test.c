@@ -34,6 +34,7 @@
 #include "verify.c"
 #include "iap.c"
 
+/* Assert the bootloader sent exactly NAK and status. */
 static void assert_nak(fw_status_t status)
 {
     const uint8_t expected[] = { IAP_NAK, (uint8_t)status };
@@ -42,6 +43,7 @@ static void assert_nak(fw_status_t status)
     TEST_ASSERT_EQUAL_MEMORY(expected, usart_host.tx, sizeof(expected));
 }
 
+/* Assert the bootloader sent ACK, then NAK and status. */
 static void assert_ack_then_nak(fw_status_t status)
 {
     const uint8_t expected[] = { IAP_ACK, IAP_NAK, (uint8_t)status };
@@ -50,6 +52,7 @@ static void assert_ack_then_nak(fw_status_t status)
     TEST_ASSERT_EQUAL_MEMORY(expected, usart_host.tx, sizeof(expected));
 }
 
+/* Assert an update from installed to incoming_ver erases once and programs. */
 static void assert_update_programs(const char *installed,
                                    const char *incoming_ver,
                                    bool slot_ok)

@@ -1,8 +1,10 @@
 #ifndef STM32C011XX_H
 #define STM32C011XX_H
 
-/*
- * Minimal register map for STM32C011xx (Cortex-M0+).
+/**
+ * @file
+ * @brief Minimal register map for STM32C011xx (Cortex-M0+).
+ *
  * Only the registers needed by the current startup and low-layer
  * drivers are defined. Cortex-M core registers (SCB, NVIC, SysTick)
  * come from the arch layer's scs.h.
@@ -24,13 +26,15 @@
 #define WWDG_BASE      (PERIPH_BASE + 0x00002C00U)
 #define DBG_BASE       (PERIPH_BASE + 0x00015800U)
 
-/* I/O port registers live on the separate IOPORT bus. */
+/** @brief I/O port registers live on the separate IOPORT bus. */
 #define GPIOA_BASE     0x50000000U
 
 /* ------------------------------------------------------------------ */
 /*  RCC - Reset & Clock Control                                       */
 /* ------------------------------------------------------------------ */
-/*
+/**
+ * @brief Core clock in Hz.
+ *
  * After reset the HSI48 oscillator is selected as HSISYS. The reset value
  * of HSIDIV is /4, so the core starts at 12 MHz. This project does not
  * change the clock source during bootloader startup. CMake
@@ -57,30 +61,35 @@
 #define RCC_CSR1         (*(volatile uint32_t *)(RCC_BASE + RCC_CSR1_OFFSET))
 #define RCC_CSR2         (*(volatile uint32_t *)(RCC_BASE + RCC_CSR2_OFFSET))
 
-/* RCC_CR bit definitions. */
+/**
+ * @name RCC_CR bit definitions
+ * @{
+ */
 #define RCC_CR_HSION     (1U << 8)
 #define RCC_CR_HSIRDY    (1U << 10)
+/** @} */
 
 /* RCC_AHBENR - AHB peripheral clock enable. */
-/* The CRC peripheral is on AHB; CRCEN is bit 12. */
+/** @brief The CRC peripheral is on AHB; CRCEN is bit 12. */
 #define RCC_AHBENR_CRCEN (1U << 12)
 
-/* RCC_IOPENR - I/O port clock enable. */
+/** @brief RCC_IOPENR - I/O port clock enable. */
 #define RCC_IOPENR_GPIOAEN        (1U << 0)
 
-/* RCC_APBENR2 - APB peripheral clock enable (USART1 is on APB2). */
+/** @brief RCC_APBENR2 - APB peripheral clock enable (USART1 is on APB2). */
 #define RCC_APBENR2_USART1EN      (1U << 14)
 
 #define RCC_APBENR1_WWDGEN        (1U << 11)
 #define RCC_APBENR1_DBGEN         (1U << 27)
 
-/*
- * RCC_CSR1 - LSE and RTC clock control.
+/**
+ * @name RCC_CSR1 - LSE and RTC clock control
+ * @{
  */
 #define RCC_CSR1_LSEON            (1U << 0)
 #define RCC_CSR1_LSERDY           (1U << 1)
 #define RCC_CSR1_LSEBYP           (1U << 2)
-#define RCC_CSR1_LSEDRV           (1U << 3) /* bit 4 reserved, keep at 0 */
+#define RCC_CSR1_LSEDRV           (1U << 3) /**< bit 4 reserved, keep at 0 */
 #define RCC_CSR1_LSECSSON         (1U << 5)
 #define RCC_CSR1_LSECSSD          (1U << 6)
 #define RCC_CSR1_RTCSEL_POS       8U
@@ -89,10 +98,12 @@
 #define RCC_CSR1_RTCRST           (1U << 16)
 #define RCC_CSR1_LSCOEN           (1U << 24)
 #define RCC_CSR1_LSCOSEL          (1U << 25)
+/** @} */
 
-/*
- * LSE abstractions for the RCC driver.
+/**
+ * @name LSE abstractions for the RCC driver
  * Drive levels are register values within RCC_LSE_DRIVE_MASK.
+ * @{
  */
 #define RCC_LSE_REG               RCC_CSR1
 #define RCC_LSE_ON                RCC_CSR1_LSEON
@@ -102,6 +113,7 @@
 #define RCC_LSE_DRIVE_MEDIUM_HIGH 0U
 #define RCC_LSE_DRIVE_HIGH        RCC_CSR1_LSEDRV
 #define RCC_LSE_DRIVE_DEFAULT     RCC_LSE_DRIVE_MEDIUM_HIGH
+/** @} */
 
 #define RCC_CSR2_RMVF             (1U << 23)
 #define RCC_CSR2_OBLRSTF          (1U << 25)
@@ -113,17 +125,22 @@
 #define RCC_CSR2_LPWRRSTF         (1U << 31)
 #define RCC_CSR2_RESET_FLAGS      (0x7FU << 25)
 
-/*
- * Reset-cause interface for bootdata. Every device pack defines these
- * portable names as the registers behind them are device-specific:
+/**
+ * @name Reset-cause interface for bootdata
+ * Every device pack defines these portable names as the registers behind them
+ * are device-specific:
  *   RESET_FLAGS_REG              register holding the reset flags
  *   RESET_FLAGS_RMVF             bit that clears all the flags
  *   RESET_CAUSE_FROM_FLAGS()     flags -> RESET_CAUSE_* bits
+ * @{
  */
 #define RESET_FLAGS_REG           RCC_CSR2
 #define RESET_FLAGS_RMVF          RCC_CSR2_RMVF
+/** @} */
 
-/*
+/**
+ * @brief Map RCC_CSR2 reset flags to RESET_CAUSE_* bits.
+ *
  *   RCC_CSR2 flag   bit   RESET_CAUSE_*   bit   moved by
  *   OBLRSTF         25    OBL             7     its own test
  *   PINRSTF         26    PIN             2     its own test
@@ -185,7 +202,7 @@
 #define FLASH_ACR_LATENCY_MASK (7U << 0)
 #define FLASH_ACR_LATENCY_0    (0U << 0)
 #define FLASH_ACR_LATENCY_1    (1U << 0)
-#define FLASH_ACR_PRFTEN       (1U << 3) /* Prefetch buffer enable */
+#define FLASH_ACR_PRFTEN       (1U << 3) /**< Prefetch buffer enable */
 
 #define FLASH_KEY1             0x45670123U
 #define FLASH_KEY2             0xCDEF89ABU
@@ -237,7 +254,11 @@
 /* ------------------------------------------------------------------ */
 /*  GPIOA                                                             */
 /* ------------------------------------------------------------------ */
-/* STM32C011 GPIO registers use one two-bit mode field per pin. */
+/**
+ * @name GPIOA registers
+ * STM32C011 GPIO registers use one two-bit mode field per pin.
+ * @{
+ */
 #define GPIOA_MODER_OFFSET     0x00U
 #define GPIOA_OTYPER_OFFSET    0x04U
 #define GPIOA_PUPDR_OFFSET     0x0CU
@@ -246,6 +267,7 @@
 #define GPIOA_BSRR_OFFSET      0x18U
 #define GPIOA_AFRL_OFFSET      0x20U
 #define GPIOA_AFRH_OFFSET      0x24U
+/** @} */
 
 #define GPIOA_MODER  (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_MODER_OFFSET))
 #define GPIOA_OTYPER (*(volatile uint32_t *)(GPIOA_BASE + GPIOA_OTYPER_OFFSET))
@@ -265,7 +287,11 @@
 #define GPIO_PUPDR_PULLUP    1U
 #define GPIO_PUPDR_PULLDOWN  2U
 
-/* PA0 / PA1 AF4 includes USART1. */
+/**
+ * @name PA0 / PA1 alternate functions
+ * AF4 includes USART1.
+ * @{
+ */
 #define GPIOA_PA0_PIN        (1U << 0)
 #define GPIOA_PA1_PIN        (1U << 1)
 #define GPIOA_PA0_MODE_MASK  (3U << 0)
@@ -274,11 +300,16 @@
 #define GPIOA_PA1_AFR_MASK   (0x0FU << 4)
 #define GPIOA_PA0_AF4        (4U << 0)
 #define GPIOA_PA1_AF4        (4U << 4)
+/** @} */
 
 /* ------------------------------------------------------------------ */
 /*  USART1                                                            */
 /* ------------------------------------------------------------------ */
-/* Register offsets follow the STM32C0 USART register map. */
+/**
+ * @name USART1 registers
+ * Register offsets follow the STM32C0 USART register map.
+ * @{
+ */
 #define USART_CR1_OFFSET     0x00U
 #define USART_CR2_OFFSET     0x04U
 #define USART_CR3_OFFSET     0x08U
@@ -287,6 +318,7 @@
 #define USART_ICR_OFFSET     0x20U
 #define USART_RDR_OFFSET     0x24U
 #define USART_TDR_OFFSET     0x28U
+/** @} */
 
 #define USART1_CR1   (*(volatile uint32_t *)(USART1_BASE + USART_CR1_OFFSET))
 #define USART1_CR2   (*(volatile uint32_t *)(USART1_BASE + USART_CR2_OFFSET))
@@ -297,14 +329,21 @@
 #define USART1_RDR   (*(volatile uint32_t *)(USART1_BASE + USART_RDR_OFFSET))
 #define USART1_TDR   (*(volatile uint32_t *)(USART1_BASE + USART_TDR_OFFSET))
 
-/* USART_CR1 bits used by the polling driver. */
+/**
+ * @name USART_CR1 bits used by the polling driver
+ * @{
+ */
 #define USART_CR1_UE (1U << 0)
 #define USART_CR1_RE (1U << 2)
 #define USART_CR1_TE (1U << 3)
 #define USART_CR1_RXNEIE         (1U << 5)
 #define USART_CR1_FIFOEN         (1U << 29)
+/** @} */
 
-/* USART_ISR status bits. */
+/**
+ * @name USART_ISR status bits
+ * @{
+ */
 #define USART_ISR_PE             (1U << 0)
 #define USART_ISR_FE             (1U << 1)
 #define USART_ISR_NE             (1U << 2)
@@ -312,16 +351,21 @@
 #define USART_ISR_RXNE           (1U << 5)
 #define USART_ISR_TC             (1U << 6)
 #define USART_ISR_TXE            (1U << 7)
+/** @} */
 
-/* USART_BRR is 16 bits wide. */
+/** @brief USART_BRR is 16 bits wide. */
 #define USART_BRR_MAX            0xFFFFU
 
-/* USART_ICR write-one-to-clear bits. */
+/**
+ * @name USART_ICR write-one-to-clear bits
+ * @{
+ */
 #define USART_ICR_PECF           (1U << 0)
 #define USART_ICR_FECF           (1U << 1)
 #define USART_ICR_NECF           (1U << 2)
 #define USART_ICR_ORECF          (1U << 3)
 #define USART_ICR_TCCF           (1U << 6)
+/** @} */
 
 /* ------------------------------------------------------------------ */
 /*  EXTI                                                              */
@@ -338,8 +382,12 @@
 /* ------------------------------------------------------------------ */
 /*  Device IRQ numbers                                                */
 /* ------------------------------------------------------------------ */
-/* Bit index in NVIC_ISER/ICER/ISPR/ICPR.
- * Same order as IRQ0-IRQ31 in vectors.c. */
+/**
+ * @name Device IRQ numbers
+ * Bit index in NVIC_ISER/ICER/ISPR/ICPR.
+ * Same order as IRQ0-IRQ31 in vectors.c.
+ * @{
+ */
 #define WWDG_IRQn                0U
 #define RTC_IRQn                 2U
 #define FLASH_IRQn               3U
@@ -361,5 +409,6 @@
 #define SPI1_IRQn                25U
 #define USART1_IRQn              27U
 #define USART2_IRQn              28U
+/** @} */
 
 #endif /* STM32C011XX_H */

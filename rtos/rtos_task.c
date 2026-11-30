@@ -35,7 +35,8 @@ static void stack_fill(void *stack, uint32_t stack_bytes)
     }
 }
 
-/* Return true if the task's pointers, stack size and alignment are valid and
+/*
+ * Return true if the task's pointers, stack size and alignment are valid and
  * the TCB is unused.
  */
 static bool task_config_ok(const rtos_tcb_t *tcb,
@@ -58,8 +59,10 @@ static bool task_config_ok(const rtos_tcb_t *tcb,
     if ((stack_bytes & 7U) != 0U) {
         return false;
     }
-    /* A TCB listed twice in the table would be queued twice and corrupt
-       the ready FIFOs. */
+    /*
+     * A TCB listed twice in the table would be queued twice and corrupt
+     * the ready FIFOs.
+     */
     if (tcb->state != RTOS_STATE_INACTIVE) {
         return false;
     }
@@ -132,8 +135,10 @@ void rtos_start(void)
     (void)rtos_crit_enter();
     task_init(&s_idle_tcb, idle_fn, 0, s_idle_stack, sizeof(s_idle_stack),
               RTOS_PRIO_LOWEST);
-    /* g_rtos_current is 0 (checked above), so the first PendSV skips the
-     * save and just pops the first task. */
+    /*
+     * g_rtos_current is 0 (checked above), so the first PendSV skips the
+     * save and just pops the first task.
+     */
     rtos_port_start();
 }
 

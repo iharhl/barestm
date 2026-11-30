@@ -5,6 +5,10 @@
 
 #include <stdbool.h>
 
+/*
+ * True if handler is a Thumb address with a complete instruction in [code_base,
+ * image_end).
+ */
 static bool fw_handler_address_valid(uint32_t handler,
                                      uint32_t code_base,
                                      uint32_t image_end)
@@ -24,6 +28,10 @@ static bool fw_handler_address_valid(uint32_t handler,
     return image_end - target >= FW_MIN_INSTR_SIZE;
 }
 
+/*
+ * Check the image size, initial MSP and every populated vector of the image's
+ * vector table.
+ */
 static fw_status_t fw_validate_ivt(const uint32_t *isr_vector,
                                    uint32_t image_base,
                                    uint32_t image_size)
@@ -75,8 +83,10 @@ fw_status_t fw_verify(fw_handoff_t *handoff)
     /* Read the firmware footer from flash. */
     const fw_footer_t *footer = (const fw_footer_t *)FW_FOOTER_BASE;
 
-    /* Reject if magic number is missing (no image present or
-       flash is erased). */
+    /*
+     * Reject if magic number is missing (no image present or
+     * flash is erased).
+     */
     if (footer->magic != FW_MAGIC) {
         return FW_ERR_MAGIC;
     }
@@ -100,8 +110,10 @@ fw_status_t fw_verify(fw_handoff_t *handoff)
     const uint8_t *payload  = (const uint8_t *)FW_BASE;
     const uint32_t computed = crc_calculate(payload, footer->image_size);
 
-    /* Validate CRC. A mismatch means the image has been corrupted
-       or was not linked correctly. */
+    /*
+     * Validate CRC. A mismatch means the image has been corrupted
+     * or was not linked correctly.
+     */
     if (computed != footer->image_crc) {
         return FW_ERR_CRC;
     }

@@ -13,8 +13,10 @@
 #pragma GCC diagnostic ignored "-Wanalyzer-use-after-free"
 #endif
 
-/* Heap bounds. Firmware uses linker symbols; host tests may override
-   MALLOC_HEAP_START / MALLOC_HEAP_END before including this file. */
+/*
+ * Heap bounds. Firmware uses linker symbols; host tests may override
+ * MALLOC_HEAP_START / MALLOC_HEAP_END before including this file.
+ */
 #ifndef MALLOC_HEAP_START
 extern uint8_t _sheap[];
 #define MALLOC_HEAP_START _sheap
@@ -98,9 +100,11 @@ static block_t *block_from_data(void *ptr)
     return (block_t *)((uint8_t *)ptr - MALLOC_HEADER_SIZE);
 }
 
-/* Given a block header, return the payload.
+/*
+ * Given a block header, return the payload.
  * Used blocks: this is the pointer malloc returns to the caller.
- * Free blocks: the first MALLOC_LINK_SIZE bytes store the free-list link. */
+ * Free blocks: the first MALLOC_LINK_SIZE bytes store the free-list link.
+ */
 static void *data_from_block(const block_t *b)
 {
     return (uint8_t *)b + MALLOC_HEADER_SIZE;
@@ -117,6 +121,7 @@ static void free_list_set_next(block_t *b, const block_t *next)
     *(uint32_t *)data_from_block(b) = offset;
 }
 
+/* Next block in the free list, or NULL at its end. */
 static block_t *free_list_get_next(const block_t *b)
 {
     uint32_t offset = *(const uint32_t *)data_from_block(b);
@@ -137,6 +142,7 @@ static block_t *next_phys(const block_t *b)
     return (block_t *)((uint8_t *)b + MALLOC_BLOCK_SIZE(b));
 }
 
+/* True if p points inside the heap. */
 static bool is_within_heap(const void *p)
 {
     return (const uint8_t *)p >= heap_start_ptr &&
@@ -195,7 +201,8 @@ static void coalesce(block_t *b)
         system_panic();
     }
 
-    /* Forward merge:
+    /*
+     * Forward merge:
      *   before:  [## free b ##][## free next ##]
      *   after:   [####### free b (b+next) #######]
      */
@@ -207,7 +214,8 @@ static void coalesce(block_t *b)
         next = free_list_get_next(next);
     }
 
-    /* Backward merge:
+    /*
+     * Backward merge:
      *   before:  [## free prev ##][## free b ##]
      *   after:   [###### free prev (prev+b) ######]
      */
@@ -273,8 +281,10 @@ void *malloc(size_t size)
 
     heap_init();
 
-    /* No block holds more than MALLOC_MAX_BLOCK_SIZE bytes. Rejecting larger
-       requests first keeps the uint32_t block math below from overflowing. */
+    /*
+     * No block holds more than MALLOC_MAX_BLOCK_SIZE bytes. Rejecting larger
+     * requests first keeps the uint32_t block math below from overflowing.
+     */
     if (size > MALLOC_MAX_BLOCK_SIZE) {
         irq_restore(primask);
         return NULL;
@@ -290,8 +300,10 @@ void *malloc(size_t size)
         needed = MALLOC_MIN_BLOCK_SIZE;
     }
 
-    /* First-fit: walk the free list.
-     * prev trails cur so we can relink when cur is allocated. */
+    /*
+     * First-fit: walk the free list.
+     * prev trails cur so we can relink when cur is allocated.
+     */
     // cppcheck-suppress constVariablePointer
     block_t *prev = NULL;
     block_t *cur  = free_list;
@@ -314,8 +326,10 @@ void *malloc(size_t size)
                  */
                 block_t *split = (block_t *)((uint8_t *)cur + needed);
                 *split         = block_encode(remaining, 0);
-                /* Hand free-list successor of cur to split; cur's
-                   payload becomes user data. */
+                /*
+                 * Hand free-list successor of cur to split; cur's
+                 * payload becomes user data.
+                 */
                 free_list_set_next(split, free_list_get_next(cur));
 
                 /* Update header of cur with the needed size. */

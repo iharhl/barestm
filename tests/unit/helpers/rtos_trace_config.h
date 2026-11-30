@@ -26,7 +26,8 @@ enum trace_id {
     TR_QUEUE_RECV,
 };
 
-/* Append an event: obj is the task or object, a-c the hook's other
+/*
+ * Append an event: obj is the task or object, a-c the hook's other
  * arguments in order (0 when unused). Defined by the test.
  */
 void trace_host_record(

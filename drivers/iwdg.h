@@ -1,9 +1,15 @@
 #ifndef IWDG_H
 #define IWDG_H
 
+/**
+ * @file
+ * @brief Independent watchdog (IWDG) driver.
+ */
+
 #include <stdbool.h>
 #include <stdint.h>
 
+/** @brief LSI divider for the IWDG counter tick. */
 typedef enum {
     IWDG_DIV_4 = 0,
     IWDG_DIV_8,
@@ -16,8 +22,8 @@ typedef enum {
 
 #define IWDG_RELOAD_MAX 0xFFFU
 
-/*
- * Start the independent watchdog that uses the LSI oscillator.
+/**
+ * @brief Start the independent watchdog that uses the LSI oscillator.
  *
  * The IWDG is a 12-bit down-counter that decrements once per tick and resets
  * the MCU when it reaches 0. Each feed reloads it with reload, so feed
@@ -28,22 +34,28 @@ typedef enum {
  *
  * Once started, the IWDG cannot be stopped until the next reset.
  *
- * prescaler: IWDG_DIV_4..IWDG_DIV_256.
- * reload: 0..IWDG_RELOAD_MAX, counter start value (also used by each feed).
- *
  * Counter tick [sec] = divider / LSI_Hz. Measured from start/feed:
  *   timeout = (reload + 1) ticks.
  * Example: IWDG_DIV_32, reload 0xFFF with a 32 kHz LSI -> 1 ms tick,
  *   feed within 4096 ms. LSI is imprecise, so leave margin.
  *
- * Returns true on success, false for invalid input or if register updates time out.
+ * @param prescaler IWDG_DIV_4..IWDG_DIV_256.
+ * @param reload    0..IWDG_RELOAD_MAX, counter start value (also used by each
+ *                  feed).
+ *
+ * @retval true  Started.
+ * @retval false Invalid input, or register updates timed out.
  */
 bool iwdg_start(iwdg_prescaler_t prescaler, uint32_t reload);
 
-/* Reload the running watchdog counter using the configured reload value. */
+/** @brief Reload the running watchdog counter using the configured reload. */
 void iwdg_feed(void);
 
-/* Set watchdog behavior on debugger halt: true pauses, false keeps running. */
+/**
+ * @brief Set watchdog behavior on debugger halt.
+ *
+ * @param freeze true pauses, false keeps running.
+ */
 void iwdg_debug_freeze(bool freeze);
 
 #endif /* IWDG_H */

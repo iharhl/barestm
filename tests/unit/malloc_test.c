@@ -31,8 +31,10 @@ static uint8_t host_ram[MALLOC_HOST_HEAP_USABLE] __attribute__((aligned(8)));
 #define MALLOC_HEAP_START (host_ram)
 #define MALLOC_HEAP_END   (host_ram + MALLOC_HOST_HEAP_USABLE)
 
-/* Darwin string.h turns memcpy/memset into macros; drop them so mem.h
-   (pulled in by malloc.c) can declare the libc symbols. */
+/*
+ * Darwin string.h turns memcpy/memset into macros; drop them so mem.h
+ * (pulled in by malloc.c) can declare the libc symbols.
+ */
 #undef memcpy
 #undef memset
 
@@ -104,8 +106,10 @@ void test_coalesce_reclaims_large_block(void)
     free(c);
     free(b);
 
-    /* After coalescing the three 64-byte payloads (+ headers), a ~200-byte
-       request must succeed from the single merged free block. */
+    /*
+     * After coalescing the three 64-byte payloads (+ headers), a ~200-byte
+     * request must succeed from the single merged free block.
+     */
     void *big = malloc(200);
     TEST_ASSERT_NOT_NULL(big);
     free(big);
@@ -113,8 +117,10 @@ void test_coalesce_reclaims_large_block(void)
 
 void test_no_split_keeps_whole_block(void)
 {
-    /* Force leftover < MALLOC_MIN_BLOCK_SIZE so malloc takes the whole free block
-       instead of splitting. */
+    /*
+     * Force leftover < MALLOC_MIN_BLOCK_SIZE so malloc takes the whole free block
+     * instead of splitting.
+     */
     void *p = malloc(MALLOC_HOST_HEAP_USABLE - MALLOC_HEADER_SIZE -
                      (MALLOC_MIN_BLOCK_SIZE - MALLOC_ALIGN));
     void *q;

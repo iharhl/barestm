@@ -10,7 +10,8 @@
 
 #include "rtos_task.h"
 
-/* Build a fake exception frame at the stack top and point tcb->sp at it.
+/*
+ * Build a fake exception frame at the stack top and point tcb->sp at it.
  * The first PendSV into tcb pops it and starts fn(arg).
  */
 void rtos_port_stack_init(rtos_tcb_t *tcb,

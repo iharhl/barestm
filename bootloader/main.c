@@ -10,9 +10,7 @@
 #include "log.h"
 #include "usart.h"
 
-/*
- * Bootloader main - firmware verify + jump, with optional UART update.
- */
+/* Bootloader main - firmware verify + jump, with optional UART update. */
 int main(void)
 {
     fw_handoff_t handoff = { 0U, 0U };
