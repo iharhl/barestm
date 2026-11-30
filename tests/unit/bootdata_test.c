@@ -7,7 +7,7 @@
  * Host tests for core/bootdata.c.
  *
  * Host setup:
- *   - unit/stubs/{cpu,system}.h shadow the firmware headers
+ *   - unit/stubs/{cpu,system}.h shadow the target headers
  *   - BOOTDATA_BASE -> simulated SRAM
  *   - RESET_FLAGS_REG -> fake_reset_flags
  *   - system_reset() longjmps out via helpers/halt_trap.h, so

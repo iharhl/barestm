@@ -9,7 +9,7 @@
  * Host tests for the portable preemptive scheduler.
  *
  * Host setup (mirrors malloc_test):
- *   - unit/stubs/{rtos_crit,system}.h shadow the firmware headers
+ *   - unit/stubs/{rtos_crit,system}.h shadow the target headers
  *   - rtos_port_* are supplied here
  *   - ARM rtos_port_cm0plus.c are not compiled
  *   - host_sched_reset() clears scheduler statics between cases
@@ -190,7 +190,7 @@ static void dummy_fn(void *arg)
     (void)arg;
 }
 
-/* Staged fixtures exercise the same table initialization as firmware. */
+/* Staged fixtures exercise the same table initialization as the target. */
 static rtos_task_config_t host_tasks[32];
 static size_t host_task_count;
 

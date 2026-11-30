@@ -7,7 +7,7 @@
  * Host tests for services/malloc/malloc.c.
  *
  * Host setup (mirrors crash_dump_test):
- *   - unit/stubs/{interrupts,system}.h shadow the firmware headers
+ *   - unit/stubs/{interrupts,system}.h shadow the target headers
  *   - MALLOC_HEAP_START / MALLOC_HEAP_END redirect onto host_ram[]
  *   - system_halt() longjmps out via helpers/halt_trap.h
  *   - setUp() clears the allocator statics between cases

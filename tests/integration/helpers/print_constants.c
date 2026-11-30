@@ -1,7 +1,7 @@
 /*
  * Host helper for the integration tests (read through c_constants.py).
  *
- * Compiles against the firmware headers with the host gcc, then prints
+ * Compiles against the C headers with the host gcc, then prints
  * layout, image-check and IAP constants as NAME=decimal so pytest can
  * compare them to tools/. That catches C/Python drift without maintaining
  * a hand-written mirror table.

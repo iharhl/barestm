@@ -14,7 +14,7 @@
 #endif
 
 /*
- * Heap bounds. Firmware uses linker symbols; host tests may override
+ * Heap bounds. Target builds use linker symbols; host tests may override
  * MALLOC_HEAP_START / MALLOC_HEAP_END before including this file.
  */
 #ifndef MALLOC_HEAP_START

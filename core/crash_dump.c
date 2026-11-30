@@ -12,7 +12,7 @@
 uint64_t crash_dump_stack[CRASH_STACK_SIZE / sizeof(uint64_t)];
 
 /*
- * Frame must lie in application SRAM, clear of the boot-data region and of
+ * Frame must lie in SRAM above the boot-data region and clear of
  * crash_dump_stack (the capture runs there, so it would overwrite the frame).
  */
 static inline bool crash_dump_frame_address_valid(uintptr_t frame_address)

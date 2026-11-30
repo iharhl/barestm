@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 # Reusable barestm startup package
 #
-# External firmware consumers FetchContent this repository and link one of:
+# Applications FetchContent this repository and link one of:
 #   barestm::firmware_handoff - bootloader handoff
 #   barestm::firmware_direct  - direct-reset layout
 #   barestm::startup          - vectors/C runtime/isr_reset + crash dump +
@@ -49,7 +49,7 @@ if(CONSOLE_BAUD_RATE LESS 1 OR SYSTEM_CORE_CLOCK_HZ LESS 1 OR
         "USART clock, baud rate, and poll limit must be positive")
 endif()
 
-# Precompute USARTDIV at configure time so the firmware never needs a
+# Precompute USARTDIV at configure time so target code never needs a
 # software divider (especially costly under -O0 debug builds).
 math(EXPR CONSOLE_USART_BRR
      "(${SYSTEM_CORE_CLOCK_HZ} + ${CONSOLE_BAUD_RATE} / 2) / ${CONSOLE_BAUD_RATE}")

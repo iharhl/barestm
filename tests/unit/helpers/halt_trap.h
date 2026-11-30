@@ -8,7 +8,7 @@
 
 /*
  * Host system_halt() / system_reset() / system_panic() that never return,
- * like firmware.
+ * as on the target.
  *
  * EXPECT_HALT(stmt) runs stmt and longjmps back out of it on halt, so
  * nothing after the halt executes and the test sees the exact state at

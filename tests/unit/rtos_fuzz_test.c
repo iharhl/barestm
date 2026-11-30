@@ -28,7 +28,7 @@
  * system_panic() or broken invariant fails with the seed, step and event,
  * so the failure replays deterministically.
  *
- * Host setup mirrors rtos_test: unit/stubs shadow the firmware headers and
+ * Host setup mirrors rtos_test: unit/stubs shadow the target headers and
  * the production .c files are included directly. Each event runs to
  * completion, as on the target, where kernel code runs inside a crit.
  */

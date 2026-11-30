@@ -12,7 +12,7 @@ endif()
 # Host Unity tests from the repo root: cmake --preset host-tests
 # (sets HOST_TESTS=ON). Ignored when this tree is not top-level.
 option(HOST_TESTS
-       "Configure host Unity unit tests instead of the ARM firmware tree" OFF)
+       "Configure host Unity unit tests instead of the ARM target tree" OFF)
 if(HOST_TESTS AND BARESTM_IS_TOP_LEVEL)
     project(barestm-host-tests C)
     enable_testing()

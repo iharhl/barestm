@@ -22,7 +22,7 @@ off the source over a feature:
   known at link time.
 
 The kernel is opt-in through a CMake link, like the allocator. A `main`
-loop plus short interrupts is enough for a lot of firmware and costs no
+loop plus short interrupts is enough for many applications and costs no
 RAM. The kernel is for concurrent blocking waits, such as a control task
 that wakes on a UART byte or a 10 ms timeout while a background task keeps
 running. Task-level deadlines on an M0+ are hundreds of microseconds to

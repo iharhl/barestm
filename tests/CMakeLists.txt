@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.20)
 #     cmake --preset host-tests && cmake --build --preset host-tests
 #     ctest --preset host-tests
 #
-# Firmware presets cross-compile with cmake/toolchain.cmake; these runners use
+# Target presets cross-compile with cmake/toolchain.cmake; these runners use
 # the host compiler.
 # ------------------------------------------------------------------------------
 # Keep executables at build/host-tests/ (not build/host-tests/tests/) so
@@ -57,7 +57,7 @@ enable_testing()
 #
 # Builds <name>_test from unit/<name>_test.c plus SOURCES, with warnings,
 # sanitizers and Unity, and registers it as ctest <name>. INCLUDES keep
-# their order, so stubs listed first shadow the firmware headers.
+# their order, so stubs listed first shadow the target headers.
 # ------------------------------------------------------------------------------
 function(barestm_unit_test name)
     cmake_parse_arguments(ARG "" "" "SOURCES;INCLUDES;DEFINES" ${ARGN})

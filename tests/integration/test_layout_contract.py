@@ -67,7 +67,7 @@ def test_layout_h_matches_python() -> None:
 
 def test_layout_matches_device_cmake() -> None:
     """
-    Compare the values CMake uses to configure images with the firmware constants.
+    Compare the values CMake uses to configure images with the C header constants.
     """
     c_values = c_constants()
     cmake = _cmake_stm32_values((DEVICE_DIR / "device.cmake").read_text())

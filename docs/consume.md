@@ -254,7 +254,7 @@ in your preset. Set package cache options before FetchContent / `add_subdirector
 | `STACK_MARGIN` | 256 | MSP reserve `[_eheap, _estack)`, a positive multiple of 8; the heap ends there ([malloc.md](malloc.md)) |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `RTOS_WDG_ENABLED` | OFF | Optional per-task software watchdog |
-| `RTOS_TRACE_ENABLED` | OFF | Kernel [trace hooks](rtos.md#tracing) from the firmware's `rtos_trace_config.h` |
+| `RTOS_TRACE_ENABLED` | OFF | Kernel [trace hooks](rtos.md#tracing) from the application's `rtos_trace_config.h` |
 | `BL_IAP_ENABLED` | OFF | UART firmware update |
 | `BL_DEBUG_LOG` | `none` | Bootloader log: `none/usart/rtt` (`usart` links `barestm::log_usart`, `rtt` links `barestm::log_rtt` into the bootloader) |
 | `RTT_BUFFER_SIZE` | 256 | RTT output buffer bytes (at least 2); maximum write size is buffer size minus one |

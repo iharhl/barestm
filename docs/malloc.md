@@ -11,7 +11,7 @@ target_link_libraries(my_fw PRIVATE barestm::malloc)
 ```
 
 That pulls in `malloc.c` (`malloc` / `free` / `realloc` / `calloc`).
-Firmware that does not link this target has no heap and no dynamic
+An application that does not link this target has no heap and no dynamic
 allocation symbols.
 
 ## Memory location
