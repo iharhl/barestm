@@ -7,7 +7,7 @@
  * Host tests for core/crash_dump.c.
  *
  * Host setup:
- *   - unit/stubs/{cpu,system}.h shadow the firmware headers
+ *   - unit/stubs/{cpu,system}.h shadow the target headers
  *   - BOOTDATA_BASE / SRAM_END -> simulated SRAM
  *   - SCB_ICSR stubbed to 0 after including device.h
  *   - system_halt() / system_reset() longjmp out via helpers/halt_trap.h,
@@ -34,17 +34,22 @@ static uint8_t host_sram[SRAM_SIZE] __attribute__((aligned(8)));
 #include "system.h"
 #include "crash_dump.c"
 
+/* The crash record inside host boot data. */
 static volatile crash_dump_t *dump_region(void)
 {
     return &BOOTDATA->crash;
 }
 
+/* An address the capture accepts as a stacked frame. */
 static uint32_t *valid_frame_slot(void)
 {
-    /* First usable application word after the boot-data region. */
+    /* First usable SRAM word after the boot-data region. */
     return (uint32_t *)(void *)(host_sram + BOOTDATA_SIZE);
 }
 
+/*
+ * Capture a HardFault with frame_address and return the recorded frame_status.
+ */
 static uint32_t capture_frame_status(uintptr_t frame_address)
 {
     EXPECT_HALT(crash_dump_finish((const uint32_t *)frame_address, 0xFFFFFFF9U,

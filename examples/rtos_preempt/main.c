@@ -28,8 +28,10 @@ static volatile uint32_t shared_count;
 static volatile uint32_t irq_count;
 static volatile uint32_t last_hard_count;
 
-/* Replaces the weak default called when a task watchdog expires.
-    Default just does crash dump capture and halts. */
+/*
+ * Replaces the weak default called when a task watchdog expires.
+ *  Default just does crash dump capture and halts.
+ */
 void rtos_wdg_expired_cb(const rtos_tcb_t *tcb)
 {
     /* do something... */
@@ -43,6 +45,10 @@ void isr_exti0_1(void)
     rtos_sem_give(&irq_sem);
 }
 
+/*
+ * Urgent task: on each EXTI give, bump the shared counter and report to
+ * bg_task.
+ */
 static void hard_task(void *arg)
 {
     (void)arg;
@@ -58,6 +64,10 @@ static void hard_task(void *arg)
     }
 }
 
+/*
+ * Background task: trigger EXTI while holding the mutex, then drain the counts
+ * hard_task reports.
+ */
 static void bg_task(void *arg)
 {
     (void)arg;
@@ -65,9 +75,11 @@ static void bg_task(void *arg)
         rtos_mutex_lock(&shared_mutex);
         shared_count++;
         bg_count++;
-        /* Wake the hard task while bg task priority is raised to the ceiling.
-           It can take the mutex only after we release it. ISB makes the
-           pending interrupt reach the CPU before the unlock. */
+        /*
+         * Wake the hard task while bg task priority is raised to the ceiling.
+         * It can take the mutex only after we release it. ISB makes the
+         * pending interrupt reach the CPU before the unlock.
+         */
         NVIC_ISPR[0] = (1U << EXTI0_1_IRQn);
         cpu_dsb();
         cpu_isb();

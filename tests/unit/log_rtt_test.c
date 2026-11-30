@@ -1,6 +1,4 @@
-/*
- * Host test for the RTT log backend functions.
- */
+/* Host test for the RTT log backend functions. */
 #include "unity.h"
 
 #include <stddef.h>
@@ -13,6 +11,7 @@
 static char rtt_read_buf[RTT_BUFFER_SIZE + 1U];
 static char payload[RTT_BUFFER_SIZE];
 
+/* Read everything in RTT up-buffer 0 into rtt_read_buf as a string. */
 static void rtt_read_all(void)
 {
     memset(rtt_read_buf, 0, sizeof(rtt_read_buf));

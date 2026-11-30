@@ -53,8 +53,10 @@ bool rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
     rtos_wait_enqueue(&sem->wait_head, g_rtos_current);
     RTOS_TRACE_TASK_BLOCK(g_rtos_current, &sem->wait_head, timeout_ticks);
     rtos_port_pend_switch();
-    /* Sync to take PendSV before reading wait_result. A give or timeout sets
-       it while this task is switched out. */
+    /*
+     * Sync to take PendSV before reading wait_result. A give or timeout sets
+     * it while this task is switched out.
+     */
     rtos_crit_exit_sync(key);
     const bool taken = g_rtos_current->wait_result;
     RTOS_TRACE_LOCKED(RTOS_TRACE_SEM_TAKE(sem, timeout_ticks, taken));

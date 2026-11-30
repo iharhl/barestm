@@ -281,7 +281,7 @@ an ISR or a caller inside `rtos_crit_enter()` keeps its masking for it. A task t
 ## Tracing
 
 Configure with `-DRTOS_TRACE_ENABLED=ON` and provide `rtos_trace_config.h`
-on the firmware target's include path:
+on the application target's include path:
 
 ```cmake
 set(RTOS_TRACE_ENABLED ON) # before barestm is added

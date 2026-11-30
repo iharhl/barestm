@@ -4,7 +4,8 @@
 #include "rtos_internal.h"
 #include "system.h"
 
-/* True for an initialized user task. Only rtos_init leaves a TCB
+/*
+ * True for an initialized user task. Only rtos_init leaves a TCB
  * non-INACTIVE, and the idle TCB is private to rtos_task.c.
  */
 static bool wdg_tcb_valid(const rtos_tcb_t *tcb)

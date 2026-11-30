@@ -1,8 +1,10 @@
 #include "flash.h"
 #include "device.h"
 
-/* Word store into the flash array. Host tests override it before
-   including this file. */
+/*
+ * Word store into the flash array. Host tests override it before
+ * including this file.
+ */
 #ifndef FLASH_WRITE_WORD
 #define FLASH_WRITE_WORD(addr, word) (*(volatile uint32_t *)(addr) = (word))
 #endif
@@ -14,9 +16,11 @@
 /* This driver is the C0 family implementation of the granule contract. */
 _Static_assert(FLASH_PROGRAM_SIZE == 8U, "C0 flash programs 64-bit words");
 
-/* PG enables programming while EOPIE is set only because the C0 raises
-   SR.EOP only while EOPIE is set. The program checks EOP to confirm the
-   write finished. */
+/*
+ * PG enables programming while EOPIE is set only because the C0 raises
+ * SR.EOP only while EOPIE is set. The program checks EOP to confirm the
+ * write finished.
+ */
 #define FLASH_CR_PROGRAM (FLASH_CR_PG | FLASH_CR_EOPIE)
 
 /* Software hang guard for flash wait. */
@@ -39,6 +43,7 @@ static bool flash_wait(void)
     return (FLASH_SR & FLASH_SR_ERRORS) == 0U;
 }
 
+/* Clear the error flags and EOP left by an earlier operation. */
 static void flash_clear_errors(void)
 {
     FLASH_SR = FLASH_SR_ERRORS | FLASH_SR_EOP;

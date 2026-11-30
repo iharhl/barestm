@@ -55,8 +55,10 @@ static bool queue_block(rtos_tcb_t **wait_head,
     rtos_wait_enqueue(wait_head, cur);
     RTOS_TRACE_TASK_BLOCK(cur, wait_head, timeout_ticks);
     rtos_port_pend_switch();
-    /* Sync to take PendSV before reading the result. A hand-over or timeout
-     * writes it while this task is switched out. */
+    /*
+     * Sync to take PendSV before reading the result. A hand-over or timeout
+     * writes it while this task is switched out.
+     */
     rtos_crit_exit_sync(key);
     return cur->wait_result;
 }
@@ -94,8 +96,10 @@ bool rtos_queue_send(rtos_queue_t *q, uint32_t item, uint32_t timeout_ticks)
         rtos_crit_exit(key);
         return false;
     }
-    /* The sender goes into WAITING.
-     * The receiver that frees a slot moves item from wait_arg into it. */
+    /*
+     * The sender goes into WAITING.
+     * The receiver that frees a slot moves item from wait_arg into it.
+     */
     const bool sent = queue_block(&q->send_wait, item, timeout_ticks, key);
     RTOS_TRACE_LOCKED(RTOS_TRACE_QUEUE_SEND(q, item, timeout_ticks, sent));
     return sent;

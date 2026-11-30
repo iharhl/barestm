@@ -28,7 +28,7 @@
  * system_panic() or broken invariant fails with the seed, step and event,
  * so the failure replays deterministically.
  *
- * Host setup mirrors rtos_test: unit/stubs shadow the firmware headers and
+ * Host setup mirrors rtos_test: unit/stubs shadow the target headers and
  * the production .c files are included directly. Each event runs to
  * completion, as on the target, where kernel code runs inside a crit.
  */
@@ -82,9 +82,11 @@ void crash_dump_save(const uint32_t *frame,
     fail("crash_dump_save");
 }
 
-/* ------------------------------------------------------------------------
+/*
+ * ------------------------------------------------------------------------
  * Host port
- * ---------------------------------------------------------------------- */
+ * ----------------------------------------------------------------------
+ */
 
 static jmp_buf start_jmp;
 
@@ -119,9 +121,11 @@ uint32_t rtos_port_in_isr(void)
     return host_in_isr;
 }
 
-/* ------------------------------------------------------------------------
+/*
+ * ------------------------------------------------------------------------
  * Scenario state
- * ---------------------------------------------------------------------- */
+ * ----------------------------------------------------------------------
+ */
 
 static rtos_tcb_t user_tcbs[MAX_USER_TASKS];
 static uint32_t user_stacks[MAX_USER_TASKS][STACK_WORDS]
@@ -169,6 +173,9 @@ static const char *const event_names[EV_COUNT] = {
 };
 static unsigned long event_runs[EV_COUNT];
 
+/*
+ * Fail the test with the seed, step and last event so the run can be replayed.
+ */
 static void fail(const char *what)
 {
     static char msg[160];
@@ -190,6 +197,7 @@ static void fail(const char *what)
 /* xorshift32: small, deterministic per seed. */
 static uint32_t rng_state;
 
+/* Next pseudo-random value in [0, n). */
 static uint32_t rnd(uint32_t n)
 {
     rng_state ^= rng_state << 13;
@@ -198,11 +206,13 @@ static uint32_t rnd(uint32_t n)
     return rng_state % n;
 }
 
+/* Task entry that never runs on the host. */
 static void dummy_fn(void *arg)
 {
     (void)arg;
 }
 
+/* Index of tcb in all_tasks, or -1. */
 static int task_index(const rtos_tcb_t *tcb)
 {
     for (uint32_t i = 0U; i < task_count; i++) {
@@ -213,11 +223,14 @@ static int task_index(const rtos_tcb_t *tcb)
     return -1;
 }
 
-/* ------------------------------------------------------------------------
+/*
+ * ------------------------------------------------------------------------
  * Invariants
- * ---------------------------------------------------------------------- */
+ * ----------------------------------------------------------------------
+ */
 
-/* Bitmap matches the FIFOs; each FIFO is circular and holds READY tasks of
+/*
+ * Bitmap matches the FIFOs; each FIFO is circular and holds READY tasks of
  * its own priority. Counts FIFO memberships into in_ready.
  */
 static void check_ready_fifos(uint32_t in_ready[MAX_TASKS])
@@ -245,7 +258,8 @@ static void check_ready_fifos(uint32_t in_ready[MAX_TASKS])
     }
 }
 
-/* One wait queue holds WAITING tasks that point back at it, most urgent
+/*
+ * One wait queue holds WAITING tasks that point back at it, most urgent
  * first. Counts queue memberships into in_wait.
  */
 static void check_wait_queue(rtos_tcb_t *const *head,
@@ -266,7 +280,8 @@ static void check_wait_queue(rtos_tcb_t *const *head,
     }
 }
 
-/* Every semaphore and queue wait queue. Receivers wait only on an empty
+/*
+ * Every semaphore and queue wait queue. Receivers wait only on an empty
  * ring and senders only on a full one, so ring order stays send order.
  */
 static void check_wait_queues(uint32_t in_wait[MAX_TASKS])
@@ -288,7 +303,8 @@ static void check_wait_queues(uint32_t in_wait[MAX_TASKS])
     }
 }
 
-/* Each state matches where the task is linked. A task is never in two
+/*
+ * Each state matches where the task is linked. A task is never in two
  * places: ready FIFOs and wait queues share tcb->next.
  */
 static void check_task_states(const uint32_t in_ready[MAX_TASKS],
@@ -384,6 +400,7 @@ static void check_scheduling(void)
            "a more urgent task is ready but no switch is pending");
 }
 
+/* Check every kernel invariant after an event. */
 static void check_invariants(void)
 {
     uint32_t in_ready[MAX_TASKS] = { 0 };
@@ -397,9 +414,11 @@ static void check_invariants(void)
     check_scheduling();
 }
 
-/* ------------------------------------------------------------------------
+/*
+ * ------------------------------------------------------------------------
  * Events
- * ---------------------------------------------------------------------- */
+ * ----------------------------------------------------------------------
+ */
 
 static void run_event(enum event ev)
 {
@@ -407,6 +426,7 @@ static void run_event(enum event ev)
     event_runs[ev]++;
 }
 
+/* Event: PendSV picks the next task. */
 static void event_pendsv(void)
 {
     run_event(EV_PENDSV);
@@ -416,6 +436,7 @@ static void event_pendsv(void)
     host_in_isr = 0U;
 }
 
+/* Event: one SysTick. */
 static void event_systick(void)
 {
     run_event(EV_SYSTICK);
@@ -424,6 +445,7 @@ static void event_systick(void)
     host_in_isr = 0U;
 }
 
+/* Event: an ISR gives a random semaphore. */
 static void event_isr_give(void)
 {
     run_event(EV_ISR_GIVE);
@@ -432,6 +454,7 @@ static void event_isr_give(void)
     host_in_isr = 0U;
 }
 
+/* Event: an ISR tries to send to a random queue. */
 static void event_isr_queue_send(void)
 {
     run_event(EV_ISR_QUEUE_SEND);
@@ -452,6 +475,7 @@ static uint32_t pick_event_bits(void)
     return 1U + rnd(15U);
 }
 
+/* Event: an ISR sets random event bits on a random user task. */
 static void event_isr_event_set(void)
 {
     run_event(EV_ISR_EVENT_SET);
@@ -465,7 +489,8 @@ static rtos_mutex_t *pick_lockable_mutex(void)
 {
     rtos_mutex_t *m = &mutexes[rnd(MUTEX_COUNT)];
 
-    /* Not too urgent for the ceiling, and not a recursive lock. Locking one
+    /*
+     * Not too urgent for the ceiling, and not a recursive lock. Locking one
      * another task owns would panic; ceilings must make that impossible.
      */
     if (g_rtos_current->prio < m->ceiling || m->owner == g_rtos_current) {
@@ -474,7 +499,8 @@ static rtos_mutex_t *pick_lockable_mutex(void)
     return m;
 }
 
-/* A legal call from the running user task. Holding a mutex rules out any
+/*
+ * A legal call from the running user task. Holding a mutex rules out any
  * call that could block.
  */
 static void event_task_call(void)
@@ -543,7 +569,8 @@ static void event_task_call(void)
     }
 }
 
-/* Pick the next event. Thread code runs only with no PendSV pending: on the
+/*
+ * Pick the next event. Thread code runs only with no PendSV pending: on the
  * target a pended PendSV is taken as soon as the task leaves its crit, but
  * SysTick and device IRQs can still run first.
  */
@@ -567,9 +594,11 @@ static void play_one_event(void)
     /* Otherwise idle sleeps, or the task waits for the pending PendSV. */
 }
 
-/* ------------------------------------------------------------------------
+/*
+ * ------------------------------------------------------------------------
  * Scenario setup
- * ---------------------------------------------------------------------- */
+ * ----------------------------------------------------------------------
+ */
 
 static void reset_kernel(void)
 {
@@ -627,9 +656,11 @@ static void setup_scenario(uint32_t seed)
     rtos_host_crit_reset();
 }
 
-/* ------------------------------------------------------------------------
+/*
+ * ------------------------------------------------------------------------
  * Tests
- * ---------------------------------------------------------------------- */
+ * ----------------------------------------------------------------------
+ */
 
 void setUp(void) {}
 

@@ -12,8 +12,10 @@ void fw_jump(const fw_handoff_t *handoff)
         system_panic();
     }
 
-    /* Prevent an interrupt from running while the bootloader state is
-       dismantled and the firmware vector table is installed. */
+    /*
+     * Prevent an interrupt from running while the bootloader state is
+     * dismantled and the firmware vector table is installed.
+     */
     irq_disable();
 
     const uint32_t msp  = handoff->initial_msp;
@@ -34,15 +36,19 @@ void fw_jump(const fw_handoff_t *handoff)
         NVIC_ICPR[i] = NVIC_ALL_IRQS_MASK;
     }
 
-    /* Gate clocks for CRC (and USART, if it was started).
-       Firmware re-inits anything it needs. */
+    /*
+     * Gate clocks for CRC (and USART, if it was started).
+     * Firmware re-inits anything it needs.
+     */
     rcc_disable_crc_clock();
     usart_console_deinit();
 
     /* Remap vector table to the firmware image. */
     SCB_VTOR = FW_BASE;
 
-    /* Jump to the firmware image. Interrupts stay disabled; the firmware
-       startup code re-enables them after runtime initialization. */
+    /*
+     * Jump to the firmware image. Interrupts stay disabled; the firmware
+     * startup code re-enables them after runtime initialization.
+     */
     cpu_enter_image(msp, addr);
 }

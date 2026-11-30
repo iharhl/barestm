@@ -113,7 +113,7 @@ def test_handoff_packaging(handoff_build_dir: Path) -> None:
     raw = (handoff_build_dir / "handoff_fw.bin").read_bytes()
     packaged = (handoff_build_dir / "handoff_fw_packaged.bin").read_bytes()
     hexmap = IntelHex(str(handoff_build_dir / "handoff_fw_packaged.hex"))
-    # Check the application's slot size, payload, erased padding, and CRC footer.
+    # Check the firmware slot size, payload, erased padding, and CRC footer.
     assert len(packaged) == FW_SIZE
     meta = artifacts.slot_footer(packaged)
     assert meta["magic"] == FW_MAGIC
@@ -123,7 +123,7 @@ def test_handoff_packaging(handoff_build_dir: Path) -> None:
         FW_IMAGE_MAX_SIZE - len(raw)
     )
     assert meta["image_crc"] == crc.crc32_stm32(raw)
-    # The packaged HEX must cover exactly the same bytes at the application address.
+    # The packaged HEX must cover exactly the same bytes at the firmware address.
     assert hexmap.minaddr() == FW_BASE
     assert hexmap.maxaddr() == FW_BASE + FW_SIZE - 1
     assert hexmap.tobinstr(start=FW_BASE, size=FW_SIZE) == packaged

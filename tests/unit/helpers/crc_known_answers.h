@@ -9,7 +9,7 @@
  *
  * Used by tests/unit/crc_contract_test.c against crc_reference.c.
  * Must stay in sync with tests/integration/test_crc_contract.py (pytest).
- * Test data only - not linked into firmware.
+ * Test data only - not linked into any target image.
  */
 
 typedef struct {

@@ -3,8 +3,9 @@
 
 #include <stdint.h>
 
-/*
- * Opt-in debug logging over the linked backend: USART1 or
+/**
+ * @file
+ * @brief Opt-in debug logging over the linked backend: USART1 or
  * SEGGER RTT channel 0.
  *
  * Link barestm::log_usart or barestm::log_rtt to enable: it defines

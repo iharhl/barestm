@@ -111,5 +111,5 @@ Open an example directory as its own workspace folder and select its `debug`
 preset. Nested example presets stay separate from the repository root's preset
 selection. Build commands and expected results: [examples/README.md](../examples/README.md).
 
-For your own firmware, choose the editor settings, tasks, and debugger configuration
-you need; the package requires none.
+For your own application, choose the editor settings, tasks, and debugger
+configuration you need; the package requires none.

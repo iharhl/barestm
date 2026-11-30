@@ -13,6 +13,7 @@
  */
 #define RCC_LSE_WAIT_SPINS (SYSTEM_CORE_CLOCK_HZ / 2U)
 
+/* Set mask in a clock-enable register and wait for the clock to propagate. */
 static void rcc_enable(volatile uint32_t *reg, uint32_t mask)
 {
     *reg |= mask;
@@ -20,6 +21,7 @@ static void rcc_enable(volatile uint32_t *reg, uint32_t mask)
     (void)*reg;
 }
 
+/* Clear mask in a clock-enable register. */
 static void rcc_disable(volatile uint32_t *reg, uint32_t mask)
 {
     *reg &= ~mask;
@@ -66,8 +68,10 @@ void rcc_enable_debug_clock(void)
     rcc_enable(&RCC_APBENR1, RCC_APBENR1_DBGEN);
 }
 
-/* Poll LSERDY until ready.
- * Returns true on a match, false when the spin limit is reached. */
+/*
+ * Poll LSERDY until ready.
+ * Returns true on a match, false when the spin limit is reached.
+ */
 static bool rcc_lse_wait(bool ready)
 {
     const uint32_t want = ready ? RCC_LSE_RDY : 0U;
@@ -88,8 +92,10 @@ bool rcc_lse_start(uint32_t drive, bool bypass)
     }
 
     if ((RCC_LSE_REG & RCC_LSE_ON) == 0U) {
-        /* LSEBYP is writable only while LSEON and LSERDY are both 0.
-         * LSERDY resets in 6 LSE cycles after a stop. */
+        /*
+         * LSEBYP is writable only while LSEON and LSERDY are both 0.
+         * LSERDY resets in 6 LSE cycles after a stop.
+         */
         if (!rcc_lse_wait(false)) {
             return false;
         }

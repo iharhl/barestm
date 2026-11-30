@@ -3,9 +3,7 @@
 
 #include <stdint.h>
 
-/*
- * Host stub for interrupts.h.
- */
+/* Host stub for interrupts.h. */
 
 static inline void irq_disable(void) {}
 

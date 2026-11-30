@@ -3,9 +3,7 @@
 
 #include "compiler.h"
 
-/*
- * Host stub for core/system.h. Definitions live in helpers/halt_trap.h.
- */
+/* Host stub for core/system.h. Definitions live in helpers/halt_trap.h. */
 
 void system_halt(void) ATTR_NORETURN;
 void system_reset(void) ATTR_NORETURN;

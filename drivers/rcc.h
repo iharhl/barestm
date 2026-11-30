@@ -4,17 +4,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/*
- * Minimal RCC (Reset & Clock Control) driver.
+/**
+ * @file
+ * @brief Minimal RCC (Reset & Clock Control) driver.
  */
 
-/*
- * Start the 32.768 kHz LSE and wait for it to be ready.
- *
- * drive: one of the device pack's RCC_LSE_DRIVE_* levels. Ignored if
- *   bypass is true.
- * bypass: set if external clock signal (not just crystal) is supplied.
- *   Turns off the internal amplifier that drives the crystal.
+/**
+ * @brief Start the 32.768 kHz LSE and wait for it to be ready.
  *
  * LSE survives system resets (status, drive and bypass are kept) and
  * it only waits for the ready bit (< 100 ms).
@@ -23,32 +19,41 @@
  * (~6.5 s in Debug builds). Call it before starting the IWDG, or give a
  * running IWDG a longer period.
  *
- * Returns true when ready bit is set, false for invalid drive or on timeout.
+ * @param drive  One of the device pack's RCC_LSE_DRIVE_* levels. Ignored if
+ *               @p bypass is true.
+ * @param bypass Set if external clock signal (not just crystal) is supplied.
+ *               Turns off the internal amplifier that drives the crystal.
+ *
+ * @retval true  Ready bit is set.
+ * @retval false Invalid drive, or timed out.
  */
 bool rcc_lse_start(uint32_t drive, bool bypass);
 
-/* Returns true if the LSE is stable and ready to use. */
+/** @brief Returns true if the LSE is stable and ready to use. */
 bool rcc_lse_ready(void);
 
-/* Stop LSE. */
+/** @brief Stop LSE. */
 void rcc_lse_stop(void);
 
-/* Enable the AHB clock gate for the CRC peripheral. */
+/** @brief Enable the AHB clock gate for the CRC peripheral. */
 void rcc_enable_crc_clock(void);
+/** @brief Disable the AHB clock gate for the CRC peripheral. */
 void rcc_disable_crc_clock(void);
 
-/* Enable the GPIOA I/O port clock before touching GPIOA registers. */
+/** @brief Enable the GPIOA I/O port clock before touching GPIOA registers. */
 void rcc_enable_gpioa_clock(void);
+/** @brief Disable the GPIOA I/O port clock. */
 void rcc_disable_gpioa_clock(void);
 
-/* Enable the APB2 clock for USART1 before touching USART1 registers. */
+/** @brief Enable the APB2 clock for USART1 before touching its registers. */
 void rcc_enable_usart1_clock(void);
+/** @brief Disable the APB2 clock for USART1. */
 void rcc_disable_usart1_clock(void);
 
-/* Enable the APB1 clock for the window watchdog peripheral. */
+/** @brief Enable the APB1 clock for the window watchdog peripheral. */
 void rcc_enable_wwdg_clock(void);
 
-/* Enable the APB1 clock for the debug peripheral. */
+/** @brief Enable the APB1 clock for the debug peripheral. */
 void rcc_enable_debug_clock(void);
 
 #endif /* RCC_H */

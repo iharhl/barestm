@@ -9,7 +9,7 @@
  * Host tests for the portable preemptive scheduler.
  *
  * Host setup (mirrors malloc_test):
- *   - unit/stubs/{rtos_crit,system}.h shadow the firmware headers
+ *   - unit/stubs/{rtos_crit,system}.h shadow the target headers
  *   - rtos_port_* are supplied here
  *   - ARM rtos_port_cm0plus.c are not compiled
  *   - host_sched_reset() clears scheduler statics between cases
@@ -104,6 +104,7 @@ static uint8_t host_switch_pending(void)
     return s_switch_pending;
 }
 
+/* Clear the scheduler state between tests. */
 static void host_sched_reset(void)
 {
     g_rtos_current = 0;
@@ -124,18 +125,21 @@ static void host_pendsv(void)
     rtos_crit_exit(key);
 }
 
+/* Switch to the first task, as rtos_start does. */
 static void host_start(void)
 {
     g_rtos_current = 0;
     host_pendsv();
 }
 
+/* Take the pending switch. */
 static void host_switch(void)
 {
     s_switch_pending = 0U;
     host_pendsv();
 }
 
+/* Head of the ready FIFO for prio, or 0 if empty. */
 static rtos_tcb_t *host_ready_head(uint8_t prio)
 {
     rtos_tcb_t *tail = s_ready_tail[prio];
@@ -180,15 +184,17 @@ static uint32_t stack_a[STACK_WORDS] __attribute__((aligned(8)));
 static uint32_t stack_b[STACK_WORDS] __attribute__((aligned(8)));
 static uint32_t stack_c[STACK_WORDS] __attribute__((aligned(8)));
 
+/* Task entry that never runs on the host. */
 static void dummy_fn(void *arg)
 {
     (void)arg;
 }
 
-/* Staged fixtures exercise the same table initialization as firmware. */
+/* Staged fixtures exercise the same table initialization as the target. */
 static rtos_task_config_t host_tasks[32];
 static size_t host_task_count;
 
+/* Add a task to the staged config table. */
 static void make_task(rtos_tcb_t *tcb, uint32_t *stack, uint8_t prio)
 {
     host_tasks[host_task_count++] =
@@ -199,6 +205,7 @@ static void make_task(rtos_tcb_t *tcb, uint32_t *stack, uint8_t prio)
                                .prio        = prio };
 }
 
+/* Initialize the staged tasks and switch to the first. */
 static void start_tasks(void)
 {
     rtos_init(host_tasks, host_task_count);
@@ -764,8 +771,10 @@ void test_trace_switch_block_timeout_and_wake(void)
     TEST_ASSERT_EQUAL_UINT32(1U, trace_len);
     assert_trace(0U, TR_SWITCHED_IN, &tcb_a, 0U, 0U, 0U);
 
-    /* The host port does not switch inside the call, so the take returns
-     * at once and its after-wake hook runs under RTOS_TRACE_LOCKED. */
+    /*
+     * The host port does not switch inside the call, so the take returns
+     * at once and its after-wake hook runs under RTOS_TRACE_LOCKED.
+     */
     trace_len = 0U;
     TEST_ASSERT_FALSE(rtos_sem_take(&sem, 2U));
     assert_trace(0U, TR_BLOCK, &tcb_a, (uint32_t)(uintptr_t)&sem.wait_head, 2U,
@@ -900,8 +909,10 @@ void test_trace_blocking_waits_report_their_lists(void)
     assert_trace(3U, TR_QUEUE_SEND, &q, 3U, 6U, 0U);
     host_switch();
 
-    /* a woke with item 1 handed over; b is still WAITING on send. An event
-     * wait blocks on no object. */
+    /*
+     * a woke with item 1 handed over; b is still WAITING on send. An event
+     * wait blocks on no object.
+     */
     (void)rtos_event_wait(0x1U, RTOS_WAIT_FOREVER);
     assert_trace(4U, TR_SWITCHED_OUT, &tcb_b, 0U, 0U, 0U);
     assert_trace(5U, TR_SWITCHED_IN, &tcb_a, 0U, 0U, 0U);
@@ -1094,8 +1105,10 @@ void test_delay_until_rejects_bad_args_and_mutex_held(void)
     EXPECT_HALT((void)rtos_delay_until(&last_wake, RTOS_WAIT_FOREVER));
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_RUNNING, tcb_a.state);
 
-    /* Overrun does not block, but holding a mutex still halts. Crit must be
-     * clear so the halt comes from the mutex. */
+    /*
+     * Overrun does not block, but holding a mutex still halts. Crit must be
+     * clear so the halt comes from the mutex.
+     */
     s_tick_count = 20U;
     rtos_mutex_lock(&mutex);
     TEST_ASSERT_EQUAL_UINT32(0U, rtos_crit_enter());
@@ -1202,7 +1215,8 @@ void test_sem_urgent_waiter_wakes_first(void)
     TEST_ASSERT_EQUAL_PTR(&tcb_c, g_rtos_current);
     rtos_sem_give(&sem);
 
-    /* Assert:
+    /*
+     * Assert:
      * - B is READY with wait_result == 1;
      * - A still WAITING with wait_result == 0;
      * - wait_head == A.
@@ -1228,8 +1242,10 @@ void test_sem_same_prio_waiters_fifo(void)
     rtos_sem_init(&sem, 0U);
     start_tasks();
 
-    /* A starts (same prio as B; A was created first, so A runs first).
-       Then blocks -> wait_head == A. */
+    /*
+     * A starts (same prio as B; A was created first, so A runs first).
+     * Then blocks -> wait_head == A.
+     */
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
     TEST_ASSERT_FALSE(rtos_sem_take(&sem, 8U));
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
@@ -1275,8 +1291,10 @@ void test_sem_timeout_unlinks_non_head(void)
     host_switch();
     TEST_ASSERT_EQUAL_PTR(&tcb_a, g_rtos_current);
 
-    /* A blocks on the empty sem with timeout 4.
-       A is the only waiter -> wait_head == A. */
+    /*
+     * A blocks on the empty sem with timeout 4.
+     * A is the only waiter -> wait_head == A.
+     */
     TEST_ASSERT_FALSE(rtos_sem_take(&sem, 4U));
     TEST_ASSERT_EQUAL_PTR(&tcb_a, sem.wait_head);
 
@@ -1306,7 +1324,8 @@ void test_sem_timeout_unlinks_non_head(void)
     TEST_ASSERT_EQUAL_UINT8(RTOS_STATE_WAITING, tcb_a.state);
     rtos_sched_tick();
 
-    /* Assert:
+    /*
+     * Assert:
      * - A is READY with wait_result == 0 (timeout);
      * - list is only B (wait_head == B, next == NULL).
      */
@@ -1927,6 +1946,7 @@ void test_queue_rejects_bad_args_and_blocking_rules(void)
     TEST_ASSERT_EQUAL_PTR(0, q.send_wait);
 }
 
+/* Assert tcb's watchdog expired and the tick halted with a crash record. */
 static void assert_wdg_expired(const rtos_tcb_t *tcb)
 {
     TEST_ASSERT_EQUAL_UINT32(1U, crash_count);

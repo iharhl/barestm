@@ -1,9 +1,12 @@
 #ifndef MEM_H
 #define MEM_H
 
-/*
- * Freestanding memcpy / memset, compiled into barestm::startup. With no C
- * library, GCC calls these for struct copies and zero-initialization.
+/**
+ * @file
+ * @brief Freestanding memcpy / memset, compiled into barestm::startup.
+ *
+ * With no C library, GCC calls these for struct copies and
+ * zero-initialization.
  */
 
 #include <stddef.h>

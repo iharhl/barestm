@@ -50,8 +50,10 @@ void wwdg_clear_ewi(void)
 {
     /* Clear EWIF bit by writing zero. */
     WWDG_SR = 0U;
-    /* Read back so the write reaches the WWDG before the handler can
-     * return; otherwise the IRQ line may still be high and re-fire. */
+    /*
+     * Read back so the write reaches the WWDG before the handler can
+     * return; otherwise the IRQ line may still be high and re-fire.
+     */
     (void)WWDG_SR;
 }
 
@@ -70,6 +72,13 @@ ATTR_WEAK bool wwdg_ewi_cb(void)
     return false; /* Treat the early warning as a crash. */
 }
 
+/*
+ * Body of isr_wwdg (EXC_CHECKED_ISR below). Clears EWIF, feeds once with
+ * WWDG_EWI_FEED, then calls wwdg_ewi_cb(). Returns 0 to resume, or
+ * WWDG_CRASH_EWI to record a crash.
+ * 
+ * Not static cause shim requires external linkage.
+ */
 uint32_t wwdg_ewi_service(void)
 {
     wwdg_clear_ewi();

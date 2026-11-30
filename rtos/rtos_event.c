@@ -5,7 +5,8 @@
 #include "rtos_port.h"
 #include "system.h"
 
-/* OR bits into tcb's flags. If tcb waits on any of them, clear the matched
+/*
+ * OR bits into tcb's flags. If tcb waits on any of them, clear the matched
  * bits, hand them over in wait_arg, and wake it.
  */
 static void event_set(rtos_tcb_t *tcb, uint32_t bits)
@@ -22,8 +23,10 @@ static void event_set(rtos_tcb_t *tcb, uint32_t bits)
     if (matched == 0U) {
         return;
     }
-    /* Cleared here, not after the task runs, so a repeat set before then stays
-     * pending. */
+    /*
+     * Cleared here, not after the task runs, so a repeat set before then stays
+     * pending.
+     */
     tcb->event_bits &= ~matched;
     tcb->wait_arg    = matched;
     tcb->wait_result = true;
@@ -52,8 +55,10 @@ uint32_t rtos_event_wait(uint32_t mask, uint32_t timeout_ticks)
     cur->wait_arg    = mask;
     RTOS_TRACE_TASK_BLOCK(cur, 0, timeout_ticks);
     rtos_port_pend_switch();
-    /* Sync to take PendSV before reading the result. A set or timeout writes
-     * it while this task is switched out. */
+    /*
+     * Sync to take PendSV before reading the result. A set or timeout writes
+     * it while this task is switched out.
+     */
     rtos_crit_exit_sync(key);
     matched = cur->wait_result ? cur->wait_arg : 0U;
     RTOS_TRACE_LOCKED(RTOS_TRACE_EVENT_WAIT(mask, timeout_ticks, matched));

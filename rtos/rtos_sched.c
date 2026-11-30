@@ -22,14 +22,18 @@ static volatile uint32_t s_tick_count;
 /* Return most urgent prio set. */
 static uint8_t prio_lowest_set(uint16_t bits)
 {
-    /* bits is never 0: idle never blocks, so bit 15 is set whenever a caller
-     * runs. */
+    /*
+     * bits is never 0: idle never blocks, so bit 15 is set whenever a caller
+     * runs.
+     */
 #if defined(__ARM_FEATURE_CLZ)
     /* ARMv7-M and later: compiles to RBIT + CLZ. */
     return (uint8_t)__builtin_ctz(bits);
 #else
-    /* ARMv6-M has no CLZ. Bounded at 15 shifts. A De Bruijn multiply could
-     * replace this for constant time. */
+    /*
+     * ARMv6-M has no CLZ. Bounded at 15 shifts. A De Bruijn multiply could
+     * replace this for constant time.
+     */
     uint8_t prio = 0U;
 
     while ((bits & 1U) == 0U) {
@@ -43,10 +47,12 @@ static uint8_t prio_lowest_set(uint16_t bits)
 /* Report a bad saved SP or a smashed stack guard. */
 static void stack_check(const rtos_tcb_t *tcb)
 {
-    /* Initialization paints 0xA5A5A5A5 that is not supposed to change.
+    /*
+     * Initialization paints 0xA5A5A5A5 that is not supposed to change.
      * A smashed bottom word means overflow.
      * stack_low and sp are never 0: rtos_init rejects a null stack, and
-     * rtos_port_stack_init and PendSV always set sp inside it. */
+     * rtos_port_stack_init and PendSV always set sp inside it.
+     */
     if (tcb->sp < tcb->stack_low || tcb->stack_low[0] != RTOS_STACK_FILL) {
         rtos_stack_overflow_cb(tcb);
     }
@@ -80,8 +86,10 @@ static inline void ready_insert_head(rtos_tcb_t *tcb)
         tcb->next          = tcb;
         s_ready_tail[prio] = tcb;
     } else {
-        /* Tail's next is the current head. Provided tcb takes
-         * its place in the queue. */
+        /*
+         * Tail's next is the current head. Provided tcb takes
+         * its place in the queue.
+         */
         tcb->next  = tail->next;
         tail->next = tcb;
     }
@@ -98,8 +106,10 @@ void rtos_ready_push(rtos_tcb_t *tcb)
 /* Unlink and return the head of prio's FIFO, which must be non-empty. */
 static rtos_tcb_t *ready_pop(uint8_t prio)
 {
-    /* tail is never 0: prio comes from a set bitmap bit, and a bit is set
-     * only while its FIFO has a task. */
+    /*
+     * tail is never 0: prio comes from a set bitmap bit, and a bit is set
+     * only while its FIFO has a task.
+     */
     rtos_tcb_t *tail = s_ready_tail[prio];
     rtos_tcb_t *tcb  = tail->next;
 
@@ -116,8 +126,10 @@ static rtos_tcb_t *ready_pop(uint8_t prio)
 /* True if tcb is strictly more urgent than the current task. */
 static inline bool preempts_current(const rtos_tcb_t *tcb)
 {
-    /* g_rtos_current is never 0: callers wake a waiting or delayed task, and
-     * none exists before the first switch sets current. */
+    /*
+     * g_rtos_current is never 0: callers wake a waiting or delayed task, and
+     * none exists before the first switch sets current.
+     */
     return tcb->run_prio < g_rtos_current->run_prio;
 }
 
@@ -141,9 +153,11 @@ void rtos_make_ready(rtos_tcb_t *tcb)
 
 void rtos_preempt_if_ready_higher(void)
 {
-    /* g_rtos_current is never 0 and the bitmap never empty: the only caller,
+    /*
+     * g_rtos_current is never 0 and the bitmap never empty: the only caller,
      * rtos_mutex_unlock, runs in a user task after rtos_require_running_task,
-     * so idle is not current and sits in FIFO 15. */
+     * so idle is not current and sits in FIFO 15.
+     */
     if (prio_lowest_set(s_ready_bitmap) < g_rtos_current->run_prio) {
         rtos_port_pend_switch();
     }
@@ -177,8 +191,10 @@ rtos_tcb_t *rtos_wait_dequeue(rtos_tcb_t **head)
 /* Remove tcb from any position in its wait queue. */
 static void wait_unlink(rtos_tcb_t *tcb)
 {
-    /* WAITING task with a wait_head stays linked until give or timeout
-     * removes it. */
+    /*
+     * WAITING task with a wait_head stays linked until give or timeout
+     * removes it.
+     */
     rtos_tcb_t **link = tcb->wait_head;
 
     while (*link != tcb) {
@@ -202,9 +218,11 @@ rtos_tcb_t *rtos_sched_next(void)
             ready_insert_head(cur);
         }
     }
-    /* The bitmap is never empty: idle never blocks, so it is either cur
+    /*
+     * The bitmap is never empty: idle never blocks, so it is either cur
      * (requeued above) or already in FIFO 15. next is never 0: ready FIFOs
-     * are circular, so a non-empty one always has a head. */
+     * are circular, so a non-empty one always has a head.
+     */
     next = ready_pop(prio_lowest_set(s_ready_bitmap));
     stack_check(next);
     if (next != cur) {
@@ -249,8 +267,10 @@ void rtos_sched_tick(void)
             tcb->state != RTOS_STATE_WAITING) {
             continue;
         }
-        /* delay_ticks is never 0 here: delay(0) and try-once take do not
-         * block, and reaching 0 below makes the task READY. */
+        /*
+         * delay_ticks is never 0 here: delay(0) and try-once take do not
+         * block, and reaching 0 below makes the task READY.
+         */
         if (tcb->delay_ticks == RTOS_WAIT_FOREVER) {
             continue;
         }

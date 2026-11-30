@@ -45,7 +45,7 @@ added later.
 | `device/<part>/` | Everything specific to one MCU: registers, memory sizes, interrupt list, build flags |
 | `device/arch/<arch>/` | Code shared by all MCUs with the same CPU core: interrupt and CPU helpers ([consume.md](docs/consume.md#core-helpers)) and core startup |
 | `drivers/` | Thin, chip-specific drivers for the serial port, clocks, flash, CRC and watchdogs |
-| `bootloader/` | Checks the application image, starts it, and can optionally update it over a serial port |
+| `bootloader/` | Checks the firmware image, starts it, and can optionally update it over a serial port |
 
 ### Boot options
 

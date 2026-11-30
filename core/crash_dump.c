@@ -5,10 +5,14 @@
 #include "device.h"
 #include "system.h"
 
+/*
+ * The stack crash_dump_save() switches to. Not static as exc_entry.S loads
+ * its address.
+ */
 uint64_t crash_dump_stack[CRASH_STACK_SIZE / sizeof(uint64_t)];
 
 /*
- * Frame must lie in application SRAM, clear of the boot-data region and of
+ * Frame must lie in SRAM above the boot-data region and clear of
  * crash_dump_stack (the capture runs there, so it would overwrite the frame).
  */
 static inline bool crash_dump_frame_address_valid(uintptr_t frame_address)
@@ -45,15 +49,24 @@ static void crash_dump_store_frame(volatile crash_dump_t *dump,
     dump->frame_status = frame_status;
 }
 
-void crash_dump_finish(const uint32_t *frame,
-                       uint32_t exc_return,
-                       uint32_t fault_type,
-                       uint32_t aux)
+/*
+ * C half of crash_dump_save(), entered from exc_entry.S on crash_dump_stack
+ * with r4-r11, MSP and PSP already in the record. Validates and copies the
+ * stacked frame, reads the SCB fault state, commits the record, then reports
+ * over UART (optional) and halts. Arguments as for crash_dump_save().
+ * Not static as exc_entry.S branches to it.
+ */
+ATTR_NORETURN void crash_dump_finish(const uint32_t *frame,
+                                     uint32_t exc_return,
+                                     uint32_t fault_type,
+                                     uint32_t aux)
 {
     volatile crash_dump_t *dump = &BOOTDATA->crash;
 
-    /* crash_dump_save already cleared the magic and stored r4-r11, MSP and
-       PSP. Clear again so a direct call never commits a stale record. */
+    /*
+     * crash_dump_save already cleared the magic and stored r4-r11, MSP and
+     * PSP. Clear again so a direct call never commits a stale record.
+     */
     dump->magic = 0U;
 
     crash_dump_store_frame(dump, frame);

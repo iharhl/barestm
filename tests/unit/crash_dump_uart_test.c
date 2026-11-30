@@ -1,6 +1,4 @@
-/*
- * Host test for crash_dump_uart_report().
- */
+/* Host test for crash_dump_uart_report(). */
 #include "unity.h"
 
 #include <stddef.h>

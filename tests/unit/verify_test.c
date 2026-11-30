@@ -20,8 +20,10 @@
 /* Simulated 28 KB firmware flash region. */
 static uint8_t test_flash[FW_SIZE];
 
-/* Redirect the firmware-region macros from flash addresses to the RAM
-   buffer above. */
+/*
+ * Redirect the firmware-region macros from flash addresses to the RAM
+ * buffer above.
+ */
 #undef FW_BASE
 #undef FW_FOOTER_BASE
 #define FW_BASE        ((uintptr_t)test_flash)
@@ -29,12 +31,15 @@ static uint8_t test_flash[FW_SIZE];
 
 #include "crc_reference.h"
 
-/* Unit under test included here so the macros above take effect.
-   Resolved via -I${PROJECT_ROOT}/bootloader from tests/CMakeLists.txt. */
+/*
+ * Unit under test included here so the macros above take effect.
+ * Resolved via -I${PROJECT_ROOT}/bootloader from tests/CMakeLists.txt.
+ */
 #include "verify.c"
 
 #include "fw_image.h"
 
+/* Run fw_verify on the fake flash and return its status. */
 static fw_status_t verify_image(void)
 {
     fw_handoff_t handoff;
@@ -131,8 +136,10 @@ void test_crc_mismatch_rejected(void)
 void test_corrupted_payload_rejected(void)
 {
     fw_image_install_valid(test_flash, 256, FW_IMAGE_TEST_VERSION);
-    /* Flip a payload byte after the vector table so IVT still passes and
-       CRC is the check that fails. */
+    /*
+     * Flip a payload byte after the vector table so IVT still passes and
+     * CRC is the check that fails.
+     */
     test_flash[STM32_VECTOR_TABLE_SIZE] ^= 0xFF;
     TEST_ASSERT_EQUAL_INT(FW_ERR_CRC, verify_image());
 }

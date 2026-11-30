@@ -1,9 +1,12 @@
 #ifndef RTOS_H
 #define RTOS_H
 
-/*
- * Public API of barestm::rtos_preempt. Include this, or the module headers
- * below one by one. Everything else in rtos/ is private to the kernel.
+/**
+ * @file
+ * @brief Public API of barestm::rtos_preempt.
+ *
+ * Include this, or the module headers below one by one. Everything else in
+ * rtos/ is private to the kernel.
  */
 
 #include "rtos_crit.h"

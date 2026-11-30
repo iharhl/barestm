@@ -1,8 +1,10 @@
 #ifndef DEVICE_H
 #define DEVICE_H
 
-/*
- * STM32C011xx device pack: register map, layout, and vector-table size.
+/**
+ * @file
+ * @brief STM32C011xx device pack: register map, layout, and vector-table size.
+ *
  * Core and drivers include this header instead of naming a part.
  */
 

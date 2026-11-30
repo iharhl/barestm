@@ -20,10 +20,13 @@ static size_t pending_len;
 static size_t stream_pos;
 static size_t stream_len;
 
+/* Allocate *buf (FW_SIZE bytes) on first use and return it. */
 static uint8_t *ensure_buf(uint8_t **buf)
 {
-    /* Allocate on heap, not BSS as two FW_SIZE arrays trigger
-     * large-BSS warning. */
+    /*
+     * Allocate on heap, not BSS as two FW_SIZE arrays trigger
+     * large-BSS warning.
+     */
     if (*buf == 0) {
         *buf = malloc(FW_SIZE);
         TEST_ASSERT_NOT_NULL(*buf);
@@ -31,6 +34,7 @@ static uint8_t *ensure_buf(uint8_t **buf)
     return *buf;
 }
 
+/* TX hook: on ACK, record the erase count and release the queued image. */
 static void iap_on_tx_byte(uint8_t byte)
 {
     if (byte != IAP_ACK) {
@@ -47,11 +51,13 @@ static void iap_on_tx_byte(uint8_t byte)
     }
 }
 
+/* RX-empty hook: advance the fake SysTick by one tick. */
 static void iap_on_rx_empty(void)
 {
     iap_host.stk_csr |= STK_CSR_COUNTFLAG;
 }
 
+/* RX source: next byte of the host stream, or drain noise until the ACK. */
 static usart_rx_status_t iap_rx_more(uint8_t *byte)
 {
     if (stream_pos >= stream_len) {

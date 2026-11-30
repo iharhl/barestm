@@ -1,6 +1,6 @@
 # Examples
 
-Minimal apps that act as standalone consumer (aka external) firmware projects.
+Minimal standalone applications built on barestm.
 See the [consumption guide](../docs/consume.md) for requirements,
 package setup, and options.
 

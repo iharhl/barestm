@@ -61,7 +61,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             return
 
     if "example_build_dir" in metafunc.fixturenames:
-        # General image and feature checks run for every application target.
+        # General image and feature checks run for every example target.
         cases = [
             (root / name, name, target)
             for root in roots

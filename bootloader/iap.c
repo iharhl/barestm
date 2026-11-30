@@ -30,12 +30,17 @@ static void iap_systick_start(void)
     STK_CSR = STK_CSR_ENABLE | STK_CSR_CLKSOURCE;
 }
 
+/* Stop SysTick and clear its counter. */
 static void iap_systick_stop(void)
 {
     STK_CSR = 0U;
     STK_CVR = 0U;
 }
 
+/*
+ * Feed one byte to the enter-magic matcher. *matched counts the bytes matched
+ * so far. Returns true once all FW_MAGIC_SIZE bytes matched.
+ */
 static bool iap_match_magic(uint32_t *matched, uint8_t byte)
 {
     const uint8_t magic[FW_MAGIC_SIZE] = { (uint8_t)FW_MAGIC,
@@ -86,6 +91,10 @@ bool iap_listen(uint32_t timeout_ms)
     }
 }
 
+/*
+ * Wait up to timeout_ms for one byte. Needs SysTick running. Returns false on
+ * timeout.
+ */
 static bool iap_read_byte(uint8_t *out, uint32_t timeout_ms)
 {
     uint32_t elapsed = 0U;
@@ -106,6 +115,9 @@ static bool iap_read_byte(uint8_t *out, uint32_t timeout_ms)
     }
 }
 
+/*
+ * Read one FLASH_PROGRAM_SIZE granule from the host. Returns false on timeout.
+ */
 static bool iap_read_granule(uint8_t buf[FLASH_PROGRAM_SIZE])
 {
     for (uint8_t i = 0U; i < FLASH_PROGRAM_SIZE; i++) {
@@ -116,6 +128,7 @@ static bool iap_read_granule(uint8_t buf[FLASH_PROGRAM_SIZE])
     return true;
 }
 
+/* Send NAK and the status byte to the host and flush. */
 static void iap_nak(fw_status_t status)
 {
     (void)usart_write_byte(IAP_NAK, 0U);
@@ -123,6 +136,10 @@ static void iap_nak(fw_status_t status)
     (void)usart_flush(0U);
 }
 
+/*
+ * End a transfer with status: relock flash and re-enable IRQs if flash_held,
+ * NAK the host, stop SysTick. Returns status.
+ */
 static fw_status_t iap_fail(fw_status_t status, bool flash_held)
 {
     if (flash_held) {
@@ -162,6 +179,10 @@ static void iap_drain_rx(void)
     }
 }
 
+/*
+ * Parse the leading decimal digits of version into *major. Returns false if
+ * there are none.
+ */
 static bool iap_parse_major(const char version[FW_VERSION_SIZE],
                             unsigned *major)
 {
@@ -198,6 +219,7 @@ static bool iap_major_accepted(unsigned want)
     return want >= have;
 }
 
+/* Erase every firmware-slot page. Returns false on the first failed erase. */
 static bool iap_erase_fw(void)
 {
     for (uint32_t page = FW_START_PAGE; page < FLASH_PAGE_COUNT; page++) {
@@ -208,6 +230,7 @@ static bool iap_erase_fw(void)
     return true;
 }
 
+/* Program one granule at addr, refusing addresses outside the firmware slot. */
 static bool iap_program_granule(uintptr_t addr, const uint8_t *buf)
 {
     if ((addr < (uintptr_t)FW_BASE) ||

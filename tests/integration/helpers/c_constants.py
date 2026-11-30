@@ -20,7 +20,7 @@ HELPER_INCLUDES = [
 @functools.cache
 def c_constants() -> dict[str, int]:
     """
-    Layout, image-check and IAP constants from the firmware headers.
+    Layout, image-check and IAP constants from the C headers.
     Compiled with host gcc and run once per session.
     """
     out_dir = REPO_ROOT / "build" / "integration"
