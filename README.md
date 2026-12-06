@@ -26,11 +26,13 @@ Currently supports **STM32C011F6** (Cortex-M0+, 32 KB flash, 6 KB SRAM).
 | [Consuming the package](docs/consume.md) | Toolchains, dependency setup, targets, and configuration options |
 | [Boot and crash handling](docs/boot.md) | Boot sequence, boot data, and crash capture |
 | [Footprint and performance](docs/footprint-and-performance.md) | Flash, SRAM, and RTOS timing of every image and build option |
-| [Allocator](docs/malloc.md) / [RTOS](docs/rtos.md) ([design](docs/rtos-design.md)) | APIs and design |
+| [Allocator](docs/malloc.md) | APIs and design for heap allocator |
+| [RTOS](docs/rtos.md)| APIs and user guide for custom lightweight preemptive RTOS |
+| [RTOS design](docs/rtos-design.md) | Explanation of design (choices) for custom lightweight preemptive RTOS |
 | [UART IAP](docs/iap.md) | Update protocol, version policy, and recovery |
 | [Host tools](tools/README.md) | Packaging, updater commands, and test contracts |
 | [VS Code tooling](docs/vscode.md) | Repository presets, tasks, flashing, and debugging |
-| [Porting](docs/porting.md) | Adding a device pack |
+| [Porting](docs/porting.md) | Considerations for adding a device pack |
 
 ## Architecture
 
@@ -81,32 +83,7 @@ data. An image at `0x08000000` boots like direct reset
 
 Example memory layout for STM32C011F6 in bootloader handoff mode.
 
-```
-                    Flash (32 KB)
-  0x08000000  +-------------------------+
-              | Bootloader (4 KB)       |
-  0x08000FFF  |                         |
-  0x08001000  +-------------------------+
-              | Firmware                |
-              | (up to 28 KB - 64 B)    |
-              |                         |
-  0x08007FBF  |                         |
-  0x08007FC0  +-------------------------+
-              | Footer (64 B)           |
-  0x08007FFF  +-------------------------+
-
-
-                    SRAM (6 KB)
-  0x20000000  +-----------------------+
-              | Boot data (128 B)     |
-  0x20000080  +-----------------------+
-              | .data, .bss, .noinit  |
-              +-----------------------+
-              | Heap (if malloc)      |
-              +-----------------------+
-              | Stack                 |
-  0x20001800  +-----------------------+
-```
+![Flash: bootloader, firmware and footer; SRAM: boot data, .data/.bss/.noinit, heap and stack](docs/images/memory-layout.svg)
 
 Every MEMORY map that defines RAM starts at `0x20000080` so `.data`/`.bss`
 never touch the [boot data](docs/boot.md#boot-data). The bootloader and firmware

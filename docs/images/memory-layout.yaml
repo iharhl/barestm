@@ -1,0 +1,38 @@
+# STM32C011F6 flash and SRAM in bootloader handoff mode (handoff.ld).
+# .data/.bss/.noinit and heap edges move with the application, so they carry no address.
+# Render: memmap render docs/images/memory-layout.yaml -o docs/images/memory-layout.svg --strict
+version: 1
+figure: { title: "STM32C011F6 (bootloader handoff)" }
+
+memory:
+  regions:
+    - id: flash
+      name: Flash
+      start: 0x08000000
+      size: 32K
+      children:
+        - { id: boot,   name: "Bootloader\n4 KB", size: 4K }
+        - { id: fw,     name: "Firmware\nup to 28 KB - 64 B", size: auto }
+        - { id: footer, name: "Footer\n64 B", size: 64 }
+    - id: sram
+      name: SRAM
+      start: 0x20000000
+      size: 6K
+      children:
+        - { id: bootdata, name: "Boot data\n128 B",     size: 128 }
+        - { id: sections, name: ".data, .bss, .noinit", size: 1K }
+        - { id: heap,     name: "Heap (if malloc)",      size: auto, color: "#d9d9d9" }
+        - { id: stack,    name: Stack,                   size: 512 }
+
+view:
+  defaults:
+    scale: { mode: equal, min_height: 36 }
+  columns:
+    - { id: flash_col, root: flash, title: "Flash (32 KB)", width: 150 }
+    - { id: sram_col,  root: sram,  title: "SRAM (6 KB)",   width: 150 }
+  overrides:
+    - { region: sections, hide_address: end }
+    - { region: heap,     hide_address: both }
+    - { region: stack,    hide_address: start }
+
+style: { palette: datasheet }
