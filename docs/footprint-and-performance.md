@@ -61,9 +61,10 @@ SRAM and the budget percentages are for the Release build.
 | [`log_rtt_fw`](../examples/log_rtt/) | direct | 2672 B | 1764 B | 1464 B | 600 B | 4.5% flash, 9.8% SRAM |
 | [`crc_fw`](../examples/crc/) | direct | 1604 B | 1096 B | 932 B | 264 B | 2.8% flash, 4.3% SRAM |
 
-SRAM leaves out the MSP reserve `[_eheap, _estack)`, `STACK_MARGIN` bytes
-(256 B by default). The `rtos_preempt_fw` figure does include its task and
-idle stacks (2 × 384 B + 128 B), so its total with the reserve is 1700 B.
+SRAM numbers here do not show the main stack allocation (MSP reserve)
+`[_eheap, _estack)`, `STACK_SIZE` bytes (256 B by default). The
+`rtos_preempt_fw` figure does include its task and idle stacks
+(2 * 384 B + 128 B), so its total with the main stack is 1700 B.
 
 ### RTOS kernel
 

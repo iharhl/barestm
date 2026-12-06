@@ -16,53 +16,36 @@ allocation symbols.
 
 ## Memory location
 
-RAM layout (simplified):
+Example SRAM layour for STM32C011 is shown below. There, you see the
+heap spans `[_sheap, _eheap)`.
+The [`sections.ld`](../core/linker/sections.ld) places `_sheap` after
+`.noinit` and sets `_eheap = _estack - _stack_size` (`STACK_SIZE`
+defaults to **256 bytes**).
 
-```
-0x20000000                                                     
-  v                                                              
-  [ boot data ][ .data ][ .bss ][ .noinit ][ heap ... ][ stack ]
-                                            ^ –––––>     <––––– ^
-                                         _sheap              _estack
-```
+![SRAM layout: heap between _sheap and _eheap, stack below _estack](images/malloc-ram.svg)
 
-- `_estack` is the top of RAM (initial MSP).
-- The heap is `[_sheap, _eheap)`. [`sections.ld`](../core/linker/sections.ld)
-  places `_sheap` after `.noinit` and sets `_eheap = _estack - _stack_margin`
-  (`STACK_MARGIN` defaults to **256 bytes**).
-- At link time, `sections.ld` asserts `_sheap <= _eheap`, rejecting static RAM
-  usage that leaves less than the reserved stack margin. This does not check
-  actual stack usage or guarantee any usable heap space.
-- There is **no** hardware stack/heap collision check at runtime. If the
-  stack outgrows the reserved margin, it can corrupt the heap undetected.
+At link time, `sections.ld` asserts `_sheap <= _eheap`, rejecting static RAM usage that leaves less than `STACK_SIZE` for the stack.
+This does not check actual stack usage or guarantee any usable
+heap space.
 
-Init (`heap_init`) runs on the first `malloc` (including via `calloc` or
-`realloc(NULL, ...)`) and carves **one** free block covering that whole range.
-`free` / `realloc` of a live pointer require an already-initialized heap;
-calling them beforehand is a silent no-op.
-
+There is **no** hardware stack/heap collision check at runtime for M0+.
+If the stack outgrows `STACK_SIZE`, it can corrupt the heap undetected.
 
 ## Block format
 
 Every chunk of heap memory is a block with a 4-byte header followed by a
 payload. The size field **includes** the header.
 
-```
- block start                                  block end
-  v                                            v
-  [ hdr: 4B ][ payload: size - 4B ............ ]
-             ^
-             user pointer when used
-```
+![Used block: 4-byte header and payload; the header packs magic, size / 2 and the used bit](images/malloc-block.svg)
+
+A free block has the same header with `U = 0`. The first payload word holds
+its free-list link: a `uint32_t` byte offset from heap start to the next free
+block, or `MALLOC_LINK_NONE` (`0xFFFFFFFF`) at the end. So the minimum block
+size is **8 bytes**.
+
+![Free block: header with U = 0, next offset in the first payload word, rest unused](images/malloc-free-block.svg)
 
 ### Header bit packing
-
-```
- 31                   16 15              1 0
- +----------------------+----------------+-+
- | Magic                | Size / 2       |U|
- +----------------------+----------------+-+
-```
 
 | Field | Bits | Meaning |
 |-------|------|---------|
@@ -70,51 +53,32 @@ payload. The size field **includes** the header.
 | Size | 15:1 | Total block size divided by 2 (sizes are 4-byte aligned, so no bits are lost) |
 | Used | 0 | `1` = allocated, `0` = free |
 
-Minimum block size is **8 bytes**: 4-byte header + 4-byte freelist offset
-slot (`uint32_t` byte offset from heap start, or `0xFFFFFFFF` for end).
 
+## Physical layout and free list
 
-## Free list vs physical layout
+The heap has two views of the same blocks:
 
-Two different views of the same memory:
+![Blocks back to back in address order; free_list links the free ones, skipping used blocks](images/malloc-heap-layout.svg)
 
-### 1. Physical order (address order in RAM)
-
-Blocks sit back-to-back: the next block starts `size` bytes after this one,
-whether neighbours are free or used. Coalescing uses this view.
-
-```
-  [ used A ][ free A ][ used B ][ free B ][ used C ]
-```
-
-### 2. Free list (singly linked, address-sorted)
-
-Only **free** blocks appear on the free list. The link is a `uint32_t` offset
-from heap start in the first 4 bytes of the free block’s **payload**:
-
-```
-  free block:
-  [ hdr (free) ][ next offset | ........ unused ........ ]
-
-  free list -> [free A] -> [free B] -> [free C] -> MALLOC_LINK_NONE
-```
-
-Used blocks do **not** carry a next pointer; their payload is entirely owned
-by the caller.
+- **Physical order** (the row): blocks sit back to back, so the next block
+  starts `size` bytes after this one, used or free. Coalescing uses this view.
+- **Free list** (the arcs): a singly linked list of only the free blocks,
+  sorted by address and starting at `free_list`. Used blocks carry no link.
 
 
 ## Coalescing
 
-On `free`, merge with physically adjacent free neighbours so the heap does
-not shatter into tiny free fragments. Because the free list is address-sorted,
-one walk finds the free blocks just before (`prev`) and after (`next`) `b`;
-a free physical neighbour is always one of them.
+On `free`, the block is merged with physically adjacent free neighbours
+so the heap does not shatter into tiny free fragments. Because the free
+list is address-sorted, one walk finds the free blocks just before
+(`prev`) and after (`next`) `b` (a free physical neighbour is always
+one of them).
 
 ### Forward
 
 ```
   before:  [## free b ##][## free next ##]
-  after:   [####### free b (b+next) #######]
+  after:   [##### free b (b+next) #####]
 ```
 
 If `next` starts where `b` ends, `b` takes over `next`'s list slot and
@@ -124,7 +88,7 @@ its header gets the combined size.
 
 ```
   before:  [## free prev ##][## free b ##]
-  after:   [###### free prev (prev+b) ######]
+  after:   [##### free prev (prev+b) #####]
 ```
 
 If `prev` ends where `b` starts, `prev` absorbs `b` and stays in place.
@@ -132,8 +96,6 @@ Otherwise `b` is linked between `prev` and `next`.
 
 
 ## Public APIs
-
-### `malloc`
 
 ```c
 void *malloc(size_t size);
@@ -147,8 +109,6 @@ void *malloc(size_t size);
   otherwise uses the whole block. Detected bad header magic calls `system_panic()`.
   Saves and restores the caller's interrupt state around heap operations.
 
-### `free`
-
 ```c
 void free(void *ptr);
 ```
@@ -160,8 +120,6 @@ void free(void *ptr);
   `NULL` is a no-op; an uninitialized heap or a pointer outside the heap is
   ignored. Detected header corruption or double-free calls `system_panic()`.
   Saves and restores the caller's interrupt state around heap operations.
-
-### `realloc`
 
 ```c
 void *realloc(void *ptr, size_t size);
@@ -180,8 +138,6 @@ void *realloc(void *ptr, size_t size);
   bytes are uninitialized. Detected header corruption or an already-freed
   block calls `system_panic()`. Restores the caller's interrupt state before
   allocating and copying on the growth path.
-
-### `calloc`
 
 ```c
 void *calloc(size_t num, size_t size);

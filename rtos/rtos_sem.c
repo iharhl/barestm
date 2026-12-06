@@ -2,7 +2,6 @@
 
 #include "rtos_crit.h"
 #include "rtos_internal.h"
-#include "rtos_port.h"
 #include "system.h"
 
 void rtos_sem_init(rtos_sem_t *sem, uint32_t initial)
@@ -24,8 +23,7 @@ static void sem_wake_or_count(rtos_sem_t *sem)
         }
         return;
     }
-    waiter->wait_result = true;
-    rtos_make_ready(waiter);
+    rtos_wait_complete(waiter);
 }
 
 bool rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
@@ -47,18 +45,8 @@ bool rtos_sem_take(rtos_sem_t *sem, uint32_t timeout_ticks)
         rtos_crit_exit(key);
         return false;
     }
-    rtos_require_can_block(key);
-    g_rtos_current->state       = RTOS_STATE_WAITING;
-    g_rtos_current->delay_ticks = timeout_ticks;
-    rtos_wait_enqueue(&sem->wait_head, g_rtos_current);
-    RTOS_TRACE_TASK_BLOCK(g_rtos_current, &sem->wait_head, timeout_ticks);
-    rtos_port_pend_switch();
-    /*
-     * Sync to take PendSV before reading wait_result. A give or timeout sets
-     * it while this task is switched out.
-     */
-    rtos_crit_exit_sync(key);
-    const bool taken = g_rtos_current->wait_result;
+    const bool taken =
+        rtos_block_current_tcb(&sem->wait_head, 0U, timeout_ticks, key);
     RTOS_TRACE_LOCKED(RTOS_TRACE_SEM_TAKE(sem, timeout_ticks, taken));
     return taken;
 }

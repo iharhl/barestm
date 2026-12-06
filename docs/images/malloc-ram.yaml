@@ -1,0 +1,32 @@
+# SRAM as core/linker/sections.ld lays it out, with the linker symbols on their edges.
+# .data, .bss and .noinit sizes are illustrative; their edges move with the application.
+# Render: memmap render docs/images/malloc-ram.yaml -o docs/images/malloc-ram.svg --strict
+version: 1
+figure: { title: "SRAM layout" }
+
+memory:
+  regions:
+    - id: sram
+      name: SRAM
+      start: 0x20000000
+      size: 6K
+      children:
+        - { id: bootdata, name: "Boot data\n128 B", size: 128, color: "#cfd8e3" }
+        - { id: data,   name: .data,   size: 256, color: "#f2cc8f" }
+        - { id: bss,    name: .bss,    size: 768, color: "#f2cc8f" }
+        - { id: noinit, name: .noinit, size: 128, color: "#f2cc8f" }
+        - { id: heap,   name: "Heap ↑", size: auto, color: "#81b29a" }
+        - { id: stack,  name: "Stack ↓", size: 256, color: "#e07a5f" }
+
+view:
+  defaults:
+    scale: { mode: equal, min_height: 30 }
+  columns:
+    - { id: sram, root: sram, width: 140 }
+  overrides:
+    - { region: heap, marks: { start: _sheap, end: _eheap } }
+    - { region: stack, marks: { end: _estack }, hide_address: start }
+    - { region: bss, hide_address: both }
+    - { region: noinit, hide_address: both }
+
+style: { palette: color }

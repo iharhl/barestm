@@ -251,7 +251,7 @@ in your preset. Set package cache options before FetchContent / `add_subdirector
 | `CONSOLE_BAUD_RATE` | 115200 | USART1 console baud rate (crash dump, `log_usart`, IAP); BRR is precomputed from `SYSTEM_CORE_CLOCK_HZ` |
 | `SYSTEM_CORE_CLOCK_HZ` | 12000000 | Reset HSISYS. Single source for USART BRR, IAP SysTick, and firmware SysTick |
 | `CRASH_DUMP_UART_POLL_LIMIT` | 100000 | Per-wait UART poll budget for crash-dump output |
-| `STACK_MARGIN` | 256 | MSP reserve `[_eheap, _estack)`, a positive multiple of 8; the heap ends there ([malloc.md](malloc.md)) |
+| `STACK_SIZE` | 256 | Main stack (MSP) reserve `[_eheap, _estack)` |
 | `RTOS_TICK_HZ` | 1000 | Kernel SysTick rate; reload must fit in 24 bits |
 | `RTOS_WDG_ENABLED` | OFF | Optional per-task software watchdog |
 | `RTOS_TRACE_ENABLED` | OFF | Kernel [trace hooks](rtos.md#tracing) from the application's `rtos_trace_config.h` |
