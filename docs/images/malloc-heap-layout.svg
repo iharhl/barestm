@@ -1,0 +1,100 @@
+<svg id="malloc-heap" xmlns="http://www.w3.org/2000/svg" viewBox="0 14 760 186" width="760" height="186">
+<style>
+#malloc-heap text { font-family: Arial, Helvetica, sans-serif; font-size: 12.5px; fill: #000000; }
+#malloc-heap .s { font-size: 10.5px; } #malloc-heap .m { fill: #555555; }
+#malloc-heap .b { font-weight: normal; } #malloc-heap .mono { font-family: Menlo, Consolas, 'Courier New', monospace; }
+#malloc-heap .acc { fill: #000000; } #malloc-heap .hd { fill: #000000; }
+#malloc-heap .fr { fill: #000000; }
+#malloc-heap .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+#malloc-heap .ttl { font-size: 13px; font-weight: bold; fill: #000000; letter-spacing: 0px; }
+</style>
+<rect y="14" width="760" height="186" fill="#ffffff"/>
+<defs>
+<marker id="malloc-heap-ar-000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000000"/></marker>
+<pattern id="malloc-heap-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="5" height="5" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="5" stroke="#8c8c8c" stroke-width="1"/></pattern>
+</defs>
+<g>
+<clipPath id="malloc-heap-c1"><rect x="40" y="90" width="120" height="48" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c1)">
+<rect x="40" y="90" width="14" height="48" fill="#d9d9d9"/>
+<rect x="54" y="90" width="106" height="48" fill="#ffffff"/>
+</g>
+<path d="M54,90 V138" stroke="#000000" stroke-width="1"/>
+<rect x="40" y="90" width="120" height="48" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<clipPath id="malloc-heap-c2"><rect x="160" y="90" width="90" height="48" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c2)">
+<rect x="160" y="90" width="14" height="48" fill="#d9d9d9"/>
+<rect x="174" y="90" width="14" height="48" fill="#ffffff"/>
+<rect x="188" y="90" width="62" height="48" fill="url(#malloc-heap-hatch)"/>
+</g>
+<path d="M174,90 V138" stroke="#000000" stroke-width="1"/>
+<path d="M188,90 V138" stroke="#000000" stroke-width="1"/>
+<rect x="160" y="90" width="90" height="48" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<clipPath id="malloc-heap-c3"><rect x="250" y="90" width="140" height="48" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c3)">
+<rect x="250" y="90" width="14" height="48" fill="#d9d9d9"/>
+<rect x="264" y="90" width="126" height="48" fill="#ffffff"/>
+</g>
+<path d="M264,90 V138" stroke="#000000" stroke-width="1"/>
+<rect x="250" y="90" width="140" height="48" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<clipPath id="malloc-heap-c4"><rect x="390" y="90" width="110" height="48" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c4)">
+<rect x="390" y="90" width="14" height="48" fill="#d9d9d9"/>
+<rect x="404" y="90" width="14" height="48" fill="#ffffff"/>
+<rect x="418" y="90" width="82" height="48" fill="url(#malloc-heap-hatch)"/>
+</g>
+<path d="M404,90 V138" stroke="#000000" stroke-width="1"/>
+<path d="M418,90 V138" stroke="#000000" stroke-width="1"/>
+<rect x="390" y="90" width="110" height="48" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<clipPath id="malloc-heap-c5"><rect x="500" y="90" width="100" height="48" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c5)">
+<rect x="500" y="90" width="14" height="48" fill="#d9d9d9"/>
+<rect x="514" y="90" width="86" height="48" fill="#ffffff"/>
+</g>
+<path d="M514,90 V138" stroke="#000000" stroke-width="1"/>
+<rect x="500" y="90" width="100" height="48" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<clipPath id="malloc-heap-c6"><rect x="600" y="90" width="120" height="48" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c6)">
+<rect x="600" y="90" width="14" height="48" fill="#d9d9d9"/>
+<rect x="614" y="90" width="14" height="48" fill="#ffffff"/>
+<rect x="628" y="90" width="92" height="48" fill="url(#malloc-heap-hatch)"/>
+</g>
+<path d="M614,90 V138" stroke="#000000" stroke-width="1"/>
+<path d="M628,90 V138" stroke="#000000" stroke-width="1"/>
+<rect x="600" y="90" width="120" height="48" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<path d="M108,48 H155.0 Q167.0,48 167.0,86" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" marker-end="url(#malloc-heap-ar-000000)"/>
+<path d="M181.0,90 C181.0,44 397.0,44 397.0,86" fill="none" stroke="#000000" stroke-width="1.1" stroke-linecap="round" marker-end="url(#malloc-heap-ar-000000)"/>
+<path d="M411.0,90 C411.0,44 607.0,44 607.0,86" fill="none" stroke="#000000" stroke-width="1.1" stroke-linecap="round" marker-end="url(#malloc-heap-ar-000000)"/>
+<path d="M621.0,90 V46" fill="none" stroke="#000000" stroke-width="1.1" stroke-linecap="round"/>
+<path d="M40,158 H716" fill="none" stroke="#000000" stroke-width="1.1" stroke-linecap="round" marker-end="url(#malloc-heap-ar-000000)"/>
+<clipPath id="malloc-heap-c7"><rect x="40" y="177" width="20" height="14" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c7)">
+<rect x="40" y="177" width="20" height="14" fill="#d9d9d9"/>
+</g>
+<rect x="40" y="177" width="20" height="14" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<clipPath id="malloc-heap-c8"><rect x="124" y="177" width="20" height="14" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c8)">
+<rect x="124" y="177" width="20" height="14" fill="#ffffff"/>
+</g>
+<rect x="124" y="177" width="20" height="14" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<clipPath id="malloc-heap-c9"><rect x="238" y="177" width="20" height="14" rx="0"/></clipPath>
+<g clip-path="url(#malloc-heap-c9)">
+<rect x="238" y="177" width="20" height="14" fill="url(#malloc-heap-hatch)"/>
+</g>
+<rect x="238" y="177" width="20" height="14" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+</g>
+<text x="107.0" y="118.5" text-anchor="middle" class="b">used A</text>
+<text x="219.0" y="118.5" text-anchor="middle" class="b fr halo">free A</text>
+<text x="327.0" y="118.5" text-anchor="middle" class="b">used B</text>
+<text x="459.0" y="118.5" text-anchor="middle" class="b fr halo">free B</text>
+<text x="557.0" y="118.5" text-anchor="middle" class="b">used C</text>
+<text x="674.0" y="118.5" text-anchor="middle" class="b fr halo">free C</text>
+<text x="40" y="52" text-anchor="start" class="s acc mono">free_list</text>
+<text x="289.0" y="50" text-anchor="middle" class="s m">next</text>
+<text x="509.0" y="50" text-anchor="middle" class="s m">next</text>
+<text x="621.0" y="40" text-anchor="middle" class="s m mono">next = MALLOC_LINK_NONE</text>
+<text x="380" y="162" text-anchor="middle" class="s m halo">address</text>
+<text x="66" y="188" text-anchor="start" class="s m">header</text>
+<text x="150" y="188" text-anchor="start" class="s m">next offset</text>
+<text x="264" y="188" text-anchor="start" class="s m">unused (free block)</text>
+</svg>

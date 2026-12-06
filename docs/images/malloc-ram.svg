@@ -1,0 +1,30 @@
+<svg height="290.4" viewBox="0 0 308.28 290.4" width="308.28" xmlns="http://www.w3.org/2000/svg">
+<rect fill="#ffffff" height="290.4" width="308.28" x="0" y="0"/>
+<rect fill="none" height="242.4" stroke="#000000" stroke-width="1" width="288.28" x="10" y="38"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="13.2" font-weight="bold" text-anchor="middle" x="154.14" y="23.2">SRAM layout</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="87.82" y="253.9">0x2000 0000</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="87.82" y="221.5">0x2000 0080</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="end" x="87.82" y="71.5">0x2000 1800</text>
+<line stroke="#000000" stroke-width="1" x1="235.82" x2="240.82" y1="128" y2="128"/>
+<rect fill="#ffffff" height="10" width="36.8" x="241.82" y="123"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="start" x="243.82" y="131.5">_sheap</text>
+<line stroke="#000000" stroke-width="1" x1="235.82" x2="240.82" y1="98" y2="98"/>
+<rect fill="#ffffff" height="10" width="37.36" x="241.82" y="93"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="start" x="243.82" y="101.5">_eheap</text>
+<line stroke="#000000" stroke-width="1" x1="235.82" x2="240.82" y1="68" y2="68"/>
+<rect fill="#ffffff" height="10" width="38.46" x="241.82" y="63"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="10" text-anchor="start" x="243.82" y="71.5">_estack</text>
+<rect fill="#cfd8e3" height="32.4" stroke="#000000" stroke-width="1" width="140" x="95.82" y="218"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="165.82" y="231.45">Boot data</text>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="165.82" y="244.65">128 B</text>
+<rect fill="#f2cc8f" height="30" stroke="#000000" stroke-width="1" width="140" x="95.82" y="188"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="165.82" y="206.85">.data</text>
+<rect fill="#f2cc8f" height="30" stroke="#000000" stroke-width="1" width="140" x="95.82" y="158"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="165.82" y="176.85">.bss</text>
+<rect fill="#f2cc8f" height="30" stroke="#000000" stroke-width="1" width="140" x="95.82" y="128"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="165.82" y="146.85">.noinit</text>
+<rect fill="#81b29a" height="30" stroke="#000000" stroke-width="1" width="140" x="95.82" y="98"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="165.82" y="116.85">Heap ↑</text>
+<rect fill="#e07a5f" height="30" stroke="#000000" stroke-width="1" width="140" x="95.82" y="68"/>
+<text fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle" x="165.82" y="86.85">Stack ↓</text>
+</svg>

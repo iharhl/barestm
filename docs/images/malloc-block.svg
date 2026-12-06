@@ -1,0 +1,54 @@
+<svg id="malloc-used" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 236" width="760" height="236">
+<style>
+#malloc-used text { font-family: Arial, Helvetica, sans-serif; font-size: 12.5px; fill: #000000; }
+#malloc-used .s { font-size: 10.5px; } #malloc-used .m { fill: #555555; }
+#malloc-used .b { font-weight: normal; } #malloc-used .mono { font-family: Menlo, Consolas, 'Courier New', monospace; }
+#malloc-used .acc { fill: #000000; } #malloc-used .hd { fill: #000000; }
+#malloc-used .fr { fill: #000000; }
+#malloc-used .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+#malloc-used .ttl { font-size: 13px; font-weight: bold; fill: #000000; letter-spacing: 0px; }
+</style>
+<rect y="0" width="760" height="236" fill="#ffffff"/>
+<defs>
+<marker id="malloc-used-ar-000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000000"/></marker>
+<pattern id="malloc-used-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="5" height="5" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="5" stroke="#8c8c8c" stroke-width="1"/></pattern>
+</defs>
+<g>
+<path d="M160,34 V53" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" marker-end="url(#malloc-used-ar-000000)"/>
+<clipPath id="malloc-used-c1"><rect x="40" y="56" width="680" height="48" rx="0"/></clipPath>
+<g clip-path="url(#malloc-used-c1)">
+<rect x="40" y="56" width="120" height="48" fill="#d9d9d9"/>
+<rect x="160" y="56" width="560" height="48" fill="#ffffff"/>
+</g>
+<path d="M160,56 V104" stroke="#000000" stroke-width="1"/>
+<rect x="40" y="56" width="680" height="48" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<path d="M40,104 V152 M160,104 L720,152" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="5 4"/>
+<clipPath id="malloc-used-c2"><rect x="40" y="152" width="680.0" height="48" rx="0"/></clipPath>
+<g clip-path="url(#malloc-used-c2)">
+<rect x="40" y="152" width="340.0" height="48" fill="#ffffff"/>
+<rect x="380.0" y="152" width="318.75" height="48" fill="#ffffff"/>
+<rect x="698.75" y="152" width="21.25" height="48" fill="#ffffff"/>
+</g>
+<path d="M380.0,152 V200" stroke="#000000" stroke-width="1"/>
+<path d="M698.75,152 V200" stroke="#000000" stroke-width="1"/>
+<rect x="40" y="152" width="680.0" height="48" rx="0" fill="none" stroke="#000000" stroke-width="1"/>
+<path d="M61.25,196 V200 M82.50,196 V200 M103.75,196 V200 M125.00,196 V200 M146.25,196 V200 M167.50,196 V200 M188.75,196 V200 M210.00,196 V200 M231.25,196 V200 M252.50,196 V200 M273.75,196 V200 M295.00,196 V200 M316.25,196 V200 M337.50,196 V200 M358.75,196 V200 M401.25,196 V200 M422.50,196 V200 M443.75,196 V200 M465.00,196 V200 M486.25,196 V200 M507.50,196 V200 M528.75,196 V200 M550.00,196 V200 M571.25,196 V200 M592.50,196 V200 M613.75,196 V200 M635.00,196 V200 M656.25,196 V200 M677.50,196 V200" fill="none" stroke="#000000" stroke-width="0.8" stroke-linecap="round"/>
+</g>
+<text x="40" y="22" text-anchor="start" class="ttl">Used block</text>
+<text x="168" y="46" text-anchor="start" class="s acc">user pointer</text>
+<text x="440" y="77" text-anchor="middle" class="b">payload</text>
+<text x="440" y="94" text-anchor="middle" class="s m">size − 4 B</text>
+<text x="100" y="77" text-anchor="middle" class="b hd">header</text>
+<text x="100" y="94" text-anchor="middle" class="s hd">4 B</text>
+<text x="210" y="173" text-anchor="middle" class="b">Magic</text>
+<text x="210" y="190" text-anchor="middle" class="s m mono">0xCAFE</text>
+<text x="539.4" y="173" text-anchor="middle" class="b">Size / 2</text>
+<text x="539.4" y="190" text-anchor="middle" class="s m">block size, header included</text>
+<text x="709.4" y="173" text-anchor="middle" class="b">U</text>
+<text x="709.4" y="190" text-anchor="middle" class="s m mono">1</text>
+<text x="44" y="216" text-anchor="start" class="s m mono">31</text>
+<text x="376" y="216" text-anchor="end" class="s m mono">16</text>
+<text x="384" y="216" text-anchor="start" class="s m mono">15</text>
+<text x="694.75" y="216" text-anchor="end" class="s m mono">1</text>
+<text x="709.4" y="216" text-anchor="middle" class="s m mono">0</text>
+</svg>

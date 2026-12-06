@@ -13,14 +13,14 @@
 #   CRASH_DUMP_UART_ENABLED / CRASH_DUMP_UART_POLL_LIMIT
 # ------------------------------------------------------------------------------
 
-set(STACK_MARGIN 256 CACHE STRING
-    "Bytes reserved below _estack for MSP")
-if(NOT STACK_MARGIN MATCHES "^[1-9][0-9]*$")
-    message(FATAL_ERROR "STACK_MARGIN must be a positive multiple of 8")
+set(STACK_SIZE 256 CACHE STRING
+    "Main stack (MSP) size in bytes, below _estack")
+if(NOT STACK_SIZE MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR "STACK_SIZE must be a positive multiple of 8")
 endif()
-math(EXPR _stack_margin_alignment "${STACK_MARGIN} % 8")
-if(NOT _stack_margin_alignment EQUAL 0)
-    message(FATAL_ERROR "STACK_MARGIN must be a positive multiple of 8")
+math(EXPR _stack_size_alignment "${STACK_SIZE} % 8")
+if(NOT _stack_size_alignment EQUAL 0)
+    message(FATAL_ERROR "STACK_SIZE must be a positive multiple of 8")
 endif()
 
 # ------------------------------------------------------------------------------
@@ -109,7 +109,7 @@ target_link_options(barestm_firmware_handoff INTERFACE
     -T ${STM32_DEVICE_LINKER_DIR}/handoff.ld
     -L${BARESTM_CORE_LINKER_DIR}
     -L${STM32_DEVICE_LINKER_DIR}
-    -Wl,--defsym=_stack_margin=${STACK_MARGIN}
+    -Wl,--defsym=_stack_size=${STACK_SIZE}
     -Wl,--gc-sections
     -Wl,--print-memory-usage
     -nostdlib
@@ -125,7 +125,7 @@ target_link_options(barestm_firmware_direct INTERFACE
     -T ${STM32_DEVICE_LINKER_DIR}/direct.ld
     -L${BARESTM_CORE_LINKER_DIR}
     -L${STM32_DEVICE_LINKER_DIR}
-    -Wl,--defsym=_stack_margin=${STACK_MARGIN}
+    -Wl,--defsym=_stack_size=${STACK_SIZE}
     -Wl,--gc-sections
     -Wl,--print-memory-usage
     -nostdlib

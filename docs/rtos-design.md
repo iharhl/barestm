@@ -1,4 +1,4 @@
-# RTOS design notes (WIP)
+# RTOS design notes
 
 Why [`barestm::rtos_preempt`](rtos.md) looks the way it does, how its core
 data structures work, and which alternatives were rejected. Usage and
@@ -154,7 +154,7 @@ and the tick unlinks it from there.
 A give and a timeout leave the woken task in the same state, so the
 waker also records the wait result, and the take returns it.
 
-## Who switches
+## Context switching
 
 SysTick or an ISR decides that a more urgent task should run. The question
 is which code then saves one task's registers and restores the other's.
