@@ -42,43 +42,39 @@ static void mutex_drop(rtos_mutex_t *mutex, rtos_tcb_t *tcb)
 
 void rtos_mutex_lock(rtos_mutex_t *mutex)
 {
-    uint32_t key;
-
     if (mutex == 0) {
         system_panic();
     }
-    key = rtos_crit_enter();
+    uint32_t key = rtos_crit_enter();
     rtos_require_running_task();
     /*
-     * Check two halt conditions:
-     * 1) Prio of the task is lower than the ceiling - this task
-     *    is too urgent.
-     * 2) Double-lock or another condender took the mutex.
+     * Halt if:
+     * 1) The task is more urgent than the ceiling (its prio is below it).
+     * 2) Double-lock, or another contender holds the mutex.
      */
-    if (g_rtos_current->prio < mutex->ceiling || mutex->owner != 0) {
+    if (g_rtos_tcb_current->prio < mutex->ceiling || mutex->owner != 0) {
         system_panic();
     }
-    mutex_take(mutex, g_rtos_current);
+    mutex_take(mutex, g_rtos_tcb_current);
     RTOS_TRACE_MUTEX_LOCK(mutex);
     rtos_crit_exit(key);
 }
 
 void rtos_mutex_unlock(rtos_mutex_t *mutex)
 {
-    uint32_t key;
-
     if (mutex == 0) {
         system_panic();
     }
-    key = rtos_crit_enter();
+    uint32_t key = rtos_crit_enter();
     rtos_require_running_task();
     /* Verify the task that unlocks owns the mutex. */
-    if (mutex->owner != g_rtos_current || g_rtos_current->held != mutex) {
+    if (mutex->owner != g_rtos_tcb_current ||
+        g_rtos_tcb_current->held != mutex) {
         system_panic();
     }
-    mutex_drop(mutex, g_rtos_current);
+    mutex_drop(mutex, g_rtos_tcb_current);
     /* run_prio may have dropped; a ready task can now be more urgent. */
-    rtos_preempt_if_ready_higher();
+    rtos_preempt_if_more_urgent_ready();
     RTOS_TRACE_MUTEX_UNLOCK(mutex);
     rtos_crit_exit(key);
 }

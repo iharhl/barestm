@@ -28,9 +28,8 @@ static void stack_fill(void *stack, uint32_t stack_bytes)
 {
     uint32_t *p = (uint32_t *)stack;
     uint32_t n  = stack_bytes / 4U;
-    uint32_t i;
 
-    for (i = 0U; i < n; i++) {
+    for (uint32_t i = 0U; i < n; i++) {
         p[i] = RTOS_STACK_FILL;
     }
 }
@@ -95,7 +94,7 @@ static void task_init(rtos_tcb_t *tcb,
 
     stack_fill(stack, stack_bytes);
     rtos_port_stack_init(tcb, fn, arg, stack, stack_bytes);
-    rtos_ready_push(tcb);
+    rtos_ready_fifo_push_back(tcb);
 }
 
 void rtos_init(const rtos_task_config_t *tasks, size_t count)
@@ -124,7 +123,7 @@ void rtos_init(const rtos_task_config_t *tasks, size_t count)
 
 void rtos_start(void)
 {
-    if (!rtos_initialized() || g_rtos_current != 0 ||
+    if (!rtos_initialized() || g_rtos_tcb_current != 0 ||
         rtos_port_in_isr() != 0U) {
         system_panic();
     }
@@ -136,10 +135,18 @@ void rtos_start(void)
     task_init(&s_idle_tcb, idle_fn, 0, s_idle_stack, sizeof(s_idle_stack),
               RTOS_PRIO_LOWEST);
     /*
-     * g_rtos_current is 0 (checked above), so the first PendSV skips the
+     * g_rtos_tcb_current is 0 (checked above), so the first PendSV skips the
      * save and just pops the first task.
      */
     rtos_port_start();
+}
+
+/* Mark current tcb DELAYED for ticks. The caller should pend the switch. */
+static void delay_current_tcb(uint32_t ticks)
+{
+    g_rtos_tcb_current->state       = RTOS_STATE_DELAYED;
+    g_rtos_tcb_current->delay_ticks = ticks;
+    RTOS_TRACE_TASK_BLOCK(g_rtos_tcb_current, 0, ticks);
 }
 
 void rtos_delay(uint32_t ticks)
@@ -152,12 +159,10 @@ void rtos_delay(uint32_t ticks)
     rtos_require_can_block(key);
     if (ticks == 0U) {
         /* Yield: leave the CPU but stay ready, behind anyone already queued. */
-        g_rtos_current->state = RTOS_STATE_READY;
-        rtos_ready_push(g_rtos_current);
+        g_rtos_tcb_current->state = RTOS_STATE_READY;
+        rtos_ready_fifo_push_back(g_rtos_tcb_current);
     } else {
-        g_rtos_current->state       = RTOS_STATE_DELAYED;
-        g_rtos_current->delay_ticks = ticks;
-        RTOS_TRACE_TASK_BLOCK(g_rtos_current, 0, ticks);
+        delay_current_tcb(ticks);
     }
     rtos_port_pend_switch();
     /* Sync to take PendSV before returning to the caller. */
@@ -176,10 +181,7 @@ bool rtos_delay_until(uint32_t *last_wake, uint32_t period)
     bool should_delay = elapsed < period;
     *last_wake += period;
     if (should_delay) {
-        const uint32_t ticks        = period - elapsed;
-        g_rtos_current->state       = RTOS_STATE_DELAYED;
-        g_rtos_current->delay_ticks = ticks;
-        RTOS_TRACE_TASK_BLOCK(g_rtos_current, 0, ticks);
+        delay_current_tcb(period - elapsed);
         rtos_port_pend_switch();
     }
     rtos_crit_exit_sync(key);
@@ -224,7 +226,7 @@ bool rtos_task_info(size_t index, rtos_task_info_t *info)
     }
     info->tcb = tcb;
 
-    /* Enter cric to ensure the state is preserved while we are reading. */
+    /* Enter crit to ensure the state is preserved while we are reading. */
     uint32_t key      = rtos_crit_enter();
     info->state       = (rtos_task_state_t)tcb->state;
     info->prio        = tcb->prio;
@@ -239,12 +241,12 @@ bool rtos_task_info(size_t index, rtos_task_info_t *info)
 
 const rtos_tcb_t *rtos_task_self(void)
 {
-    return g_rtos_current;
+    return g_rtos_tcb_current;
 }
 
 uint32_t rtos_task_stack_unused(const rtos_tcb_t *tcb)
 {
-    if (tcb == 0 || tcb->state == RTOS_STATE_INACTIVE) {
+    if (!rtos_tcb_active(tcb)) {
         system_panic();
     }
     /* Scan the whole range from stack low (guard excluded) up to SP. */

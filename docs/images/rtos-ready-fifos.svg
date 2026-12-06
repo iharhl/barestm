@@ -32,7 +32,7 @@ text { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 13px; fill: 
           </g>
           <text x="680" y="92" text-anchor="end" class="t-acc t-s">bit 15 (idle) is always set</text>
 
-          <text x="40" y="100" class="t-muted t-b">s_ready_tail</text>
+          <text x="40" y="100" class="t-muted t-b">s_ready_fifo_tail</text>
           <rect x="40" y="108" width="640" height="30" class="box2"/>
           <g class="grid"><path d="M80,108v30M120,108v30M160,108v30M200,108v30M240,108v30M280,108v30M320,108v30M360,108v30M400,108v30M440,108v30M480,108v30M520,108v30M560,108v30M600,108v30M640,108v30"/></g>
           <g text-anchor="middle" class="t-muted t-s">

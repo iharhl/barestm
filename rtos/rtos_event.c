@@ -2,7 +2,6 @@
 
 #include "rtos_crit.h"
 #include "rtos_internal.h"
-#include "rtos_port.h"
 #include "system.h"
 
 /*
@@ -11,7 +10,7 @@
  */
 static void event_set(rtos_tcb_t *tcb, uint32_t bits)
 {
-    if (tcb == 0 || tcb->state == RTOS_STATE_INACTIVE) {
+    if (!rtos_tcb_active(tcb)) {
         system_panic();
     }
     tcb->event_bits |= bits;
@@ -28,9 +27,8 @@ static void event_set(rtos_tcb_t *tcb, uint32_t bits)
      * pending.
      */
     tcb->event_bits &= ~matched;
-    tcb->wait_arg    = matched;
-    tcb->wait_result = true;
-    rtos_make_ready(tcb);
+    tcb->wait_arg = matched;
+    rtos_wait_complete(tcb);
 }
 
 uint32_t rtos_event_wait(uint32_t mask, uint32_t timeout_ticks)
@@ -40,7 +38,7 @@ uint32_t rtos_event_wait(uint32_t mask, uint32_t timeout_ticks)
     }
     uint32_t key = rtos_crit_enter();
     rtos_require_running_task();
-    rtos_tcb_t *cur  = g_rtos_current;
+    rtos_tcb_t *cur  = g_rtos_tcb_current;
     uint32_t matched = cur->event_bits & mask;
     if (matched != 0U || timeout_ticks == 0U) {
         /* No wait, so a held mutex or nested crit is fine. */
@@ -49,18 +47,9 @@ uint32_t rtos_event_wait(uint32_t mask, uint32_t timeout_ticks)
         rtos_crit_exit(key);
         return matched;
     }
-    rtos_require_can_block(key);
-    cur->state       = RTOS_STATE_WAITING;
-    cur->delay_ticks = timeout_ticks;
-    cur->wait_arg    = mask;
-    RTOS_TRACE_TASK_BLOCK(cur, 0, timeout_ticks);
-    rtos_port_pend_switch();
-    /*
-     * Sync to take PendSV before reading the result. A set or timeout writes
-     * it while this task is switched out.
-     */
-    rtos_crit_exit_sync(key);
-    matched = cur->wait_result ? cur->wait_arg : 0U;
+    matched = rtos_block_current_tcb(0, mask, timeout_ticks, key)
+                  ? cur->wait_arg
+                  : 0U;
     RTOS_TRACE_LOCKED(RTOS_TRACE_EVENT_WAIT(mask, timeout_ticks, matched));
     return matched;
 }

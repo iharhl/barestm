@@ -237,7 +237,7 @@ static void check_ready_fifos(uint32_t in_ready[MAX_TASKS])
 {
     for (uint8_t prio = 0U; prio < RTOS_PRIO_COUNT; prio++) {
         const uint8_t bit_set  = (s_ready_bitmap >> prio) & 1U;
-        rtos_tcb_t *const tail = s_ready_tail[prio];
+        rtos_tcb_t *const tail = s_ready_fifo_tail[prio];
         const rtos_tcb_t *node = tail;
         uint32_t length        = 0U;
 
@@ -319,7 +319,7 @@ static void check_task_states(const uint32_t in_ready[MAX_TASKS],
             EXPECT(in_ready[i] == 1U, "READY task missing from its FIFO");
             break;
         case RTOS_STATE_RUNNING:
-            EXPECT(tcb == g_rtos_current, "RUNNING task is not current");
+            EXPECT(tcb == g_rtos_tcb_current, "RUNNING task is not current");
             EXPECT(in_ready[i] + in_wait[i] == 0U, "RUNNING task is queued");
             break;
         case RTOS_STATE_WAITING:
@@ -393,10 +393,11 @@ static void check_scheduling(void)
     if (s_switch_pending != 0U) {
         return;
     }
-    EXPECT(g_rtos_current != 0 && g_rtos_current->state == RTOS_STATE_RUNNING,
+    EXPECT(g_rtos_tcb_current != 0 &&
+               g_rtos_tcb_current->state == RTOS_STATE_RUNNING,
            "no switch pending but current is not RUNNING");
     EXPECT(s_ready_bitmap == 0U ||
-               prio_lowest_set(s_ready_bitmap) >= g_rtos_current->run_prio,
+               ready_prio_most_urgent() >= g_rtos_tcb_current->run_prio,
            "a more urgent task is ready but no switch is pending");
 }
 
@@ -493,7 +494,8 @@ static rtos_mutex_t *pick_lockable_mutex(void)
      * Not too urgent for the ceiling, and not a recursive lock. Locking one
      * another task owns would panic; ceilings must make that impossible.
      */
-    if (g_rtos_current->prio < m->ceiling || m->owner == g_rtos_current) {
+    if (g_rtos_tcb_current->prio < m->ceiling ||
+        m->owner == g_rtos_tcb_current) {
         return 0;
     }
     return m;
@@ -505,7 +507,7 @@ static rtos_mutex_t *pick_lockable_mutex(void)
  */
 static void event_task_call(void)
 {
-    const uint8_t holds_mutex = g_rtos_current->held != 0;
+    const uint8_t holds_mutex = g_rtos_tcb_current->held != 0;
     rtos_mutex_t *m;
     uint32_t timeout = 0U; /* try-once is legal while holding */
 
@@ -563,7 +565,7 @@ static void event_task_call(void)
     default:
         if (holds_mutex != 0U) {
             run_event(EV_MUTEX_UNLOCK); /* LIFO: the latest lock */
-            rtos_mutex_unlock(g_rtos_current->held);
+            rtos_mutex_unlock(g_rtos_tcb_current->held);
         }
         break;
     }
@@ -588,7 +590,7 @@ static void play_one_event(void)
         event_isr_event_set();
     } else if (roll < 72U) {
         event_isr_queue_send();
-    } else if (s_switch_pending == 0U && g_rtos_current != &s_idle_tcb) {
+    } else if (s_switch_pending == 0U && g_rtos_tcb_current != &s_idle_tcb) {
         event_task_call();
     }
     /* Otherwise idle sleeps, or the task waits for the pending PendSV. */
@@ -602,11 +604,11 @@ static void play_one_event(void)
 
 static void reset_kernel(void)
 {
-    g_rtos_current = 0;
-    s_ready_bitmap = 0U;
-    s_tasks        = 0;
-    s_task_count   = 0U;
-    memset(s_ready_tail, 0, sizeof(s_ready_tail));
+    g_rtos_tcb_current = 0;
+    s_ready_bitmap     = 0U;
+    s_tasks            = 0;
+    s_task_count       = 0U;
+    memset(s_ready_fifo_tail, 0, sizeof(s_ready_fifo_tail));
     memset(&s_idle_tcb, 0, sizeof(s_idle_tcb));
     memset(user_tcbs, 0, sizeof(user_tcbs));
     s_switch_pending = 0U;
