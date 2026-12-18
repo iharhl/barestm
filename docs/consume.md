@@ -258,6 +258,7 @@ in your preset. Set package cache options before FetchContent / `add_subdirector
 | `BL_IAP_ENABLED` | OFF | UART firmware update |
 | `BL_DEBUG_LOG` | `none` | Bootloader log: `none/usart/rtt` (`usart` links `barestm::log_usart`, `rtt` links `barestm::log_rtt` into the bootloader) |
 | `RTT_BUFFER_SIZE` | 256 | RTT output buffer bytes (at least 2); maximum write size is buffer size minus one |
+| `RTT_UP_BUFFERS` | 1 | RTT up buffers. Channel 0 is for the log, others are set up by application with `SEGGER_RTT_ConfigUpBuffer()` |
 
 Malloc and RTOS cannot share an image; see [RTOS constraints](rtos.md#opting-in).
 Choose one logging backend per image: linking both `barestm::log_usart` and
@@ -356,6 +357,8 @@ when record atomicity matters. `LOG_FLUSH()` is a no-op for RTT.
 Channel 0 has one up and one down buffer. At the default `RTT_BUFFER_SIZE`
 of 256 the storage is 344 B: a 72 B control block, the 256 B output buffer
 (one byte is reserved to tell full from empty), and a 16 B input buffer.
+Each extra up buffer from `RTT_UP_BUFFERS` adds 24 B to the control block,
+plus the storage the application gives it.
 The control block is in `.bss` and initializes on the first write after
 the C runtime starts. Bootloader and firmware reuse the same SRAM, so the
 handoff or a reset can overwrite unread bootloader logs; no persistent log

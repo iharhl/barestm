@@ -177,15 +177,19 @@ bool rtos_delay_until(uint32_t *last_wake, uint32_t period)
     uint32_t key = rtos_crit_enter();
     rtos_require_running_task();
     rtos_require_can_block(key);
-    uint32_t elapsed  = rtos_tick_count() - *last_wake;
-    bool should_delay = elapsed < period;
+    uint32_t elapsed = rtos_tick_count() - *last_wake;
     *last_wake += period;
-    if (should_delay) {
-        delay_current_tcb(period - elapsed);
-        rtos_port_pend_switch();
+    if (elapsed >= period) {
+        /* The wake tick has already passed, so do not block. */
+        RTOS_TRACE_DELAY_UNTIL(*last_wake, period, false);
+        rtos_crit_exit(key);
+        return false;
     }
+    delay_current_tcb(period - elapsed);
+    rtos_port_pend_switch();
     rtos_crit_exit_sync(key);
-    return should_delay;
+    RTOS_TRACE_LOCKED(RTOS_TRACE_DELAY_UNTIL(*last_wake, period, true));
+    return true;
 }
 
 void rtos_yield(void)

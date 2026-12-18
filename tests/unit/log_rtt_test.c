@@ -119,6 +119,23 @@ void test_multicall_record_can_drop_value_but_accept_newline(void)
     TEST_ASSERT_EQUAL_CHAR('\n', rtt_read_buf[prefix_len]);
 }
 
+void test_second_up_buffer_is_the_applications(void)
+{
+    static char trace_buf[16];
+    char trace_read[sizeof(trace_buf)] = { 0 };
+
+    TEST_ASSERT_EQUAL_INT(
+        0, SEGGER_RTT_ConfigUpBuffer(1U, "trace", trace_buf, sizeof(trace_buf),
+                                     SEGGER_RTT_MODE_NO_BLOCK_SKIP));
+    TEST_ASSERT_EQUAL_UINT(2U, SEGGER_RTT_Write(1U, "ab", 2U));
+    LOG_TEXT("log");
+
+    rtt_read_all();
+    TEST_ASSERT_EQUAL_STRING("log", rtt_read_buf);
+    (void)SEGGER_RTT_ReadUpBuffer(1U, trace_read, sizeof(trace_read) - 1U);
+    TEST_ASSERT_EQUAL_STRING("ab", trace_read);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -131,5 +148,6 @@ int main(void)
     RUN_TEST(test_oversized_write_is_dropped_whole);
     RUN_TEST(test_write_wraps_after_drain);
     RUN_TEST(test_multicall_record_can_drop_value_but_accept_newline);
+    RUN_TEST(test_second_up_buffer_is_the_applications);
     return UNITY_END();
 }

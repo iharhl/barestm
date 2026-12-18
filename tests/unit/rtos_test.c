@@ -778,13 +778,15 @@ void test_trace_switch_block_timeout_and_wake(void)
     trace_len = 0U;
     TEST_ASSERT_FALSE(rtos_sem_take(&sem, 2U));
     assert_trace(0U, TR_BLOCK, &tcb_a, (uint32_t)(uintptr_t)&sem.wait_head, 2U,
-                 0U);
+                 RTOS_STATE_WAITING);
     assert_trace(1U, TR_SEM_TAKE, &sem, 2U, 0U, 0U);
     TEST_ASSERT_EQUAL_UINT32(0U, s_host_primask);
 
+    /* The switch hooks still see the outgoing task as current. */
     host_switch();
-    assert_trace(2U, TR_SWITCHED_OUT, &tcb_a, 0U, 0U, 0U);
-    assert_trace(3U, TR_SWITCHED_IN, &tcb_b, 0U, 0U, 0U);
+    assert_trace(2U, TR_SWITCHED_OUT, &tcb_a, RTOS_STATE_WAITING, 0U, 0U);
+    assert_trace(3U, TR_SWITCHED_IN, &tcb_b, (uint32_t)(uintptr_t)&tcb_a, 0U,
+                 0U);
 
     rtos_sched_tick();
     rtos_sched_tick();
@@ -821,20 +823,45 @@ void test_trace_delays_and_same_task_switch(void)
     TEST_ASSERT_EQUAL_UINT32(0U, trace_len);
 
     rtos_delay(3U);
-    assert_trace(0U, TR_BLOCK, &tcb_a, 0U, 3U, 0U);
+    assert_trace(0U, TR_BLOCK, &tcb_a, 0U, 3U, RTOS_STATE_DELAYED);
     host_switch();
+    assert_trace(1U, TR_SWITCHED_OUT, &tcb_a, RTOS_STATE_DELAYED, 0U, 0U);
     rtos_sched_tick();
     rtos_sched_tick();
     rtos_sched_tick();
     /* A delay ends without a TIMEOUT event. */
     assert_trace(6U, TR_READY, &tcb_a, 0U, 0U, 0U);
     TEST_ASSERT_EQUAL_UINT32(7U, trace_len);
+    /* b is preempted, so it leaves READY. */
     host_switch();
+    assert_trace(7U, TR_SWITCHED_OUT, &tcb_b, RTOS_STATE_READY, 0U, 0U);
 
-    /* 3 ticks have passed, so the 5-tick period blocks for 2. */
+    /*
+     * 3 ticks have passed, so the 5-tick period blocks for 2. The host port
+     * returns at once, so the hook after the wake follows the block.
+     */
     trace_len = 0U;
     TEST_ASSERT_TRUE(rtos_delay_until(&last_wake, 5U));
-    assert_trace(0U, TR_BLOCK, &tcb_a, 0U, 2U, 0U);
+    assert_trace(0U, TR_BLOCK, &tcb_a, 0U, 2U, RTOS_STATE_DELAYED);
+    assert_trace(1U, TR_DELAY_UNTIL, 0, 5U, 5U, 1U);
+    TEST_ASSERT_EQUAL_UINT32(2U, trace_len);
+}
+
+void test_trace_delay_until_miss(void)
+{
+    uint32_t last_wake = 0U;
+
+    make_task(&tcb_a, stack_a, 0U);
+    make_task(&tcb_b, stack_b, 1U);
+    start_tasks();
+    for (uint32_t i = 0U; i < 7U; i++) {
+        rtos_sched_tick();
+    }
+    trace_len = 0U;
+
+    /* Tick 5 has passed: no block, and wake is the missed tick. */
+    TEST_ASSERT_FALSE(rtos_delay_until(&last_wake, 5U));
+    assert_trace(0U, TR_DELAY_UNTIL, 0, 5U, 5U, 0U);
     TEST_ASSERT_EQUAL_UINT32(1U, trace_len);
 }
 
@@ -880,6 +907,24 @@ void test_trace_api_results(void)
     TEST_ASSERT_EQUAL_UINT32(11U, trace_len);
 }
 
+void test_trace_mutex_hooks_see_the_ceiling(void)
+{
+    rtos_mutex_t mutex;
+
+    rtos_mutex_init(&mutex, 1U);
+    make_task(&tcb_a, stack_a, 3U);
+    make_task(&tcb_b, stack_b, 5U);
+    start_tasks();
+    trace_len = 0U;
+
+    /* Each record holds saved_prio, then the owner's run_prio. */
+    rtos_mutex_lock(&mutex);
+    rtos_mutex_unlock(&mutex);
+    assert_trace(0U, TR_MUTEX_LOCK, &mutex, 3U, 1U, 0U);
+    assert_trace(1U, TR_MUTEX_UNLOCK, &mutex, 3U, 3U, 0U);
+    TEST_ASSERT_EQUAL_UINT32(2U, trace_len);
+}
+
 void test_trace_blocking_waits_report_their_lists(void)
 {
     rtos_queue_t q;
@@ -894,7 +939,7 @@ void test_trace_blocking_waits_report_their_lists(void)
 
     (void)rtos_queue_recv(&q, &item, 4U);
     assert_trace(0U, TR_BLOCK, &tcb_a, (uint32_t)(uintptr_t)&q.recv_wait, 4U,
-                 0U);
+                 RTOS_STATE_WAITING);
     assert_trace(1U, TR_QUEUE_RECV, &q, 0U, 4U, 0U);
     host_switch();
 
@@ -905,7 +950,7 @@ void test_trace_blocking_waits_report_their_lists(void)
     (void)rtos_queue_send(&q, 3U, 6U);
     assert_trace(1U, TR_QUEUE_SEND, &q, 3U, 0U, 0U);
     assert_trace(2U, TR_BLOCK, &tcb_b, (uint32_t)(uintptr_t)&q.send_wait, 6U,
-                 0U);
+                 RTOS_STATE_WAITING);
     assert_trace(3U, TR_QUEUE_SEND, &q, 3U, 6U, 0U);
     host_switch();
 
@@ -914,9 +959,11 @@ void test_trace_blocking_waits_report_their_lists(void)
      * wait blocks on no object.
      */
     (void)rtos_event_wait(0x1U, RTOS_WAIT_FOREVER);
-    assert_trace(4U, TR_SWITCHED_OUT, &tcb_b, 0U, 0U, 0U);
-    assert_trace(5U, TR_SWITCHED_IN, &tcb_a, 0U, 0U, 0U);
-    assert_trace(6U, TR_BLOCK, &tcb_a, 0U, RTOS_WAIT_FOREVER, 0U);
+    assert_trace(4U, TR_SWITCHED_OUT, &tcb_b, RTOS_STATE_WAITING, 0U, 0U);
+    assert_trace(5U, TR_SWITCHED_IN, &tcb_a, (uint32_t)(uintptr_t)&tcb_b, 0U,
+                 0U);
+    assert_trace(6U, TR_BLOCK, &tcb_a, 0U, RTOS_WAIT_FOREVER,
+                 RTOS_STATE_WAITING);
     TEST_ASSERT_EQUAL_UINT32(8U, trace_len);
     TEST_ASSERT_EQUAL_INT(TR_EVENT_WAIT, trace_log[7].id);
 }
@@ -2335,7 +2382,9 @@ int main(void)
     RUN_TEST(test_task_self_is_zero_before_start);
     RUN_TEST(test_trace_switch_block_timeout_and_wake);
     RUN_TEST(test_trace_delays_and_same_task_switch);
+    RUN_TEST(test_trace_delay_until_miss);
     RUN_TEST(test_trace_api_results);
+    RUN_TEST(test_trace_mutex_hooks_see_the_ceiling);
     RUN_TEST(test_trace_blocking_waits_report_their_lists);
     RUN_TEST(test_stack_unused_stops_at_deepest_write);
     RUN_TEST(test_tick_scan_many_tasks);

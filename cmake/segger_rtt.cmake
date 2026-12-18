@@ -24,6 +24,11 @@ if(NOT RTT_BUFFER_SIZE MATCHES "^[0-9]+$" OR
    RTT_BUFFER_SIZE LESS 2 OR RTT_BUFFER_SIZE GREATER 4294967295)
     message(FATAL_ERROR "RTT_BUFFER_SIZE must be an integer from 2 to 4294967295")
 endif()
+set(RTT_UP_BUFFERS 1 CACHE STRING
+    "RTT up buffers, channel 0 is the log, the rest are for application")
+if(NOT RTT_UP_BUFFERS MATCHES "^[0-9]+$" OR RTT_UP_BUFFERS LESS 1)
+    message(FATAL_ERROR "RTT_UP_BUFFERS=${RTT_UP_BUFFERS} must be a positive integer")
+endif()
 
 FetchContent_Declare(segger_rtt
     GIT_REPOSITORY https://github.com/SEGGERMicro/RTT.git

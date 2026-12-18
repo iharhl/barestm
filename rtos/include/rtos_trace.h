@@ -11,7 +11,8 @@
  * target that links the kernel.
  *
  * Kernel hooks run with IRQs masked, inside the kernel lock or PendSV, so they
- * must not block or call kernel APIs.
+ * must not block or call kernel APIs other than rtos_tick_count() and
+ * rtos_task_self().
  */
 
 #ifdef RTOS_TRACE_ENABLED
@@ -23,11 +24,22 @@
  * @{
  */
 
-/** @brief PendSV switches tcb out. Not fired when it keeps the same task. */
+/**
+ * @brief PendSV switches tcb out. Not fired when it keeps the same task.
+ *
+ * tcb->state is READY if tcb can still run (preempted, yielded, or woken again
+ * before the switch), DELAYED or WAITING if it blocked.
+ */
 #ifndef RTOS_TRACE_TASK_SWITCHED_OUT
 #define RTOS_TRACE_TASK_SWITCHED_OUT(tcb) ((void)0)
 #endif
-/** @brief PendSV switches tcb in. Not fired when it keeps the same task. */
+/**
+ * @brief PendSV switches tcb in, right after SWITCHED_OUT with nothing in
+ * between. The first switch has no SWITCHED_OUT.
+ *
+ * In both switch hooks rtos_task_self() is still the outgoing task, 0 on the
+ * first switch.
+ */
 #ifndef RTOS_TRACE_TASK_SWITCHED_IN
 #define RTOS_TRACE_TASK_SWITCHED_IN(tcb) ((void)0)
 #endif
@@ -41,7 +53,7 @@
  * @brief The running tcb delays or waits.
  *
  * wait_list is the object's wait list, as in rtos_task_info_t, 0 for a delay
- * or an event wait.
+ * or an event wait. tcb->state is DELAYED for a delay, WAITING for a wait.
  */
 #ifndef RTOS_TRACE_TASK_BLOCK
 #define RTOS_TRACE_TASK_BLOCK(tcb, wait_list, timeout_ticks) ((void)0)
@@ -65,15 +77,24 @@
  * @{
  */
 
+/**
+ * @brief wake is the tick rtos_delay_until waits for, or the one that had
+ * already passed when ok is false.
+ */
+#ifndef RTOS_TRACE_DELAY_UNTIL
+#define RTOS_TRACE_DELAY_UNTIL(wake, period, ok) ((void)0)
+#endif
 #ifndef RTOS_TRACE_SEM_GIVE
 #define RTOS_TRACE_SEM_GIVE(sem) ((void)0)
 #endif
 #ifndef RTOS_TRACE_SEM_TAKE
 #define RTOS_TRACE_SEM_TAKE(sem, timeout_ticks, ok) ((void)0)
 #endif
+/** @brief After the boost: mutex->saved_prio is the run_prio before it. */
 #ifndef RTOS_TRACE_MUTEX_LOCK
 #define RTOS_TRACE_MUTEX_LOCK(mutex) ((void)0)
 #endif
+/** @brief After the restore: mutex->saved_prio is the run_prio restored. */
 #ifndef RTOS_TRACE_MUTEX_UNLOCK
 #define RTOS_TRACE_MUTEX_UNLOCK(mutex) ((void)0)
 #endif

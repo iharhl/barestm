@@ -52,6 +52,7 @@ target_link_libraries(barestm_log_rtt INTERFACE
 target_compile_definitions(barestm_log_rtt INTERFACE
     LOG_RTT_ENABLED
     RTT_BUFFER_SIZE=${RTT_BUFFER_SIZE}
+    RTT_UP_BUFFERS=${RTT_UP_BUFFERS}
 )
 
 # ------------------------------------------------------------------------------

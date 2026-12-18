@@ -9,10 +9,16 @@
  */
 
 /* Byte-loop copy instead of libc memcpy (the target is freestanding). */
-#define SEGGER_RTT_MEMCPY_USE_BYTELOOP  1
+#define SEGGER_RTT_MEMCPY_USE_BYTELOOP 1
 
-/* Only channel 0 is used. Keep one descriptor in each direction. */
-#define SEGGER_RTT_MAX_NUM_UP_BUFFERS   1
+/*
+ * The log uses channel 0. Up channels above it are for the application to set
+ * up with SEGGER_RTT_ConfigUpBuffer(), e.g. for a trace recorder.
+ */
+#ifndef RTT_UP_BUFFERS
+#define RTT_UP_BUFFERS 1
+#endif
+#define SEGGER_RTT_MAX_NUM_UP_BUFFERS   RTT_UP_BUFFERS
 #define SEGGER_RTT_MAX_NUM_DOWN_BUFFERS 1
 
 #ifndef RTT_BUFFER_SIZE
